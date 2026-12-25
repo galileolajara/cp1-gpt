@@ -1,0 +1,197 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+emit-conditional(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-conditional = node
+
+   // Determine both branch types without retaining their bytecode so
+   // the selected branch can be converted to one common result type.
+   saved-pos' = .code-cursor.pos
+   .expr-discard-bytecode-depth++
+   then-type' = expr.then-expr.output(then-depth?, then-stack-depth?)
+   .code-cursor.pos = saved-pos
+   false-type' = expr.false-expr.output(false-depth?, false-stack-depth?)
+   .expr-discard-bytecode-depth--
+   .code-cursor.pos = saved-pos
+
+   result-type'type = null
+   common-depth'stars = #0
+   common-stack-depth'stars = #0
+   arithmetic-result'bool = false
+   then-null' = expr-is-zero(expr.then-expr)
+   false-null' = expr-is-zero(expr.false-expr)
+
+   if (&&, then-depth == #0, false-depth == #0,
+      then-type.is-arithmetic(), false-type.is-arithmetic()) {
+      result-type = arithmetic-common-type(then-type, false-type)
+      arithmetic-result = true
+   } elif (&&, then-type == false-type, then-depth == false-depth,
+      then-stack-depth == false-stack-depth) {
+      result-type = then-type
+      common-depth = then-depth
+      common-stack-depth = then-stack-depth
+   } elif (&&, then-depth != #0, false-depth == #0, false-null) {
+      result-type = then-type
+      common-depth = then-depth
+      common-stack-depth = then-stack-depth
+   } elif (&&, false-depth != #0, then-depth == #0, then-null) {
+      result-type = false-type
+      common-depth = false-depth
+      common-stack-depth = false-stack-depth
+   } elif (&&, then-depth != #0, then-depth == false-depth,
+      (||, then-type.kind == #void, false-type.kind == #void)) {
+      if then-type.kind == #void {
+         result-type = then-type
+         common-stack-depth = then-stack-depth
+      } else {
+         result-type = false-type
+         common-stack-depth = false-stack-depth
+      }
+      common-depth = then-depth
+   } else {
+      'c1.stdbuf{node ": Incompatible types in '?:' branches: "}
+      describe(then-type, then-depth)
+      'c1.stdbuf{" and "}
+      describe(false-type, false-depth)
+      'c1.stdout{''\n}
+      reject()
+   }
+
+   condition-type' = expr.condition.output(condition-depth?, condition-stack-depth?)
+   if (&&, condition-depth == #0, !condition-type.is-arithmetic()) {
+      requires-type(expr.condition.info, "Ternary condition requires a number or pointer", condition-type, condition-depth)
+   }
+   bc-scalar-to-bool(condition-type, condition-depth)
+   false-jump-ptr' = bc-jump-begin(#jump-if-zero)
+
+   actual-then-type' = expr.then-expr.output(actual-then-depth?, actual-then-stack-depth?)
+   if arithmetic-result {
+      bc-number-convert(actual-then-type, result-type)
+   }
+   end-jump-ptr' = bc-jump-begin(#jump)
+   bc-jump-end(false-jump-ptr)
+
+   actual-false-type' = expr.false-expr.output(actual-false-depth?, actual-false-stack-depth?)
+   if arithmetic-result {
+      bc-number-convert(actual-false-type, result-type)
+   }
+   bc-jump-end(end-jump-ptr)
+
+   result-depth = common-depth
+   stack-depth = common-stack-depth
+   return result-type
+}
+
+emit-logical(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-logical = node
+   left-type' = expr.left.output(left-depth?, left-stack-depth?)
+   if (&&, left-depth == #0, !left-type.is-arithmetic()) {
+      'c1.stdout{expr.left ": Logical operator requires scalar operands\n"}
+      reject()
+   }
+   bc-scalar-to-bool(left-type, left-depth)
+   short-jump-ptr' = bc-jump-begin(#jump-if-zero)
+   if expr.is-and {
+      right-type' = expr.right.output(right-depth?, right-stack-depth?)
+      if (&&, right-depth == #0, !right-type.is-arithmetic()) {
+         'c1.stdout{expr.right ": Logical operator requires scalar operands\n"}
+         reject()
+      }
+      bc-scalar-to-bool(right-type, right-depth)
+      bc-op(#logical-not)
+      bc-op(#logical-not)
+      end-jump-ptr' = bc-jump-begin(#jump)
+      bc-jump-end(short-jump-ptr)
+      bc-zero()
+      bc-jump-end(end-jump-ptr)
+   } else {
+      bc-push-i32(1)
+      end-jump-ptr' = bc-jump-begin(#jump)
+      bc-jump-end(short-jump-ptr)
+      right-type' = expr.right.output(right-depth?, right-stack-depth?)
+      if (&&, right-depth == #0, !right-type.is-arithmetic()) {
+         'c1.stdout{expr.right ": Logical operator requires scalar operands\n"}
+         reject()
+      }
+      bc-scalar-to-bool(right-type, right-depth)
+      bc-op(#logical-not)
+      bc-op(#logical-not)
+      bc-jump-end(end-jump-ptr)
+   }
+   result-depth = #0
+   stack-depth = #0
+   return .builtin-by-kind['type-kind#i32]
+}
+
+emit-math(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-math = node
+   left-type' = expr.left.output(left-depth?, left-stack-depth?)
+   right-type' = expr.right.output(right-depth?, right-stack-depth?)
+   comparison' = (&&, expr.op >= #lt, expr.op <= #ne)
+   if (&&, left-depth == #0, right-depth == #0) {
+      if (&&, left-type.is-arithmetic(), right-type.is-arithmetic()) {
+         if (||, left-type.is-floating(), right-type.is-floating()) {
+            if (&&, expr.op > #div, !comparison) {
+               math-error(expr, "requires integer operands", left-type, left-depth, right-type, right-depth)
+            }
+            result-type' = arithmetic-common-type(left-type, right-type)
+            bc-float-binary(expr.op, left-type, right-type, result-type)
+            result-depth = #0
+            stack-depth = #0
+            if comparison { return .builtin-by-kind['type-kind#i32] }
+            return result-type
+         }
+         result-type' = integer-common-type(left-type, right-type)
+         if (||, expr.op == #shl, expr.op == #shr) {
+            result-type = left-type.integer-promote()
+         }
+         bc-int-binary(expr.op, result-type)
+         result-depth = #0
+         stack-depth = #0
+         if comparison { return .builtin-by-kind['type-kind#i32] }
+         return result-type
+      }
+      math-error(expr, "requires arithmetic operands", left-type, left-depth, right-type, right-depth)
+   }
+   if comparison {
+      pointers-compatible'bool = (&&,
+         left-depth == right-depth, left-depth != #0, left-type == right-type)
+      if (&&, (||, expr.op == #eq, expr.op == #ne),
+         (||,
+            (&&, left-depth == #1, left-type.kind == #void, right-depth != #0),
+            (&&, right-depth == #1, right-type.kind == #void, left-depth != #0),
+            (&&, left-depth != #0, right-depth == #0,
+               right-type.is-integer(), expr-is-zero(expr.right)),
+            (&&, right-depth != #0, left-depth == #0,
+               left-type.is-integer(), expr-is-zero(expr.left)))) {
+         pointers-compatible = true
+      }
+      if !pointers-compatible {
+         math-error(expr, "cannot compare these pointer types", left-type, left-depth, right-type, right-depth)
+      }
+      bc-int-binary(expr.op, target-size-type())
+      result-depth = #0
+      stack-depth = #0
+      return .builtin-by-kind['type-kind#i32]
+   }
+   if (&&, left-depth != #0, right-depth == #0, right-type.is-integer()) {
+      element-size' = type-storage-size(
+         left-type, left-depth - 'stars(1), node.info)
+      bc-push-i32(element-size)
+      bc-int-binary(#mul, target-size-type())
+      if expr.op == #add {
+         bc-op(#addr-add)
+         result-depth = left-depth
+         stack-depth = left-stack-depth
+         return left-type
+      } elif expr.op == #sub {
+         bc-op(#addr-sub)
+         result-depth = left-depth
+         stack-depth = left-stack-depth
+         return left-type
+      }
+   }
+   math-error(expr, "does not support this pointer arithmetic", left-type, left-depth, right-type, right-depth)
+   return null
+}
+}

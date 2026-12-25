@@ -6,12 +6,12 @@ using 'cm1 {
 #code-limit = 16 * 1024 * 1024
 code-end'usz
 emit(data'ref, size'usz) @inline {
-   if size > (.code-end - .cm1-bytecode-wtr.pos) {
+   if size > (.code-end - .code-cursor.pos) {
       'c1.stdout{"CM1 bytecode exceeds 16 MiB\n"}
       reject()
    }
-   'c.memcpy(.cm1-bytecode-wtr.ref, data, size)
-   .cm1-bytecode-wtr.pos += size
+   'c.memcpy(.code-cursor.ref, data, size)
+   .code-cursor.pos += size
 }
 bc-op(op'op) { emit(&op, 1) }
 bc-n8(val'u8) { emit(&val, 1) }

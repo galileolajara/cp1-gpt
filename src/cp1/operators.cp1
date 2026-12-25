@@ -1,0 +1,146 @@
+'c1 = 'libcp1
+using 'cp1 {
+// Operator kinds are serialized in parser images. Keep the original ordinal
+// values, including the unused assign slot, when extending this table.
+using 'overload {
+   attribute(kind'this)'char[] {
+      switch kind {
+         case #get { return "@overload-get" }
+         case #set { return "@overload-set" }
+         case #math { return "@overload-math" }
+         case #bools { return "@overload-bools" }
+         case #compare { return "@overload-compare" }
+         case #if-begin { return "@overload-if-begin" }
+         case #if-else { return "@overload-if-else" }
+         case #if-end { return "@overload-if-end" }
+         case #statement { return "@overload-statement" }
+      }
+      return "unknown overload"
+   }
+}
+validate-receiver(method'decl-func) {
+   owner' = method.at.ptr()
+   if owner.type == #basic { return }
+   if owner.type == #struct-enum {
+      if (owner.def == #struct) || (owner.def == #enum) { return }
+      if owner.decl.enum-id == #nil {
+         'c1.stdout{method.file '': method.begin-row '': method.begin-col ": Method '" method.decl.name "' uses 'this' on " owner.name.id " which is not defined\n"}
+         reject()
+      }
+   }
+   'c1.stdout{method.file '': method.begin-row '': method.begin-col ": Method '" method.decl.name "' uses 'this' on a type that's not a struct or enum\n"}
+   reject()
+}
+
+// Resolve the signature before linking it into the enum. Conversion and
+// binary operators form newest-first lists. Each control hook is unique.
+register-operator(index'func) {
+   method' = index.ptr()
+   kind' = method.overload
+   owner' = method.at.ptr()
+   attribute' = kind.attribute()
+   if owner.def != #enum {
+      'c1.stdout{method.file '': method.begin-row '': method.begin-col ": " attribute " requires an enum. Declare '" method.decl.name "' inside the enum.\n"}
+      reject()
+   }
+   parameters' = 3
+   receiver' = true
+   switch kind {
+      case #get { parameters = 1 receiver = false }
+      case #set { parameters = 4 }
+      case #if-begin { parameters = 2 }
+      case #if-else { parameters = 1 receiver = false }
+      case #if-end { parameters = 0 receiver = false }
+      case #statement { parameters = 1 }
+   }
+   if receiver && (method.receiver-index == -1) {
+      'c1.stdout{method.file '': method.begin-row '': method.begin-col ": " attribute " requires a method. Add a 'this' parameter to '" method.decl.name "'.\n"}
+      reject()
+   }
+   if (&&, receiver, kind != #statement, method.receiver-index != 0) {
+      'c1.stdout{method.file '': method.begin-row '': method.begin-col ": " attribute " requires 'this' as the first parameter of '" method.decl.name "'.\n"}
+      reject()
+   }
+   if (method.parameter-count != parameters) || (method.group-count != 1) {
+      overload-arity(method, attribute, parameters)
+      reject()
+   }
+   if !index.process-later() { reject() }
+   if (kind == #get) && (method.decl.type != method.at) {
+      'c1.stdout{method.file '': method.begin-row '': method.begin-col ": @overload-get must return its enclosing enum '" owner.name.id "'.\n"}
+      reject()
+   }
+   enumeration' = owner.decl.enum-id.ptr()
+   previous' = enumeration.overloads[kind]
+   if (kind >= #if-begin) && (previous != #nil) {
+      first' = previous.ptr()
+      'c1.stdout{method.file '': method.begin-row '': method.begin-col ": Duplicate " attribute " on '" method.decl.name "'. Already defined by '" first.decl.name "' at " first.file '': first.begin-row '': first.begin-col "\n"}
+      reject()
+   }
+   method.previous-operator = previous
+   enumeration.overloads[kind] = index
+}
+
+operator-list(owner'at, kind'overload)'func {
+   if owner == #nil { return #nil }
+   scope' = owner.ptr()
+   if scope.def != #enum { return #nil }
+   return scope.decl.enum-id.ptr().overloads[kind]
+}
+conversion(first'func, source'at, operand'expr-i)'expr-i {
+   loop index' = first; index != #nil; index = index.ptr().previous-operator {
+      converter' = index.ptr()
+      if converter.parameters[0].decl.type != source { continue }
+      call' = 'expr-i.alloc()
+      groups'u8[1]
+      groups[0] = 1
+      arguments'expr-i[1]
+      arguments[0] = operand
+      'expr-i.set-func(call, converter.at, converter.decl.name, false, 1, groups, 1, arguments)
+      return call
+   }
+   return #nil
+}
+
+// Prefer any exact match to a conversion, even when the convertible
+// overload was declared later. Build syntax nodes only for the winner.
+binary-operator(kind'overload, owner'at, left'expr-i, right'expr-i, symbol'id, statement'bool)'expr-i {
+   first' = operator-list(owner, kind)
+   if (first == #nil) || (symbol == #nil) { return #nil }
+   source' = right.type()
+   selected' = first
+   loop selected != #nil {
+      method' = selected.ptr()
+      if method.parameters[1].decl.type == source { break }
+      selected = method.previous-operator
+   }
+   if selected == #nil {
+      selected = first
+      loop selected != #nil {
+         method' = selected.ptr()
+         target' = method.parameters[1].decl.type
+         converted' = conversion(operator-list(target, #get), source, right)
+         if converted != #nil {
+            right = converted
+            break
+         }
+         selected = method.previous-operator
+      }
+      if selected == #nil { return #nil }
+   }
+   arguments'expr-i[3]
+   arguments[0] = right
+   arguments[1] = 'expr-i.alloc()
+   'expr-i.set-cvar(arguments[1], #nil, symbol)
+   groups'u8[1]
+   groups[0] = 2
+   if kind == #set {
+      arguments[2] = 'expr-i.alloc()
+      'expr-i.set-bool(arguments[2], statement)
+      groups[0] = 3
+   }
+   call' = 'expr-i.alloc()
+   'expr-i.set-method(call, left, selected.ptr().decl.name, false, 1, groups, groups[0], arguments)
+   return call
+}
+}

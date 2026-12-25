@@ -1,0 +1,39 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+// Small blocks rarely need a table. Once the linear scan would be
+// expensive, index the existing locals once and append subsequent bindings.
+#linear-local-limit = 12
+using 'stmt-space {
+   index-local(block'this, name'id, index'lvar) {
+      if block.local-index != null {
+         block.local-index.bind-name(name, 'base(index))
+      } elif block.local-count > #linear-local-limit {
+         quick-alloc-one(block.local-index)
+         loop i' = 0; block.local-count; i++ {
+            local' = block.locals[i]
+            key' = local.name()
+            if key != .anonymous-name { block.local-index.bind-name(key, 'base(local)) }
+         }
+      }
+   }
+   lookup-local(block'this, name'id)'lvar {
+      table' = block.local-index
+      if table != null {
+         return 'lvar(table.lookup-name(name))
+      }
+      loop i' = 0; block.local-count; i++ {
+         local' = block.locals[i]
+         if local.name() == name { return local }
+      }
+      return #nil
+   }
+}
+visible-local(name'id)'lvar {
+   loop block' = .current-block; block != null; block = block.parent {
+      local' = block.lookup-local(name)
+      if local != #nil { return local }
+   }
+   return #nil
+}
+}

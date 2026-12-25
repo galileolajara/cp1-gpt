@@ -1,0 +1,129 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+struct 'expr[info'line-info., type'expr-type] {
+   // Aggregates are C values but travel on the VM stack by address.
+   // Return both pointer depths to preserve that distinction.
+   output(node'this, result-depth'stars&, stack-depth'stars&)'type {
+      switch node.type {
+         case #call {
+            expr'expr-call = node
+            func' = expr.func
+            first-parameter' = func.argument-start
+            loop i' = 0; expr.argument-count; i++ {
+               parameter' = .parameters[first-parameter + i]
+               type' = expr.arguments[i].output(pointer-depth?, value-depth?)
+               convert-value(type, pointer-depth, expr-is-zero(expr.arguments[i]),
+                  parameter.resolved-type, parameter.resolved-depth, expr.arguments[i].info, func, i)
+            }
+            if func.cm1 {
+               bc-op(#call-cm1)
+            } else {
+               bc-op(#call-c)
+            }
+            bc-n16(func.function-index)
+            type' = func.resolved-type
+            if (&&, type.is-aggregate(), func.resolved-depth == #0) {
+               result-depth = #0
+               stack-depth = #1
+            } else {
+               result-depth = func.resolved-depth
+               stack-depth = func.resolved-depth
+            }
+            return func.resolved-type
+         }
+         case #i32 {
+            expr'expr-i32 = node
+            bc-op(#push-i32)
+            bc-n32(expr.i32)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#i32]
+         }
+         case #u32 {
+            expr'expr-u32 = node
+            bc-push-u32(expr.u32)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#u32]
+         }
+         case #i64 {
+            expr'expr-i64 = node
+            bc-push-i64(expr.i64)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#i64]
+         }
+         case #u64 {
+            expr'expr-u64 = node
+            bc-push-u64(expr.u64)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#u64]
+         }
+         case #string {
+            expr'expr-string = node
+            bc-op(#push-string)
+            if .expr-discard-bytecode-depth == 0 {
+               expr.bytecode-offset = .code-cursor.p4
+            }
+            bc-n32(expr.str-offset)
+            result-depth = #1
+            stack-depth = #1
+            return .builtin-by-kind['type-kind#char]
+         }
+         case #initializer {
+            expr'expr-initializer = node
+            lvar' = .locals[expr.variable-index]
+            type' = lvar.resolved-type
+            bc-op(#lvar-push)
+            bc-n16(expr.variable-index)
+            bc-push-usz(type.size)
+            bc-op(#zero-mem)
+            bc-op(#pop)
+            loop i' = 0; expr.assignment-count; i++ {
+               expr.assignments[i].output(pointer-depth?, value-depth?)
+               bc-op(#pop)
+            }
+            bc-op(#lvar-push)
+            bc-n16(expr.variable-index)
+            result-depth = #0
+            stack-depth = #1
+            return type
+         }
+         case #f32 {
+            expr'expr-f32 = node
+            bc-push-f32(expr.value)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#f32]
+         }
+         case #f64 {
+            expr'expr-f64 = node
+            bc-push-f64(expr.value)
+            result-depth = #0
+            stack-depth = #0
+            return .builtin-by-kind['type-kind#f64]
+         }
+         case #unary { return emit-unary(node, result-depth, stack-depth) }
+         case #var { return emit-var(node, result-depth, stack-depth) }
+         case #field { return emit-field(node, result-depth, stack-depth) }
+         case #index { return emit-index(node, result-depth, stack-depth) }
+         case #inc-dec { return emit-inc-dec(node, result-depth, stack-depth) }
+         case #size-align { return emit-size-align(node, result-depth, stack-depth) }
+         case #cast { return emit-cast(node, result-depth, stack-depth) }
+         case #assign { return emit-assign(node, result-depth, stack-depth) }
+         case #conditional { return emit-conditional(node, result-depth, stack-depth) }
+         case #logical { return emit-logical(node, result-depth, stack-depth) }
+         case #math { return emit-math(node, result-depth, stack-depth) }
+         default {
+            'c1.stdout{node ": CM1 cannot generate bytecode for a '" node.type "' expression.\n"}
+            reject()
+         }
+      }
+      'c1.stdout{node ": Cannot determine the result type of a '" node.type "' expression.\n"}
+      reject()
+      return null
+   }
+}
+}

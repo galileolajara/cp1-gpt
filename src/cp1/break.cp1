@@ -6,24 +6,24 @@ struct 'stmt-break[
    nest'u8,
 ]
 using 'stmt-space {
-   wr-break(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-break = stmt
-      w.n1(s.nest)
+   wr-break(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-break = stmt
+      writer.n1(statement.nest)
    }
-   rd-break(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-break
-      quick-alloc-one(s)
-      s.nest = r.n1()
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #break)
+   rd-break(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-break
+      quick-alloc-one(statement)
+      statement.nest = reader.n1()
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #break)
    }
 }
 using 'stmt {
    write-break(stmt'stmt) @case.write() @inline {
-      s'stmt-break = stmt
-      output{"goto break_" .nest-stack-id-v[s.nest] ";\n"}
+      statement'stmt-break = stmt
+      output{"goto break_" .enclosing-labels[statement.nest] ";\n"}
    }
    process-break(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-break = stmt
+      statement'stmt-break = stmt
       ok = true
    }
 }

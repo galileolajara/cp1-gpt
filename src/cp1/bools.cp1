@@ -1,235 +1,131 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'bools[#and, #or]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   spelling(operator'this)'char[] {
+      switch operator {
+         case #and { return "&&" }
+         case #or { return "||" }
+      }
+      return "?"
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'bools(r.n1())
+   symbol(operator'this)'id {
+      switch operator {
+         case #and { return .id-and }
+         case #or { return .id-or }
+      }
+      return #nil
+   }
+   wr(logical'this, writer'wtr) @inline {
+      writer.n1('base(logical))
+   }
+   rd(logical'this&, reader'rdr) @inline {
+      logical = 'bools(reader.n1())
    }
 }
 ensure-bool(at'at, type'bools)'bool {
    if at != basic-type(#bool) {
-      'c1.stdbuf{"Operator '"}
-      switch type {
-         case #and {
-            'c1.stdbuf{"&&"}
-         }
-         case #or {
-            'c1.stdbuf{"||"}
-         }
-      }
-      'c1.stdout{"' requires bool operands, got " type-name(at) ".\n"}
+      'c1.stdout{"Operator '" type.spelling() "' requires bool operands, got " type-name(at) ".\n"}
       return false
    }
    return true
 }
 using 'expr-i {
    type-bools(expr'expr, at'at&) @case.type() @inline {
-      e'expr-bools = expr
-      at = e.left.type()
+      logical'expr-bools = expr
+      at = logical.left.type()
    }
-   value-bools(e'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      expr'expr-bools = e.ptr()
+   value-bools(logical'this, ref'i32, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      expr'expr-bools = logical.ptr()
       if expr.is-overload {
-         ok = expr.left.value(ref, paren, v)
+         ok = expr.left.value(ref, paren, result)
          return
       }
-      v.type = basic-type(#bool)
-      v.info.init()
-      v.info.array-c = 0
-      v.info.ref-v[0] = ''\0
-      v.info.star-c = 0
-      v.ref = 1
-      v.paren = false
+      result.type = basic-type(#bool)
+      result.info.init()
+      result.info.array-count = 0
+      result.info.references[0] = ''\0
+      result.info.pointer-count = 0
+      result.ref = 1
+      result.paren = false
       ok = true
    }
    process-bools(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-bools = expr
-      "again:"
-      left-type' = e.left.type()
-      if left-type == #nil {
-         'c1.stdout{"The left operand of this logical expression has no value. Check the return type of the expression.\n"}
-         return
-      }
-      left-type-ptr' = left-type.ptr()
-      if left-type-ptr.def == #enum {
-         en' = left-type-ptr.decl.enumm.ptr()
-         f-idx' = en.overload-bools-last
-         if f-idx != #nil {
-            e-right-type' = e.right.type()
-            f' = f-idx.ptr()
-            loop {
-               if f.farg-v[1].decl.type == e-right-type {
-                  e-method' = 'expr-i.alloc()
-                  group-v'u8[1]
-                  group-v[0] = 2
-                  carg-v'expr-i[2]
-                  carg-v[0] = e.right
-                  e-cvar' = 'expr-i.alloc()
-                  id-op'
-                  switch e.type {
-                     case #and {
-                        id-op = .id-and
-                     }
-                     case #or {
-                        id-op = .id-or
-                     }
-                  }
-                  set-cvar(e-cvar, #nil, id-op)
-                  carg-v[1] = e-cvar
-                  set-method(e-method, e.left, f.decl.name, false, 1, group-v, 2, carg-v)
-                  e.left = e-method
-                  e.is-overload = true
-                  if !e.left.value(1, true, e.left-val) {
-                     return
-                  }
-                  if e.item-c != 0 {
-                     e.right = e.item-v[0].expr
-                     e.item-c--
-                     loop i' = 0; e.item-c; i++ {
-                        e.item-v[i].expr = e.item-v[i + 1].expr
-                     }
-                     "goto again;"
-                  }
-                  ok = true
-                  return
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
-            f-idx = en.overload-bools-last
-            f = f-idx.ptr()
-            loop {
-               en2' = f.farg-v[1].decl.type.ptr().decl.enumm.ptr()
-               f2-idx' = en2.overload-get-last
-               if f2-idx != #nil {
-                  f2' = f2-idx.ptr()
-                  loop {
-                     if f2.farg-v[0].decl.type == e-right-type {
-                        e-func' = 'expr-i.alloc()
-                        group-v'u8[1]
-                        group-v[0] = 1
-                        carg-v'expr-i[1]
-                        carg-v[0] = e.right
-                        set-func(e-func, f2.at, f2.decl.name, false, 1, group-v, 1, carg-v)
-                        if true {
-                           e-method' = 'expr-i.alloc()
-                           group-v2'u8[1]
-                           group-v2[0] = 2
-                           carg-v2'expr-i[2]
-                           carg-v2[0] = e-func
-                           e-cvar' = 'expr-i.alloc()
-                           id-op'
-                           switch e.type {
-                              case #and {
-                                 id-op = .id-and
-                              }
-                              case #or {
-                                 id-op = .id-or
-                              }
-                           }
-                           set-cvar(e-cvar, #nil, id-op)
-                           carg-v2[1] = e-cvar
-                           set-method(e-method, e.left, f.decl.name, false, 1, group-v2, 2, carg-v2)
-                           e.left = e-method
-                           e.is-overload = true
-                        }
-                        if !e.left.value(1, true, e.left-val) {
-                           return
-                        }
-                        if e.item-c != 0 {
-                           e.right = e.item-v[0].expr
-                           e.item-c--
-                           loop i' = 0; e.item-c; i++ {
-                              e.item-v[i].expr = e.item-v[i + 1].expr
-                           }
-                           "goto again;"
-                        }
-                        ok = true
-                        return
-                     }
-                     f2-idx = f2.list1-prev
-                     if f2-idx == #nil { break }
-                     f2 = f2-idx.ptr()
-                  }
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
+      logical'expr-bools = expr
+      // Fold overloaded operands left to right. Advancing the cursor avoids
+      // shifting the remaining array after every generated method call.
+      loop {
+         owner' = logical.left.type()
+         if owner == #nil {
+            'c1.stdout{"The left operand of this logical expression has no value. Check the return type of the expression.\n"}
+            return
          }
+         call' = binary-operator(#bools, owner, logical.left, logical.right, logical.type.symbol(), false)
+         if call == #nil { break }
+         logical.left = call
+         if !call.value(1, true, logical.left-value) { return }
+         if logical.item-count == 0 {
+            logical.is-overload = true
+            ok = true
+            return
+         }
+         logical.right = logical.items[0].expr
+         logical.item-count--
+         if logical.item-count != 0 { logical.items = &logical.items[1] }
       }
-      if !e.left.value(1, true, e.left-val) { return }
-      if !ensure-bool(e.left-val.type, e.type) { return }
-      if !e.right.value(1, true, e.right-val) { return }
-      if !ensure-bool(e.right-val.type, e.type) { return }
-      loop i' = 0; e.item-c; i++ {
-         item' = e.item-v[i]
+      if !logical.left.value(1, true, logical.left-value) { return }
+      if !ensure-bool(logical.left-value.type, logical.type) { return }
+      if !logical.right.value(1, true, logical.right-value) { return }
+      if !ensure-bool(logical.right-value.type, logical.type) { return }
+      loop i' = 0; logical.item-count; i++ {
+         item' = logical.items[i]
          if !item.expr.value(1, true, item.val) { return }
-         if !ensure-bool(item.val.type, e.type) { return }
+         if !ensure-bool(item.val.type, logical.type) { return }
       }
       ok = true
    }
    write-bools(expr'expr) @case.write() @inline {
-      e'expr-bools = expr
-      if e.is-overload {
-         e.left.write-value(e.left-val)
+      logical'expr-bools = expr
+      if logical.is-overload {
+         logical.left.write-value(logical.left-value)
          return
       }
-      switch e.type {
-         case #and {
-            output{''(}
-            e.left.write-value(e.left-val)
-            output{" && "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" && "}
-               item' = e.item-v[i]
-               item.expr.write-value(item.val)
-            }
-            output{'')}
-         }
-         case #or {
-            output{''(}
-            e.left.write-value(e.left-val)
-            output{" || "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" || "}
-               item' = e.item-v[i]
-               item.expr.write-value(item.val)
-            }
-            output{'')}
-         }
+      symbol' = logical.type.spelling()
+      output{"("}
+      logical.left.write-value(logical.left-value)
+      output{" " symbol " "}
+      logical.right.write-value(logical.right-value)
+      loop i' = 0; logical.item-count; i++ {
+         output{" " symbol " "}
+         item' = logical.items[i]
+         item.expr.write-value(item.val)
       }
+      output{")"}
    }
-   wr-bools(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-bools = expr
-      e.left.wr(w, header)
-      e.right.wr(w, header)
-      w.n1(e.item-c)
-      loop i' = 0; e.item-c; i++ {
-         e.item-v[i].expr.wr(w, header)
+   wr-bools(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      logical'expr-bools = expr
+      logical.left.wr(writer, header)
+      logical.right.wr(writer, header)
+      writer.n1(logical.item-count)
+      loop i' = 0; logical.item-count; i++ {
+         logical.items[i].expr.wr(writer, header)
       }
-      e.type.wr(w)
+      logical.type.wr(writer)
    }
-   rd-bools(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-bools
-      quick-alloc-one(e)
-      e-idx.set(e.base, #bools)
-      e.left.rd(r)
-      e.right.rd(r)
-      item-c' = r.n1()
-      if item-c > 0 {
-         e.item-c = item-c
-         quick-alloc-arr(e.item-v, item-c)
-         loop i' = 0; item-c; i++ {
-            e.item-v[i].expr.rd(r)
+   rd-bools(index'expr-i, reader'rdr) @case.rd() @inline {
+      logical'expr-bools
+      quick-alloc-one(logical)
+      index.set(logical.base, #bools)
+      logical.left.rd(reader)
+      logical.right.rd(reader)
+      item-count' = reader.n1()
+      if item-count > 0 {
+         logical.item-count = item-count
+         quick-alloc-arr(logical.items, item-count)
+         loop i' = 0; item-count; i++ {
+            logical.items[i].expr.rd(reader)
          }
       }
-      e.type.rd(r)
+      logical.type.rd(reader)
    }
 }
 

@@ -1,79 +1,74 @@
 'c = 'libc
 'c1 = 'libcp1
 using 'cp1 {
-enum 'str[#nil = -1, #0]'i32
-str-c'i32
-str-cap'i32
-str-ptr'ref[]
-str-len'i32[]
 string-buf'char[] @extern
 string-len'i32 @extern
 
 using 'expr-i {
-   wr-str(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-str = expr
-      w.n(e.node-c)
-      n' = e.first
+   wr-str(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-str = expr
+      writer.n(node.chunk-count)
+      chunk' = node.first
       loop {
-         if n.macro {
-            w.n((n.len << 1) | 1)
+         if chunk.macro {
+            writer.n((chunk.len << 1) | 1)
          } else {
-            w.n(n.len << 1)
+            writer.n(chunk.len << 1)
          }
-         w.copy(n.buf, n.len)
-         n = n.next
-         if n == null { break }
+         writer.copy(chunk.buf, chunk.len)
+         chunk = chunk.next
+         if chunk == null { break }
       }
    }
-   rd-str(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      node-c' = r.n()
-      e'expr-str
-      quick-alloc-one(e)
-      e-idx.set(e.base, #str)
+   rd-str(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      chunk-count' = reader.n()
+      node'expr-str
+      quick-alloc-one(node)
+      expression-id.set(node.base, #str)
       first' = true
-      loop node-c {
-         len-macro' = r.n()
+      loop chunk-count {
+         len-macro' = reader.n()
          len' = len-macro >> 1
-         n'expr-str-node
-         quick-alloc-plus(n, len + 1)
-         n.macro = (len-macro & 1) != 0
-         n.len = len
-         r.copy(n.buf, len)
-         n.buf[len] = 0
-         n.next = null
+         chunk'expr-str-node
+         quick-alloc-plus(chunk, len + 1)
+         chunk.macro = (len-macro & 1) != 0
+         chunk.len = len
+         reader.copy(chunk.buf, len)
+         chunk.buf[len] = 0
+         chunk.next = null
          if first {
             first = false
-            e.first = n
-            e.last = n
+            node.first = chunk
+            node.last = chunk
          } else {
-            e.last.next = n
-            e.last = n
+            node.last.next = chunk
+            node.last = chunk
          }
       }
    }
    write-str(expr'expr) @case.write() @inline {
-      e'expr-str = expr
-      n' = e.first
+      node'expr-str = expr
+      chunk' = node.first
       loop {
-         if n.macro {
-            output{n.buf, n.len}
+         if chunk.macro {
+            output{chunk.buf, chunk.len}
          } else {
-            write-str-node(n.len, n.buf)
+            write-str-node(chunk.len, chunk.buf)
          }
-         n = n.next
-         if n == null { break }
+         chunk = chunk.next
+         if chunk == null { break }
          output{''\n}
       }
    }
-   value-str(s'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      v.type = basic-type(#char)
-      v.info.init()
-      v.info.const = true
-      v.info.array-c = 1
-      v.info.ref-v[0] = ''\0
-      v.info.ref-v[1] = ''\0
-      v.info.star-c = 1
-      v.ref = 1
+   value-str(expression-id'this, ref'i32, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      result.type = basic-type(#char)
+      result.info.init()
+      result.info.const = true
+      result.info.array-count = 1
+      result.info.references[0] = ''\0
+      result.info.references[1] = ''\0
+      result.info.pointer-count = 1
+      result.ref = 1
       ok = true
    }
    process-str(expr'expr, ok'bool&) @case.process() @inline {

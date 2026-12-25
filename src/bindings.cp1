@@ -6,7 +6,7 @@ using 'engine {
    struct 'definition[next'definition, key'char[], key-size'u32, value'char[], size'u32]
    definitions'definition
    globals'ref[65536]
-   global-c'u32
+   global-count'u32
    result'char[]
    result-len'usz
    result-cap'usz
@@ -15,7 +15,7 @@ using 'engine {
    reset-vm() {
       loop i' = 0; 'base('builtin#count); i++ { .bindings[i] = #count }
       .definitions = null
-      .global-c = 0
+      .global-count = 0
       .result-cap = 4096
       .result = reserve(.result-cap)
       .result-len = 0
@@ -23,10 +23,10 @@ using 'engine {
    global(i'u32, size'u32) @process @real-name(cp1_meta_global) {
       if i >= 65536 { fail("Template exceeds the limit of 65536 global variables") }
       .globals[i] = alloc(size)
-      .global-c = i + 1
+      .global-count = i + 1
    }
    cell(i'u16)'ref @process @real-name(gp_cell) {
-      if i >= .global-c { fail("Invalid CM1 global index") }
+      if i >= .global-count { fail("Invalid CM1 global index") }
       return .globals[i]
    }
    define(k'char[], n'u32, v'char[], len'u32) {

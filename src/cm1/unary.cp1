@@ -1,0 +1,234 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+emit-unary(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-unary = node
+   e-base' = expr.expr
+   switch expr.op {
+      case #amp {
+         switch e-base.type {
+            case #var {
+               var'expr-var = e-base
+               if var.global {
+                  gvar' = .globals[var.variable-index]
+                  if gvar.dimension-count != 0 {
+                     'c1.stdout{node ": Taking the address of an array is not supported\n"}
+                     reject()
+                  }
+                  bc-op(#gvar-push)
+                  bc-n32(var.variable-index)
+                  result-depth = gvar.resolved-depth + 'stars(1)
+                  stack-depth = gvar.resolved-depth + 'stars(1)
+                  return gvar.resolved-type
+               } else {
+                  lvar' = .locals[var.variable-index]
+                  if lvar.dimension-count != 0 {
+                     'c1.stdout{node ": Taking the address of an array is not supported\n"}
+                     reject()
+                  }
+                  // Address-taken scalars are spilled at function
+                  // entry, while aggregates already store a pointer
+                  // to their byte-addressable frame storage.
+                  bc-op(#lvar-push)
+                  bc-n16(var.variable-index)
+                  result-depth = lvar.resolved-depth + 'stars(1)
+                  stack-depth = lvar.resolved-depth + 'stars(1)
+                  return lvar.resolved-type
+               }
+            }
+            case #field {
+               field-expr'expr-field = e-base
+               obj-type' = field-expr.obj.output(object-depth?, object-stack-depth?)
+               check-member(node.info, obj-type, object-depth, field-expr.field-name, field-expr.arrow)
+               fields' = obj-type.fields
+               loop i' = 0; obj-type.field-count; i++ {
+                  field' = fields[i]
+                  if field.name == field-expr.field-name {
+                     if field.dimension-count != 0 {
+                        'c1.stdout{node ": Taking the address of an array member is not supported\n"}
+                        reject()
+                     }
+                     bc-push-i32(field.offset)
+                     bc-op(#addr-add)
+                     result-depth = field.resolved-depth + 'stars(1)
+                     stack-depth = field.resolved-depth + 'stars(1)
+                     return field.resolved-type
+                  }
+               }
+               unknown-member(node.info, obj-type, field-expr.field-name)
+            }
+            case #index {
+               index'expr-index = e-base
+               type' = expr-index-address(index, pointer-depth?)
+               result-depth = pointer-depth + 'stars(1)
+               stack-depth = pointer-depth + 'stars(1)
+               return type
+            }
+            default {
+               'c1.stdout{node ": Operator '&' needs an addressable variable, member or array element.\n"}
+               reject()
+            }
+         }
+      }
+      case #star {
+         type' = e-base.output(pointer-depth?, value-depth?)
+         if pointer-depth == #0 {
+            requires-type(node.info, "Cannot dereference this value. '*' requires a pointer", type, pointer-depth)
+         }
+         pointer-depth--
+         if pointer-depth == #0 {
+            if type.is-aggregate() {
+               result-depth = #0
+               stack-depth = #1
+               return type
+            } elif type.is-arithmetic() {
+               bc-zero()
+               bc-push-mem-arithmetic(type)
+               result-depth = #0
+               stack-depth = #0
+               return type
+            }
+         } else {
+            bc-zero()
+            bc-op(#push-mem-ptr)
+            result-depth = pointer-depth
+            stack-depth = pointer-depth
+            return type
+         }
+         'c1.stdout{node ": Cannot read a value through a pointer to " type.kind ".\n"}
+         reject()
+      }
+      case #plus {
+         type' = e-base.output(pointer-depth?, value-depth?)
+         if (||, pointer-depth != #0, !type.is-arithmetic()) {
+            requires-type(node.info, "Unary '+' requires an arithmetic operand", type, pointer-depth)
+         }
+         if type.is-integer() {
+            type = type.integer-promote()
+            bc-int-convert(type)
+         }
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
+      case #minus {
+         type' = e-base.output(pointer-depth?, value-depth?)
+         if (||, pointer-depth != #0, !type.is-arithmetic()) {
+            requires-type(node.info, "Unary '-' requires an arithmetic operand", type, pointer-depth)
+         }
+         if type.is-integer() {
+            type = type.integer-promote()
+            bc-int-convert(type)
+            bc-op(#ineg)
+            bc-int-convert(type)
+         } else {
+            bc-op(#fneg)
+            bc-n8('u8(type.kind))
+         }
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
+      case #tilde {
+         type' = e-base.output(pointer-depth?, value-depth?)
+         if (||, pointer-depth != #0, !type.is-integer()) {
+            requires-type(node.info, "Unary '~' requires an integer operand", type, pointer-depth)
+         }
+         type = type.integer-promote()
+         bc-int-convert(type)
+         bc-op(#bit-not)
+         bc-int-convert(type)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
+      case #bang {
+         type' = e-base.output(pointer-depth?, value-depth?)
+         if (&&, pointer-depth == #0, !type.is-arithmetic()) {
+            requires-type(node.info, "Unary '!' requires a scalar operand", type, pointer-depth)
+         }
+         bc-scalar-to-bool(type, pointer-depth)
+         bc-op(#logical-not)
+         result-depth = #0
+         stack-depth = #0
+         return .builtin-by-kind['type-kind#i32]
+      }
+      default {
+         'c1.stdout{node ": Unsupported unary operator on a '" e-base.type "' expression.\n"}
+         reject()
+      }
+   }
+   return null
+}
+
+emit-size-align(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-size-align = node
+   type'type = null
+   pointer-depth'stars = #0
+   value-depth'stars = #0
+   array-size'u32 = 0
+   if expr.operand == null {
+      type = expr.declared-type.final-type(expr.declared-depth, pointer-depth)
+   } else {
+      // Type-check the operand, then discard its bytecode because sizeof does not evaluate it.
+      bc-pos' = .code-cursor.pos
+      .expr-discard-bytecode-depth++
+      type = expr.operand.output(pointer-depth, value-depth)
+      .expr-discard-bytecode-depth--
+      .code-cursor.pos = bc-pos
+      array-size = expr-array-size(expr.operand)
+   }
+   value'u32 = 0
+   if array-size != 0 {
+      value = array-size
+   } elif pointer-depth != #0 {
+      value = target-pointer-size()
+   } elif expr.align {
+      value = type-storage-align(type, #0, node.info)
+   } else {
+      value = type-storage-size(type, #0, node.info)
+   }
+   bc-push-usz(value)
+   result-depth = #0
+   stack-depth = #0
+   return target-size-type()
+}
+
+emit-cast(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-cast = node
+   src-type' = expr.operand.output(source-depth?, source-stack-depth?)
+   des-type' = expr.declared-type.final-type(expr.declared-depth, target-depth?)
+   if (&&, source-depth == #0, target-depth == #0) {
+      if (&&, src-type.is-arithmetic(), des-type.is-arithmetic()) {
+         bc-number-convert(src-type, des-type)
+         result-depth = #0
+         stack-depth = #0
+         return des-type
+      }
+   }
+   if (&&, source-depth != #0, target-depth != #0) {
+      // Object-pointer casts do not change the runtime address.
+      result-depth = target-depth
+      stack-depth = target-depth
+      return des-type
+   }
+   if (&&, source-depth == #0, src-type.is-integer(), target-depth != #0) {
+      bc-int-convert(target-size-type())
+      result-depth = target-depth
+      stack-depth = target-depth
+      return des-type
+   }
+   if (&&, source-depth != #0, target-depth == #0, des-type.is-integer()) {
+      bc-int-convert(des-type)
+      result-depth = #0
+      stack-depth = #0
+      return des-type
+   }
+   if (||, src-type != des-type, source-depth != target-depth) {
+      mismatch(node.info, "cast", des-type, target-depth, src-type, source-depth)
+   }
+   result-depth = target-depth
+   stack-depth = target-depth
+   return des-type
+}
+}

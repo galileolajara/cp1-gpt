@@ -2,7 +2,7 @@ require "LibC/string.cp1"
 'c = 'libc
 using 'engine {
    cm1-build(path'char[], bytecode'bool, names'char[][], count'u32, inc'char[][],
-      inc-c'u8, defs'char[][], def-c'u8) @real-name(gp_cm1_build)
+      include-path-count'u8, defs'char[][], define-count'u8) @real-name(gp_cm1_build)
    c-code'span.
    bytecode'span.
    strings'span.
@@ -71,7 +71,7 @@ using 'engine {
       }
       add-include(directory(true))
       location(args[0], 1, 1)
-      cm1-build(args[0], mode, names, count, .includes, .inc-c, defs, dc)
+      cm1-build(args[0], mode, names, count, .includes, .include-path-count, defs, dc)
       save(args[2], .c-code.data, .c-code.len)
       publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len)
    }
@@ -154,7 +154,7 @@ using 'engine {
    dispatch(tool'cint, n'cint, args'char[][]) @process @real-name(gp_dispatch) {
       .depth = 0
       .template-key = build-crc32c()
-      .inc-c = 0
+      .include-path-count = 0
       .deps = null
       'c.memset-arr(.jobs, #depth-limit)
       if tool == 0 { cp-command(n, args)

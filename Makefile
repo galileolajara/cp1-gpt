@@ -46,7 +46,7 @@ build/$(1)lexer.o: src/syntax/cp1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) -include src/bridge.h -c $$< -o $$@
 build/$(1)cm1parse.o: src/syntax/cm1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
-build/$(1)cm1.o: src/cm1/cm1_preprocess.c build/runtime.stamp $(HEADERS) $(3)
+build/$(1)cm1.o: src/cm1/cm1_preprocess.c src/cm1/conditions.h build/runtime.stamp $(HEADERS) $(3)
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -x c -c $(2)/cm1/frontend.inc -o $$@
 build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h src/returns.h $(3) | build
 	$$(CC) $$(FLAGS) -I. -include stdlib.h -c $(2)/$$*.c -o $$@
@@ -68,7 +68,9 @@ lib/libcp1.a: $(OBJECTS) | lib
 bin/cp1-parse bin/cp1-meta bin/cm1: bin/cp1-compile | bin
 	cp $< $@
 bin/cp1-compile: build/cli.o lib/libcp1.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
+	# Keep the last working compiler available to projects building in parallel.
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@.tmp
+	mv -f $@.tmp $@
 bin/cp1-reuse: build/reuse.o lib/libcp1.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
 # Rebuild bitcode when the compiler, flags or default header location change.

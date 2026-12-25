@@ -7,65 +7,72 @@ struct 'entry[hash'u32, row'u32]
 struct 'index[
    slots'entry.[], mask'u32, count'u32, paths'bool,
 ] {
-   ensure(m'this) {
-      if (m.count * 3) < (m.mask * 2) { return }
-      old' = m.slots
-      size' = m.mask + 1
+   ensure(table'this) {
+      if (table.count * 3) < (table.mask * 2) { return }
+      old' = table.slots
+      size' = table.mask + 1
       cap' = size * 2
       if old == null { cap = 64 }
-      m.mask = cap - 1
-      quick-alloc-arr(m.slots, cap)
+      table.mask = cap - 1
+      quick-alloc-arr(table.slots, cap)
       if old == null { return }
       loop i' = 0; size; i++ {
          row' = old[i].row
          if row == 0 { continue }
          hash' = old[i].hash
-         pos' = hash & m.mask
-         loop m.slots[pos].row != 0 { pos = (pos + 1) & m.mask }
-         m.insert(pos, hash, row)
+         pos' = hash & table.mask
+         loop table.slots[pos].row != 0 { pos = (pos + 1) & table.mask }
+         table.insert(pos, hash, row)
       }
    }
-   insert(m'this, pos'u32, hash'u32, row'u32) {
-      m.slots[pos].hash = hash
-      m.slots[pos].row = row
+   insert(table'this, pos'u32, hash'u32, row'u32) {
+      table.slots[pos].hash = hash
+      table.slots[pos].row = row
    }
-   get-or-insert(m'this, str'char[], len'u8, val'i32)'i32 {
-      m.ensure()
+   get-or-insert(table'this, str'char[], len'u8, val'i32)'i32 {
+      table.ensure()
       hash' = crc32c(0, str, len)
-      pos' = hash & m.mask
-      loop m.slots[pos].row != 0 {
-         if hash == m.slots[pos].hash {
-            i' = 'i32(m.slots[pos].row - 1)
-            if m.paths {
-               if (.include-len-v[i] == len) && ('c.memcmp(str, .include-str-v[i], len) == 0) { return i }
-            } elif (.id-len-v[i] == len) && ('c.memcmp(str, .id-str-v[i], len) == 0) { return i }
+      pos' = hash & table.mask
+      loop table.slots[pos].row != 0 {
+         if hash == table.slots[pos].hash {
+            i' = 'i32(table.slots[pos].row - 1)
+            if table.paths {
+               if (.include-lengths[i] == len) && ('c.memcmp(str, .include-paths[i], len) == 0) { return i }
+            } elif (.identifier-lengths[i] == len) && ('c.memcmp(str, .identifier-text[i], len) == 0) { return i }
          }
-         pos = (pos + 1) & m.mask
+         pos = (pos + 1) & table.mask
       }
-      m.insert(pos, hash, val + 1)
-      m.count++
+      table.insert(pos, hash, val + 1)
+      table.count++
       return -1
    }
-   get-or-insert(m'this, parent'at, type'name-type, name'id, val'i32)'i32 {
-      m.ensure()
-      hash' = (('u32(parent) * 16777619) ^ 'u32(name)) + ('u32(type) * 31)
-      pos' = hash & m.mask
-      loop m.slots[pos].row != 0 {
-         if hash == m.slots[pos].hash {
-            i' = 'i32(m.slots[pos].row - 1)
-            a' = .at-v[i]
-            if (&&, a.parent == parent, a.type == type, a.name.id == name) { return i }
+   scope-slot(table'this, parent'at, kind'name-type, name'id, hash'u32)'u32 {
+      slot' = hash & table.mask
+      loop table.slots[slot].row != 0 {
+         if table.slots[slot].hash == hash {
+            scope' = .scopes[table.slots[slot].row - 1]
+            if (&&, scope.parent == parent, scope.type == kind, scope.name.id == name) { break }
          }
-         pos = (pos + 1) & m.mask
+         slot = (slot + 1) & table.mask
       }
-      m.insert(pos, hash, val + 1)
-      m.count++
+      return slot
+   }
+   get-or-insert(table'this, parent'at, kind'name-type, name'id, index'i32)'i32 {
+      table.ensure()
+      hash' = scope-hash(parent, kind, name)
+      slot' = table.scope-slot(parent, kind, name, hash)
+      if table.slots[slot].row != 0 { return 'i32(table.slots[slot].row - 1) }
+      table.insert(slot, hash, index + 1)
+      table.count++
       return -1
    }
 }
-id-map'index.
+scope-hash(parent'at, kind'name-type, name'id)'u32 {
+   return (('u32(parent) * 16777619) ^ 'u32(name)) + ('u32(kind) * 31)
+}
+identifier-index'index.
 include-map'index.
-at-map'index.
+scope-index'index.
 // The two indexes share the growing open-addressed table implementation.
 // A checksum narrows the candidates. Equality still checks the actual bytes.
 definitions'index.
@@ -74,52 +81,52 @@ name-hash(scope'at, name'id)'u32 {
    return ('u32(scope) * 16777619) ^ ('u32(name) * 16777633)
 }
 definition-slot(scope'at, name'id, hash'u32)'u32 {
-   m' = .definitions
-   pos' = hash & m.mask
-   loop m.slots[pos].row != 0 {
-      if m.slots[pos].hash == hash {
-         d' = .template-code-v[m.slots[pos].row - 1]
+   table' = .definitions
+   pos' = hash & table.mask
+   loop table.slots[pos].row != 0 {
+      if table.slots[pos].hash == hash {
+         d' = .templates[table.slots[pos].row - 1]
          if (d.at == scope) && (d.name == name) { break }
       }
-      pos = (pos + 1) & m.mask
+      pos = (pos + 1) & table.mask
    }
    return pos
 }
 register-template(i'template-code) {
-   d' = .template-code-v[i]
-   m' = .definitions
-   m.ensure()
+   d' = .templates[i]
+   table' = .definitions
+   table.ensure()
    hash' = name-hash(d.at, d.name)
    pos' = definition-slot(d.at, d.name, hash)
-   if m.slots[pos].row != 0 {
-      first' = .template-code-v[m.slots[pos].row - 1]
+   if table.slots[pos].row != 0 {
+      first' = .templates[table.slots[pos].row - 1]
       duplicate-template(d, first)
       reject()
    }
-   m.insert(pos, hash, 'base(i) + 1)
-   m.count++
+   table.insert(pos, hash, 'base(i) + 1)
+   table.count++
 }
-template-inst(ti'template-inst-data)'bool {
-   m' = .instances
-   m.ensure()
-   hash' = name-hash(ti.at, ti.name) ^ ti.arg-crc32c
-   pos' = hash & m.mask
-   loop m.slots[pos].row != 0 {
-      if m.slots[pos].hash == hash {
-         old' = .template-inst-v[m.slots[pos].row - 1]
-         if (&&, old.at == ti.at, old.name == ti.name, old.arg-len == ti.arg-len,
-                 'c.memcmp(old.arg, ti.arg, ti.arg-len) == 0) { return false }
+template-inst(instance'template-inst-data)'bool {
+   table' = .instances
+   table.ensure()
+   hash' = name-hash(instance.at, instance.name) ^ instance.arg-crc32c
+   pos' = hash & table.mask
+   loop table.slots[pos].row != 0 {
+      if table.slots[pos].hash == hash {
+         old' = .template-instances[table.slots[pos].row - 1]
+         if (&&, old.at == instance.at, old.name == instance.name, old.arg-len == instance.arg-len,
+                 'c.memcmp(old.arg, instance.arg, instance.arg-len) == 0) { return false }
       }
-      pos = (pos + 1) & m.mask
+      pos = (pos + 1) & table.mask
    }
-   i' = .template-inst-c++
-   if .template-inst-cap < .template-inst-c {
-      .template-inst-cap = 'template-inst(grow('base(.template-inst-c)))
-      'c.realloc-arr(.template-inst-v, 'base(.template-inst-cap))
+   i' = .instance-count++
+   if .instance-capacity < .instance-count {
+      .instance-capacity = 'template-inst(grow('base(.instance-count)))
+      'c.realloc-arr(.template-instances, 'base(.instance-capacity))
    }
-   'c.memcpy(.template-inst-v[i], ti, 'template-inst-data['usz])
-   m.insert(pos, hash, 'base(i) + 1)
-   m.count++
+   'c.memcpy(.template-instances[i], instance, 'template-inst-data['usz])
+   table.insert(pos, hash, 'base(i) + 1)
+   table.count++
    return true
 }
 }

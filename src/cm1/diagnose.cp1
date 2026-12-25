@@ -21,14 +21,14 @@ describe(t'type, stars'stars) {
    }
    if stars != #0 { 'c1.stdbuf{stars} }
 }
-requires-type(li'line-info, reason'char[], t'type, stars'stars) {
-   'c1.stdbuf{li ": " reason ", got "}
+requires-type(location'line-info, reason'char[], t'type, stars'stars) {
+   'c1.stdbuf{location ": " reason ", got "}
    describe(t, stars)
    'c1.stdout{''\n}
    reject()
 }
-mismatch(li'line-info, context'char[], expected'type, depth'stars, actual'type, got'stars) {
-   'c1.stdbuf{li ": Type mismatch in " context ". Expected "}
+mismatch(location'line-info, context'char[], expected'type, depth'stars, actual'type, got'stars) {
+   'c1.stdbuf{location ": Type mismatch in " context ". Expected "}
    expected-type(expected, depth, actual, got)
 }
 expected-type(expected'type, depth'stars, actual'type, got'stars) {
@@ -38,9 +38,9 @@ expected-type(expected'type, depth'stars, actual'type, got'stars) {
    'c1.stdout{''\n}
    reject()
 }
-check-member(li'line-info, t'type, depth'stars, field'id, arrow'bool) {
+check-member(location'line-info, t'type, depth'stars, field'id, arrow'bool) {
    if (&&, t.is-aggregate(), (||, (&&, depth == #0, !arrow), (&&, depth == #1, arrow))) { return }
-   'c1.stdbuf{li ": Cannot access member '" field "' on "}
+   'c1.stdbuf{location ": Cannot access member '" field "' on "}
    describe(t, depth)
    if !t.is-aggregate() {
       'c1.stdout{". Member access requires a struct or union.\n"}
@@ -53,16 +53,16 @@ check-member(li'line-info, t'type, depth'stars, field'id, arrow'bool) {
    }
    reject()
 }
-unknown-member(li'line-info, t'type, name'id) {
-   'c1.stdbuf{li ": "}
+unknown-member(location'line-info, t'type, name'id) {
+   'c1.stdbuf{location ": "}
    describe(t, #0)
    'c1.stdbuf{" has no member '" name "'."}
-   if t.field-c != 0 {
+   if t.field-count != 0 {
       'c1.stdbuf{" Available members: "}
-      loop i' = 0; t.field-c; i++ {
+      loop i' = 0; t.field-count; i++ {
          if i == 5 { 'c1.stdbuf{", ..."} break }
          if i != 0 { 'c1.stdbuf{", "} }
-         'c1.stdbuf{t.field-v[i].name}
+         'c1.stdbuf{t.fields[i].name}
       }
    }
    'c1.stdout{''\n}
@@ -84,8 +84,8 @@ assignment-symbol(op'assign-op)'char[] {
    }
    return "?"
 }
-invalid-assignment(li'line-info, op'assign-op, t'type, depth'stars) {
-   'c1.stdbuf{li ": CM1 does not support '" assignment-symbol(op) "' on "}
+invalid-assignment(location'line-info, op'assign-op, t'type, depth'stars) {
+   'c1.stdbuf{location ": CM1 does not support '" assignment-symbol(op) "' on "}
    describe(t, depth)
    'c1.stdout{". Use '=' with a compatible value.\n"}
    reject()

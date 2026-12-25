@@ -1,0 +1,166 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+// Integer and floating kinds are contiguous. Plain char precedes the
+// signed/unsigned fixed-width pairs ordered by storage width.
+enum 'type-kind[#void, #char, #i8, #u8, #i16, #u16, #i32, #u32, #i64, #u64, #f32, #f64, #struct, #typedef, #union, #enum]'u8 {
+   cp1-name(e'this)'char @const[] @cp1-name
+}
+struct 'field[name'id, declared-depth'stars, resolved-depth'stars, declared-type'type, resolved-type'type, offset'u32, array-dim-start'u32, dimension-count'u32, array-size'u32] {
+   copy-from(destination-value'this, source-value'field) {
+      destination-value.name = source-value.name
+      destination-value.declared-depth = source-value.declared-depth
+      destination-value.resolved-depth = source-value.resolved-depth
+      destination-value.declared-type = source-value.declared-type
+      destination-value.resolved-type = source-value.resolved-type
+      destination-value.offset = source-value.offset
+      destination-value.array-dim-start = source-value.array-dim-start
+      destination-value.dimension-count = source-value.dimension-count
+      destination-value.array-size = source-value.array-size
+   }
+}
+struct 'type[name'id, kind'type-kind, field-count'u16, align'u8, size'u32, fields'field.[], enum-member-start'u32] {
+   is-aggregate(type'this)'bool {
+      return (||, type.kind == #struct, type.kind == #union)
+   }
+   is-integer(type'this)'bool {
+      return (&&, type.kind >= #char, type.kind <= #u64)
+   }
+   is-floating(type'this)'bool {
+      return (||, type.kind == #f32, type.kind == #f64)
+   }
+   is-arithmetic(type'this)'bool {
+      return (||, type.is-integer(), type.is-floating())
+   }
+   is-signed-integer(type'this)'bool {
+      if type.kind == #char { return char-is-signed() }
+      return (&&, type.kind >= #i8, type.kind <= #u64,
+         ('u8(type.kind) & 1) == 0)
+   }
+   integer-promote(type'this)'type {
+      if (||, type.kind == #char,
+         (&&, type.kind >= #i8, type.kind <= #u16)) {
+         return .builtin-by-kind['type-kind#i32]
+      }
+      return type
+   }
+   stars(type'this)'stars {
+      return type.field-count
+   }
+   final-type-fast(type'this)'type {
+      ref'ref = type.fields
+      return ref
+   }
+   final-type(type'this, stars'stars, out-stars'stars&)'type {
+      if type.kind == #typedef {
+         out-stars = stars + 'stars(type.field-count)
+         type2' = type.final-type-fast()
+         if type2.kind == #enum {
+            return .builtin-by-kind['type-kind#i32]
+         }
+         return type2
+      } elif type.kind == #enum {
+         out-stars = stars
+         return .builtin-by-kind['type-kind#i32]
+      } else {
+         out-stars = stars
+         return type
+      }
+   }
+}
+builtin-type-token(tok'token)'type {
+   switch tok {
+      case #int64 { return .builtin-by-kind['type-kind#i64] }
+      case #int32 { return .builtin-by-kind['type-kind#i32] }
+      case #int16 { return .builtin-by-kind['type-kind#i16] }
+      case #int8 { return .builtin-by-kind['type-kind#i8] }
+      case #uint64 { return .builtin-by-kind['type-kind#u64] }
+      case #uint32 { return .builtin-by-kind['type-kind#u32] }
+      case #uint16 { return .builtin-by-kind['type-kind#u16] }
+      case #uint8 { return .builtin-by-kind['type-kind#u8] }
+      case #f32 { return .builtin-by-kind['type-kind#f32] }
+      case #f64 { return .builtin-by-kind['type-kind#f64] }
+      case #char { return .builtin-by-kind['type-kind#char] }
+      case #void { return .builtin-by-kind['type-kind#void] }
+      default {
+         'c1.stdout{"Internal error: Token '" tok.cp1-name() "' is not an integer type\n"}
+         reject()
+      }
+   }
+   return null
+}
+// Scalars use their storage width for alignment. Aggregates carry their
+// computed layout. The size of a pointer never depends on the pointee.
+storage-layout(type'type, stars'stars, location'line-info, alignment'bool)'u32 {
+   if stars != #0 { return target-pointer-size() }
+   switch type.kind {
+      case #char, #i8, #u8 { return 1 }
+      case #i16, #u16 { return 2 }
+      case #i32, #u32, #f32, #enum { return 4 }
+      case #i64, #u64, #f64 { return 8 }
+   }
+   if type.is-aggregate() {
+      if type.fields == null {
+         'c1.stdout{location ": Struct or union type is incomplete\n"}
+         reject()
+      }
+      if alignment { return type.align }
+      return type.size
+   }
+   if alignment {
+      'c1.stdout{location ": Type '" type.kind "' does not have an alignment\n"}
+   } else {
+      'c1.stdout{location ": Type '" type.kind "' does not have a size\n"}
+   }
+   reject()
+   return 0
+}
+type-storage-size(type'type, stars'stars, location'line-info)'u32 {
+   return storage-layout(type, stars, location, false)
+}
+array-const-sizeof(type'type, stars'stars, location'line-info)'u32 @process @real-name(cm1_act_array_const_sizeof) {
+   final-stars'stars = #0
+   final-type' = type.final-type(stars, final-stars)
+   return type-storage-size(final-type, final-stars, location)
+}
+type-storage-align(type'type, stars'stars, location'line-info)'u32 {
+   return storage-layout(type, stars, location, true)
+}
+array-decl(type'type, stars'stars, array-dims'u32[], dimension-count'u32, location'line-info, out-start'u32&, out-size'u32&) {
+   if dimension-count > (#array-dim-limit - .array-dim-count) {
+      'c1.stdout{location ": Too many array dimensions (limit " #array-dim-limit ")\n"}
+      reject()
+   }
+   out-start = .array-dim-count
+   out-size = type-storage-size(type, stars, location)
+   if out-size == 0 {
+      'c1.stdout{location ": Cannot declare an array of a zero-size type\n"}
+      reject()
+   }
+   loop i' = 0; dimension-count; i++ {
+      dim' = array-dims[i]
+      .dimensions[.array-dim-count++] = dim
+      if dim > (0xffffffff / out-size) {
+         'c1.stdout{location ": Array size is too large\n"}
+         reject()
+      }
+      out-size *= dim
+   }
+}
+tag-type-get(id'id, kind'type-kind)'type {
+   slot' = .tag-slot[id]
+   if slot != 0 {
+      type' = .types[slot - 1]
+      if type.kind != kind {
+         'c1.stdout{"Tag '" id "' was used with conflicting struct, union, or enum kinds\n"}
+         reject()
+      }
+      return type
+   }
+   type' = new-type()
+   .tag-slot[id] = .type-count
+   type.name = id
+   type.kind = kind
+   return type
+}
+}

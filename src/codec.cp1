@@ -3,77 +3,77 @@ reject() @real-name(gp_reject)
 // CP1's variable-length integer format encodes the byte count in the
 // low bits of the first byte. A zero prefix introduces a full 64-bit word.
 using 'cp1 {
-   grow(c'i32)'i32 {
-      if (c < 0) || (c > 1073741816) { codec-error("Invalid table size") }
-      v' = c + 7
-      v |= v >> 1
-      v |= v >> 2
-      v |= v >> 4
-      v |= v >> 8
-      v |= v >> 16
-      return v + 1
+   grow(count'i32)'i32 {
+      if (count < 0) || (count > 1073741816) { codec-error("Invalid table size") }
+      mask' = count + 7
+      mask |= mask >> 1
+      mask |= mask >> 2
+      mask |= mask >> 4
+      mask |= mask >> 8
+      mask |= mask >> 16
+      return mask + 1
    }
-   grow(cap'i32&, c'i32) { cap = grow(c) }
+   grow(capacity'i32&, count'i32) { capacity = grow(count) }
    codec-error(message'char[]) @real-name(gp_fail)
    image-end'usz
    using 'wtr {
-      check(w'this, size'usz) @inline {
-         if (w.pos > .image-end) || (size > (.image-end - w.pos)) {
+      check(writer'this, size'usz) @inline {
+         if (writer.pos > .image-end) || (size > (.image-end - writer.pos)) {
             codec-error("Parser output exceeds reserved image space")
          }
       }
-      n1(w'this, byte'u8) @inline {
-         w.check(1)
-         w.p1[0] = byte
-         w.pos++
+      n1(writer'this, byte'u8) @inline {
+         writer.check(1)
+         writer.p1[0] = byte
+         writer.pos++
       }
-      n(w'this, value'u32) @inline {
-         if value < 128 { w.n1((value << 1) | 1) } else { w.N(value) }
+      n(writer'this, value'u32) @inline {
+         if value < 128 { writer.n1((value << 1) | 1) } else { writer.N(value) }
       }
-      N(w'this, value'u64) {
+      N(writer'this, value'u64) {
          tail' = 'u32(0)
-         v' = value >> 7
-         loop (v != 0) && (tail < 8) {
+         remaining' = value >> 7
+         loop (remaining != 0) && (tail < 8) {
             tail++
-            v = v >> 7
+            remaining = remaining >> 7
          }
-         w.check(tail + 1)
+         writer.check(tail + 1)
          if tail == 8 {
-            w.p1[0] = 0
+            writer.p1[0] = 0
          } else {
-            w.p1[0] = ((value << 1) | 1) << tail
+            writer.p1[0] = ((value << 1) | 1) << tail
             value = value >> (7 - tail)
          }
          loop i' = 1; tail; i++ {
-            w.p1[i] = value
+            writer.p1[i] = value
             value = value >> 8
          }
-         w.pos += tail + 1
+         writer.pos += tail + 1
       }
-      i(w'this, value'i32) {
+      i(writer'this, value'i32) {
          if value < 0 {
-            w.N(('u64(0 - 'i64(value)) << 1) | 1)
-         } else { w.N('u64(value) << 1) }
+            writer.N(('u64(0 - 'i64(value)) << 1) | 1)
+         } else { writer.N('u64(value) << 1) }
       }
-      copy(w'this, data'ref, size'i32) @inline {
-         w.check(size)
-         if size != 0 { 'libc.memcpy(w.ref, data, size) }
-         w.pos += size
+      copy(writer'this, data'ref, size'i32) @inline {
+         writer.check(size)
+         if size != 0 { 'libc.memcpy(writer.ref, data, size) }
+         writer.pos += size
       }
-      n4(w'this, value'u32) @inline { w.copy(&value, 4) }
-      f4(w'this, value'f32) @inline { w.copy(&value, 4) }
-      f8(w'this, value'f64) @inline { w.copy(&value, 8) }
-      b(w'this, value'bool) @inline {
-         if value { w.n1(1) } else { w.n1(0) }
+      n4(writer'this, value'u32) @inline { writer.copy(&value, 4) }
+      f4(writer'this, value'f32) @inline { writer.copy(&value, 4) }
+      f8(writer'this, value'f64) @inline { writer.copy(&value, 8) }
+      b(writer'this, value'bool) @inline {
+         if value { writer.n1(1) } else { writer.n1(0) }
       }
    }
    using 'rdr {
-      n(r'this)'u32 @inline {
-         if (r.p1[0] & 1) != 0 { return r.n1() >> 1 }
-         return 'u32(r.N())
+      n(reader'this)'u32 @inline {
+         if (reader.p1[0] & 1) != 0 { return reader.n1() >> 1 }
+         return 'u32(reader.N())
       }
-      N(r'this)'u64 {
-         first' = r.n1()
+      N(reader'this)'u64 {
+         first' = reader.n1()
          result' = 'u64(0)
          count' = 8
          shift' = 0
@@ -87,29 +87,29 @@ using 'cp1 {
             shift = 7 - count
          }
          loop count {
-            result |= 'u64(r.n1()) << shift
+            result |= 'u64(reader.n1()) << shift
             shift += 8
          }
          return result
       }
-      i(r'this)'i32 {
-         x' = r.N()
+      i(reader'this)'i32 {
+         x' = reader.N()
          if (x & 1) != 0 { return 'i32(0 - 'i64(x >> 1)) }
          return 'i32(x >> 1)
       }
-      n4(r'this)'u32 @inline {
+      n4(reader'this)'u32 @inline {
          v'u32
-         r.copy(&v, 4)
+         reader.copy(&v, 4)
          return v
       }
-      f4(r'this)'f32 @inline {
+      f4(reader'this)'f32 @inline {
          v'f32
-         r.copy(&v, 4)
+         reader.copy(&v, 4)
          return v
       }
-      f8(r'this)'f64 @inline {
+      f8(reader'this)'f64 @inline {
          v'f64
-         r.copy(&v, 8)
+         reader.copy(&v, 8)
          return v
       }
    }

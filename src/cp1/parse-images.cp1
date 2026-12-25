@@ -1,0 +1,252 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+write-func(writer'wtr, header'bool) @inline {
+   writer.n('base(.function-count))
+   loop i' = 0; .function-count; {
+      function' = .function-list[i++]
+      writer.n1(function.parameter-count)
+      writer.n(function.begin-row)
+      writer.n(function.begin-col)
+      writer.n(function.end-row)
+      writer.n(function.end-col)
+      function.include.wr(writer)
+      function.at.wr(writer, header)
+      writer.n1('u8(function.angle))
+      function.decl.wr(writer, header)
+      loop j' = 0; function.parameter-count; j++ {
+         function.parameters[j].wr(writer, header)
+      }
+      writer.n1(function.receiver-index)
+      if function.receiver-index != -1 {
+         writer.n1(function.receiver-group)
+      }
+      writer.n1(function.group-count)
+      loop j' = 0; function.group-count; j++ {
+         writer.n1(function.group-sizes[j])
+      }
+      // Only inline bodies are exported in the interface.
+      flags' = function.flags
+      if header && ((flags & #inline) == #0) {
+         flags = 'func-flags('base(flags) & (-1 ^ 'base('func-flags#has-body)))
+      }
+      flags.wr(writer)
+      if (function.flags & #real-name) != #0 {
+         function.real-name.wr(writer, header)
+      }
+      if (function.flags & #meta-method) != #0 {
+         function.meta-method-prefix1.wr(writer, header)
+         function.meta-method-prefix2.wr(writer, header)
+         function.meta-method-end.wr(writer, header)
+      }
+      if (function.flags & #case) != #0 {
+         function.cas.wr(writer, header)
+      }
+      if (function.flags & #decl) != #0 {
+         writer.n(function.decl-len)
+         writer.copy(function.decl-str, function.decl-len)
+      }
+      writer.n1('base(function.overload))
+   }
+   .entry-point.wr(writer)
+   loop i' = 0; .function-count; {
+      function' = .function-list[i++]
+      if (function.flags & #has-body) == #0 { continue }
+      if header && ((function.flags & #inline) == #0) { continue }
+      size-field'wtr.
+      size-field.p1 = writer.p1
+      writer.check(4)
+      writer.pos += 4
+      body-start' = writer.pos
+      function.lvars-wr(writer, header)
+      function.stmt-space.wr(writer, header)
+      size-field.n4(writer.pos - body-start)
+   }
+}
+write-import(writer'wtr, header'bool) @inline {
+   writer.n(.import-count)
+   loop i' = 0; .import-count; i++ {
+      .imports[i].wr(writer)
+      writer.b((.required-imports[i >> 3] & (1 << (i & 7))) != 0)
+   }
+}
+write-template-code(writer'wtr, header'bool) @inline {
+   writer.n('base(.template-count))
+   loop i' = 0; .template-count {
+      definition' = .templates[i++]
+      definition.name.wr(writer, header)
+      writer.n(definition.row)
+      writer.n(definition.line-count)
+      writer.b(definition.no-cache)
+      writer.b(definition.js)
+      writer.b(definition.with-reflection)
+      writer.n(definition.code-len)
+      writer.n4(definition.code-crc32c)
+      writer.copy(definition.code, definition.code-len)
+      definition.at.wr(writer, header)
+   }
+   writer.n('base(.instance-count))
+   loop i' = 0; .instance-count {
+      instance' = .template-instances[i++]
+      instance.name.wr(writer, header)
+      writer.n(instance.row)
+      writer.n(instance.col)
+      writer.n(instance.arg-len)
+      writer.n4(instance.arg-crc32c)
+      writer.copy(instance.arg, instance.arg-len)
+      instance.at.wr(writer, header)
+   }
+}
+write-cvar(writer'wtr, header'bool) {
+   writer.n('base(.constant-count))
+   loop i' = 0; .constant-count; i++ {
+      cvar' = .constants[i]
+      cvar.include.wr(writer)
+      cvar.at.wr(writer, header)
+      cvar.decl.wr(writer, header)
+      cvar.flags.wr(writer)
+      writer.n(cvar.row)
+      writer.n(cvar.col)
+      if (cvar.flags & #set-expr) != #0 {
+         cvar.expr-set.wr(writer, header)
+      } else {
+         cvar.last-cvar.wr(writer)
+      }
+   }
+}
+write-gvar(writer'wtr, header'bool) {
+   writer.n('base(.global-count))
+   loop i' = 0; .global-count; i++ {
+      gvar' = .globals[i]
+      gvar.include.wr(writer)
+      gvar.at.wr(writer, header)
+      if header {
+         gvar.decl.flags |= #extern
+      }
+      gvar.decl.wr(writer, header)
+      writer.n(gvar.row)
+      writer.n(gvar.col)
+   }
+}
+write-enum(writer'wtr, header'bool) {
+   writer.n('base(.enum-count))
+   loop i' = 0; .enum-count; {
+      enumeration' = .enums[i++]
+      writer.n(enumeration.begin-row)
+      writer.n(enumeration.begin-col)
+      writer.n(enumeration.end-row)
+      writer.n(enumeration.end-col)
+      enumeration.include.wr(writer)
+      enumeration.at.wr(writer, header)
+      enumeration.base-type.wr(writer, header)
+      enumeration.flags.wr(writer)
+      if (enumeration.flags & #real-name) != #0 {
+         enumeration.real-name.wr(writer, header)
+      }
+      if (enumeration.flags & #soa-field) != #0 {
+         enumeration.soa-field-gvar-at.wr(writer, header)
+         enumeration.soa-field-gvar-id.wr(writer, header)
+      }
+   }
+}
+write-struct(writer'wtr, header'bool) {
+   writer.n('base(.struct-count))
+   loop i' = 0; .struct-count; {
+      record' = .structs[i++]
+      writer.n1(record.field-count)
+      writer.n(record.begin-row)
+      writer.n(record.begin-col)
+      writer.n(record.end-row)
+      writer.n(record.end-col)
+      record.include.wr(writer)
+      record.at.wr(writer, header)
+      record.flags.wr(writer)
+      loop j' = 0; record.field-count; j++ {
+         record.fields[j].wr(writer, header)
+      }
+      if (record.flags & #real-name) != #0 {
+         record.real-name.wr(writer, header)
+      }
+      if (record.flags & #aligned) != #0 {
+         writer.n(record.aligned)
+      }
+   }
+}
+// A compiler request needs only the body or the interface. The standalone
+// parser emits both. Return the chosen image directly to the caller.
+save-image(header'bool, data'ref, size'usz) @real-name(gp_save_image)
+image-buffer(size'usz)'ref {
+   bytes' = (size * 8) + 4096
+   start'wtr.
+   start.ref = reserve-image(bytes)
+   .image-end = start.pos + bytes
+   return start.ref
+}
+reserve-image(size'usz)'ref @real-name(gp_image_buffer)
+
+// Body serialization discovers the compact name map used by the header.
+// A body-only request never needs the map. A header-only request reuses
+// the body buffer after discovery. The standalone parser keeps both.
+emit-images(size'usz, mode'u8) {
+   if mode != 1 {
+      malloc-arr(.header-identifier-index, .identifier-count)
+      malloc-arr(.header-identifiers, .identifier-count)
+      malloc-arr(.header-scope-index, 'base(.scope-count))
+      malloc-arr(.header-scopes, 'base(.scope-count))
+   }
+   buffer' = image-buffer(size)
+   length' = encode-image(buffer, false)
+   if mode != 2 { save-image(false, buffer, length) }
+   if mode == 1 { return }
+   if mode == 0 { buffer = image-buffer(size) }
+   length = encode-image(buffer, true)
+   save-image(true, buffer, length)
+}
+encode-image(buffer'ref, header'bool)'usz {
+   start'wtr.
+   start.ref = buffer
+   writer'wtr.
+   writer.ref = buffer
+   names' = .identifier-count
+   scopes' = 'base(.scope-count)
+   if header {
+      names = .header-identifier-count
+      scopes = .header-scope-count
+   }
+   writer.n(names)
+   loop i' = 0; names; i++ {
+      index' = i
+      if header { index = .header-identifiers[i] }
+      writer.n1(.identifier-lengths[index])
+      writer.copy(.identifier-text[index], .identifier-lengths[index])
+      writer.n1(0)
+   }
+   writer.n(.include-count)
+   loop i' = 0; .include-count; i++ {
+      writer.n1(.include-lengths[i])
+      writer.copy(.include-paths[i], .include-lengths[i])
+      writer.n1(0)
+   }
+   writer.n(scopes)
+   loop i' = 0; scopes; i++ {
+      index' = i
+      if header { index = .header-scopes[i] }
+      scope' = .scopes[index]
+      scope.type.wr(writer)
+      if scope.type == #basic {
+         scope.name.basic.wr(writer)
+      } else {
+         scope.parent.wr(writer, header)
+         scope.name.id.wr(writer, header)
+      }
+   }
+   write-cvar(writer, header)
+   write-gvar(writer, header)
+   write-enum(writer, header)
+   write-struct(writer, header)
+   write-func(writer, header)
+   write-import(writer, header)
+   write-template-code(writer, header)
+   return writer.pos - start.pos
+}
+}

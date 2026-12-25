@@ -1,397 +1,205 @@
-'c1 = 'libcp1
 'c = 'libc
+'c1 = 'libcp1
 using 'cm1 {
 #expr-call-stack-depth-limit = 32
 #expr-call-arg-limit = 32
-expr-call-stack-v'expr[#expr-call-stack-depth-limit][#expr-call-arg-limit]
-expr-call-stack-c'u8[#expr-call-stack-depth-limit]
+call-arguments'expr[#expr-call-stack-depth-limit][#expr-call-arg-limit]
+call-argument-counts'u8[#expr-call-stack-depth-limit]
 expr-call-stack-depth'u8
 #expr-initializer-stack-depth-limit = 32
 #expr-initializer-item-limit = 4096
-expr-initializer-stack-start-v'u16[#expr-initializer-stack-depth-limit]
+initializer-starts'u16[#expr-initializer-stack-depth-limit]
 expr-initializer-stack-depth'u8
-expr-initializer-item-v'expr[#expr-initializer-item-limit]
-expr-initializer-item-c'u16
-expr-call-begin(li'line-info) @process @real-name(cm1_act_expr_call_begin) {
+initializer-items'expr[#expr-initializer-item-limit]
+initializer-count'u16
+expr-call-begin(location'line-info) @process @real-name(cm1_act_expr_call_begin) {
    if .expr-call-stack-depth >= #expr-call-stack-depth-limit {
-      'c1.stdout{li ": Function calls nested too deeply (limit " #expr-call-stack-depth-limit ")\n"}
+      'c1.stdout{location ": Function calls nested too deeply (limit " #expr-call-stack-depth-limit ")\n"}
       reject()
    }
    depth' = .expr-call-stack-depth++
-   .expr-call-stack-c[depth] = 0
+   .call-argument-counts[depth] = 0
 }
 expr-call-arg(expr'expr) @process @real-name(cm1_act_expr_call_arg) {
    depth' = .expr-call-stack-depth - 1
-   if .expr-call-stack-c[depth] >= #expr-call-arg-limit {
+   if .call-argument-counts[depth] >= #expr-call-arg-limit {
       'c1.stdout{expr.info ": Too many function arguments (limit " #expr-call-arg-limit ")\n"}
       reject()
    }
-   .expr-call-stack-v[depth][.expr-call-stack-c[depth]++] = expr
+   .call-arguments[depth][.call-argument-counts[depth]++] = expr
 }
-expr-initializer-begin(li'line-info) @process @real-name(cm1_act_expr_initializer_begin) {
+expr-initializer-begin(location'line-info) @process @real-name(cm1_act_expr_initializer_begin) {
    if .expr-initializer-stack-depth == #expr-initializer-stack-depth-limit {
-      'c1.stdout{li ": Initializer lists are nested too deeply (limit " #expr-initializer-stack-depth-limit ")\n"}
+      'c1.stdout{location ": Initializer lists are nested too deeply (limit " #expr-initializer-stack-depth-limit ")\n"}
       reject()
    }
-   .expr-initializer-stack-start-v[.expr-initializer-stack-depth++] =
-      .expr-initializer-item-c
+   .initializer-starts[.expr-initializer-stack-depth++] =
+      .initializer-count
 }
 expr-initializer-arg(expr'expr) @process @real-name(cm1_act_expr_initializer_arg) {
-   if .expr-initializer-item-c == #expr-initializer-item-limit {
+   if .initializer-count == #expr-initializer-item-limit {
       'c1.stdout{expr.info ": Too many expressions in initializer lists (limit " #expr-initializer-item-limit ")\n"}
       reject()
    }
-   .expr-initializer-item-v[.expr-initializer-item-c++] = expr
+   .initializer-items[.initializer-count++] = expr
 }
-expr-i32(i32'i32, li'line-info)'expr @process @real-name(cm1_act_expr_i32) {
-   expr'expr-i32 = expr-alloc('expr-i32['usz], #i32, li)
+expr-i32(i32'i32, location'line-info)'expr @process @real-name(cm1_act_expr_i32) {
+   expr'expr-i32 = expr-alloc('expr-i32['usz], #i32, location)
    expr.i32 = i32
    return expr
 }
-expr-u32(u32'u32, li'line-info)'expr @process @real-name(cm1_act_expr_u32) {
-   expr'expr-u32 = expr-alloc('expr-u32['usz], #u32, li)
+expr-u32(u32'u32, location'line-info)'expr @process @real-name(cm1_act_expr_u32) {
+   expr'expr-u32 = expr-alloc('expr-u32['usz], #u32, location)
    expr.u32 = u32
    return expr
 }
-expr-i64(i64'i64, li'line-info)'expr @process @real-name(cm1_act_expr_i64) {
-   expr'expr-i64 = expr-alloc('expr-i64['usz], #i64, li)
+expr-i64(i64'i64, location'line-info)'expr @process @real-name(cm1_act_expr_i64) {
+   expr'expr-i64 = expr-alloc('expr-i64['usz], #i64, location)
    expr.i64 = i64
    return expr
 }
-expr-u64(u64'u64, li'line-info)'expr @process @real-name(cm1_act_expr_u64) {
-   expr'expr-u64 = expr-alloc('expr-u64['usz], #u64, li)
+expr-u64(u64'u64, location'line-info)'expr @process @real-name(cm1_act_expr_u64) {
+   expr'expr-u64 = expr-alloc('expr-u64['usz], #u64, location)
    expr.u64 = u64
    return expr
-}
-expr-alloc(size'usz, type'expr-type, li'line-info)'ref {
-   r'rdr. = ?
-   r.ref = .cm1-data-mem
-   r.pos += .cm1-data-pos
-   if (size + 7) > ((32 * 1024 * 1024) - .cm1-data-pos) {
-      'c1.stdout{li ": CM1 function exceeds the 32 MiB syntax tree limit\n"}
-      reject()
-   }
-   .cm1-data-pos += (size + 7) & (0xffffffff ^ 7) // Align to 8 bytes
-   expr'expr = r.ref
-   expr.info.copy-from(li)
-   expr.type = type
-   return r.ref
 }
 enum 'expr-type[#none, #call, #i32, #u32, #i64, #u64, #assign, #math, #unary, #var, #field, #index, #inc-dec, #size-align, #cast, #logical, #f32, #f64, #conditional, #string, #initializer]'u8 {
    cp1-name(e'this)'char @const[] @cp1-name
 }
-expr-call-fixed(func-name'id, arg-v'expr[], arg-c'u8, li'line-info)'expr {
+expr-call-fixed(func-name'id, arguments'expr[], argument-count'u8, location'line-info)'expr {
    target' = lookup-func(func-name)
    if target == null {
-      'c1.stdout{li ": Unknown function '" func-name "'. Declare it before calling it or include its header.\n"}
+      'c1.stdout{location ": Unknown function '" func-name "'. Declare it before calling it or include its header.\n"}
       reject()
    }
-   if target.arg-c != arg-c {
-      'c1.stdout{li ": '" func-name "' expects " target.arg-c " arguments, got " arg-c ". Declared at " target.info ''\n}
+   if target.argument-count != argument-count {
+      'c1.stdout{location ": '" func-name "' expects " target.argument-count " arguments, got " argument-count ". Declared at " target.info ''\n}
       reject()
    }
-   size' = ('expr-call['usz] - 'usz['usz]) + ('usz['usz] * arg-c)
-   expr'expr-call = expr-alloc(size, #call, li)
+   size' = ('expr-call['usz] - 'usz['usz]) + ('usz['usz] * argument-count)
+   expr'expr-call = expr-alloc(size, #call, location)
    expr.func = target
-   expr.arg-c = arg-c
-   loop j' = 0; arg-c; j++ { expr.arg-v[j] = arg-v[j] }
+   expr.argument-count = argument-count
+   loop j' = 0; argument-count; j++ { expr.arguments[j] = arguments[j] }
    return expr
 }
-expr-call(func-name'id, li'line-info)'expr @process @real-name(cm1_act_expr_call) {
+expr-call(func-name'id, location'line-info)'expr @process @real-name(cm1_act_expr_call) {
    depth' = .expr-call-stack-depth -= 1
-   arg-c' = .expr-call-stack-c[depth]
+   argument-count' = .call-argument-counts[depth]
    if func-name == .id-printf {
-      return expr-printf(.expr-call-stack-v[depth], arg-c, li)
+      return expr-printf(.call-arguments[depth], argument-count, location)
    }
-   return expr-call-fixed(func-name, .expr-call-stack-v[depth], arg-c, li)
+   return expr-call-fixed(func-name, .call-arguments[depth], argument-count, location)
 }
-struct 'expr-call[base'expr., func'func, arg-c'u8, arg-v'expr[1]]
+struct 'expr-call[base'expr., func'func, argument-count'u8, arguments'expr[1]]
 struct 'expr-i32[base'expr., i32'i32]
 struct 'expr-u32[base'expr., u32'u32]
 struct 'expr-i64[base'expr., i64'i64]
 struct 'expr-u64[base'expr., u64'u64]
-struct 'expr-initializer[base'expr., var-idx'u16, assignment-c'u16, assignment-v'expr[1]]
-expr-var-index(var-idx'u16, li'line-info)'expr {
-   expr'expr-var = expr-alloc('expr-var['usz], #var, li)
-   expr.var-idx = var-idx
+struct 'expr-initializer[base'expr., variable-index'u16, assignment-count'u16, assignments'expr[1]]
+expr-var-index(variable-index'u16, location'line-info)'expr {
+   expr'expr-var = expr-alloc('expr-var['usz], #var, location)
+   expr.variable-index = variable-index
    return expr
 }
-expr-initializer-final(type'type, stars'stars, array-dim-c'u32, li'line-info)'expr @process @real-name(cm1_act_expr_initializer_final) {
+expr-initializer-final(type'type, stars'stars, dimension-count'u32, location'line-info)'expr @process @real-name(cm1_act_expr_initializer_final) {
    depth' = .expr-initializer-stack-depth -= 1
-   start' = .expr-initializer-stack-start-v[depth]
-   item-c' = .expr-initializer-item-c - start
-   .expr-initializer-item-c = start
-   item-v'expr[] = &.expr-initializer-item-v[start]
+   start' = .initializer-starts[depth]
+   item-count' = .initializer-count - start
+   .initializer-count = start
+   items'expr[] = &.initializer-items[start]
 
    final-type' = type.final-type(stars, final-stars')
-   if array-dim-c != 0 {
-      if (||, item-c == 0, (&&, item-c == 1, expr-is-zero(item-v[0]))) {
+   if dimension-count != 0 {
+      if (||, item-count == 0, (&&, item-count == 1, expr-is-zero(items[0]))) {
          return expr-from-num(1)
       }
-      'c1.stdout{li ": Array initializer lists currently support only {} or {0}\n"}
+      'c1.stdout{location ": Array initializer lists currently support only {} or {0}\n"}
       reject()
    }
    if (||, final-stars != #0, !final-type.is-aggregate()) {
-      if item-c == 0 {
-         return expr-i32(0, li)
+      if item-count == 0 {
+         return expr-i32(0, location)
       }
-      if item-c == 1 {
-         return item-v[0]
+      if item-count == 1 {
+         return items[0]
       }
-      'c1.stdout{li ": A scalar initializer list must contain only one expression\n"}
+      'c1.stdout{location ": A scalar initializer list must contain only one expression\n"}
       reject()
    }
-   if final-type.field-v == null {
-      'c1.stdout{li ": Struct or union '" final-type.name "' was used but it was never defined.\n"}
+   if final-type.fields == null {
+      'c1.stdout{location ": Struct or union '" final-type.name "' was used but it was never defined.\n"}
       reject()
    }
    // struct or union, including when its first field is itself a struct.
-   if (&&, item-c == 1, expr-is-zero(item-v[0])) {
-      item-c = 0
+   if (&&, item-count == 1, expr-is-zero(items[0])) {
+      item-count = 0
    }
-   max-item-c'u16 = 0
+   max-item-count'u16 = 0
    if final-type.kind == #union {
-      if final-type.field-c != 0 {
-         max-item-c = 1
+      if final-type.field-count != 0 {
+         max-item-count = 1
       }
    } else {
-      loop i' = 0; final-type.field-c; i++ {
-         field' = final-type.field-v[i]
+      loop i' = 0; final-type.field-count; i++ {
+         field' = final-type.fields[i]
          // Empty structs and unions occupy no storage and therefore do not
          // consume a value in Cm1's flat positional initializer lists.
-         if (&&, field.array-dim-c == 0, field.stars-final == #0,
-            field.type-final.is-aggregate(), field.type-final.size == 0) {
+         if (&&, field.dimension-count == 0, field.resolved-depth == #0,
+            field.resolved-type.is-aggregate(), field.resolved-type.size == 0) {
             continue
          }
-         max-item-c++
+         max-item-count++
       }
    }
-   if item-c > max-item-c {
-      'c1.stdout{li ": Too many expressions in initializer for struct or union '" final-type.name "'\n"}
+   if item-count > max-item-count {
+      'c1.stdout{location ": Too many expressions in initializer for struct or union '" final-type.name "'\n"}
       reject()
    }
 
-   var-idx' = space-lvar-anonymous(type, stars, li)
+   variable-index' = space-lvar-anonymous(type, stars, location)
    expr'expr-initializer = expr-alloc(
-      ('expr-initializer['usz] - 'usz['usz]) + ('usz['usz] * item-c),
-      #initializer, li)
-   expr.var-idx = var-idx
-   expr.assignment-c = item-c
-   field-idx'u16 = 0
-   loop i' = 0; item-c; i++ {
+      ('expr-initializer['usz] - 'usz['usz]) + ('usz['usz] * item-count),
+      #initializer, location)
+   expr.variable-index = variable-index
+   expr.assignment-count = item-count
+   field-index'u16 = 0
+   loop i' = 0; item-count; i++ {
       if final-type.kind != #union {
          loop {
-            field' = final-type.field-v[field-idx]
-            if (&&, field.array-dim-c == 0, field.stars-final == #0,
-               field.type-final.is-aggregate(), field.type-final.size == 0) {
-               field-idx++
+            field' = final-type.fields[field-index]
+            if (&&, field.dimension-count == 0, field.resolved-depth == #0,
+               field.resolved-type.is-aggregate(), field.resolved-type.size == 0) {
+               field-index++
                continue
             }
             break
          }
       }
-      var-expr' = expr-var-index(var-idx, li)
-      field-expr' = expr-field(var-expr, false, final-type.field-v[field-idx].name)
-      expr.assignment-v[i] = expr-assign(field-expr, #set, item-v[i])
+      var-expr' = expr-var-index(variable-index, location)
+      field-expr' = expr-field(var-expr, false, final-type.fields[field-index].name)
+      expr.assignments[i] = expr-assign(field-expr, #set, items[i])
       if final-type.kind != #union {
-         field-idx++
+         field-index++
       }
    }
    return expr
 }
-// String expressions live outside cm1-data-mem so their bytecode operands can
-// be patched after the final string-pool position is known.
-#string-limit = 1024 * 1024
-struct 'expr-string[
-   base'expr.,
-   raw'char @const[],
-   raw-len'u32,
-   str-offset'u32,
-   str-len'u32,
-   bytecode-offset'u32[]
-]
-expr-str-v'expr-string.[#string-limit]
-expr-str-c'u32
-expr-discard-bytecode-depth'u32
-expr-string-alloc(li'line-info)'expr-string {
-   if .expr-str-c == #string-limit {
-      'c1.stdout{li ": Too many string literal expressions (limit " #string-limit ")\n"}
-      reject()
-   }
-   expr'expr-string = .expr-str-v[.expr-str-c++]
-   expr.base.info.copy-from(li)
-   expr.base.type = #string
-   expr.bytecode-offset = null
-   return expr
-}
-expr-string(raw'char @const[], raw-len'u32, li'line-info)'expr {
-   expr'expr-string = expr-string-alloc(li)
-   expr.raw = raw
-   expr.raw-len = raw-len
-   expr.str-offset = cm1-string-intern(raw, raw-len, li, expr.str-len)
-   return expr
-}
-expr-string-concat-begin(raw'char @const[], raw-len'u32, li'line-info)'u64 @process @real-name(cm1_act_expr_string_concat_begin) {
-   start' = .cm1-string-pos
-   pos' = start
-   cm1-string-decode(raw, raw-len, li, pos)
-   return ('u64(start) << 32) | pos
-}
-expr-string-concat-append(state'u64, raw'char @const[], raw-len'u32,
-   li'line-info)'u64 @process @real-name(cm1_act_expr_string_concat_append) {
-   start' = 'u32(state >> 32)
-   pos' = 'u32(state)
-   cm1-string-decode(raw, raw-len, li, pos)
-   return ('u64(start) << 32) | pos
-}
-expr-string-concat-end(state'u64, li'line-info)'expr @process @real-name(cm1_act_expr_string_concat_end) {
-   start' = 'u32(state >> 32)
-   pos' = 'u32(state)
-   expr'expr-string = expr-string-alloc(li)
-   expr.raw = null
-   expr.raw-len = 0
-   expr.str-offset = cm1-string-intern-candidate(start, pos, li, expr.str-len)
-   return expr
-}
-expr-string-decoded(decoded'char @const[], len'u32, li'line-info)'expr {
-   expr'expr-string = expr-string-alloc(li)
-   expr.raw = null
-   expr.raw-len = 0
-   expr.str-offset = cm1-string-intern-decoded(decoded, len, li, expr.str-len)
-   return expr
-}
-expr-string-printf-text(decoded'char @const[], len'u32, li'line-info)'expr {
-   expr'expr-string = expr-string-alloc(li)
-   expr.raw = null
-   expr.raw-len = 0
-   expr.str-offset = cm1-string-intern-printf-text(decoded, len, li, expr.str-len)
-   return expr
-}
-expr-printf-helper-id(conversion'char, li'line-info)'id {
-   if (||, conversion == ''d, conversion == ''i) {
-      return id-get("cm1_printf_d", 12)
-   }
-   if conversion == ''u { return id-get("cm1_printf_u", 12) }
-   if conversion == ''o { return id-get("cm1_printf_o", 12) }
-   if (||, conversion == ''x, conversion == ''X) {
-      return id-get("cm1_printf_x", 12)
-   }
-   if (||, conversion == ''f, conversion == ''F,
-      conversion == ''e, conversion == ''E,
-      conversion == ''g, conversion == ''G,
-      conversion == ''a, conversion == ''A) {
-      return id-get("cm1_printf_f", 12)
-   }
-   if conversion == ''c { return id-get("cm1_printf_c", 12) }
-   if conversion == ''s { return id-get("cm1_printf_s", 12) }
-   if conversion == ''p { return id-get("cm1_printf_p", 12) }
-   'c1.stdout{li ": Unsupported printf conversion '%" conversion "'\n"}
-   reject()
-   return #nil
-}
-expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
-   if arg-c == 0 {
-      'c1.stdout{li ": printf requires a format string\n"}
-      reject()
-   }
-   format-base' = arg-v[0]
-   if format-base.type != #string {
-      'c1.stdout{format-base ": printf format must be a string literal\n"}
-      reject()
-   }
-   format'expr-string = format-base
-   format-str'char @const[] = &.cm1-bytecode.str[format.str-offset]
-   format-len' = format.str-len
-   loop i' = 0; format-len; i++ {
-      if format-str[i] == ''\0 {
-         'c1.stdout{format-base ": Embedded null bytes are not supported in printf formats\n"}
-         reject()
-      }
-   }
 
-   current' = expr-call-fixed(id-get("cm1_printf_begin", 16), null, 0, li)
-   helper-arg-v'expr[3]
-   arg-i' = 1
-   segment-begin' = 0
-   pos' = 0
-   loop pos < format-len {
-      if format-str[pos] != ''% {
-         pos++
-         continue
-      }
-      pos++
-      if (&&, pos < format-len, format-str[pos] == ''%) {
-         pos++
-         continue
-      }
-
-      loop pos < format-len {
-         c'char = format-str[pos]
-         if (||, c == ''-, c == ''+, c == '' , c == ''#, c == ''0, c == 39) {
-            pos++
-         } else { break }
-      }
-      if (&&, pos < format-len, format-str[pos] == ''*) {
-         'c1.stdout{format-base ": printf '*' width arguments are not supported\n"}
-         reject()
-      }
-      loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
-      if (&&, pos < format-len, format-str[pos] == ''.) {
-         pos++
-         if (&&, pos < format-len, format-str[pos] == ''*) {
-            'c1.stdout{format-base ": printf '*' precision arguments are not supported\n"}
-            reject()
-         }
-         loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
-      }
-      if (&&, pos < format-len, (||, format-str[pos] == ''h, format-str[pos] == ''l)) {
-         length-char'char = format-str[pos++]
-         if (&&, pos < format-len, format-str[pos] == length-char) { pos++ }
-      } elif (&&, pos < format-len,
-         (||, format-str[pos] == ''j, format-str[pos] == ''z,
-            format-str[pos] == ''t, format-str[pos] == ''L)) {
-         pos++
-      }
-      if pos == format-len {
-         'c1.stdout{format-base ": Incomplete printf conversion\n"}
-         reject()
-      }
-      conversion'char = format-str[pos++]
-      helper-id' = expr-printf-helper-id(conversion, format-base.info)
-      if arg-i == arg-c {
-         'c1.stdout{format-base ": Not enough printf arguments for the format string\n"}
-         reject()
-      }
-      helper-arg-v[0] = current
-      helper-arg-v[1] = expr-string-decoded(
-         &format-str[segment-begin], pos - segment-begin, format-base.info)
-      helper-arg-v[2] = arg-v[arg-i++]
-      current = expr-call-fixed(helper-id, helper-arg-v, 3, li)
-      segment-begin = pos
-   }
-   if arg-i != arg-c {
-      'c1.stdout{format-base ": Too many printf arguments for the format string\n"}
-      reject()
-   }
-   helper-arg-v[0] = current
-   helper-arg-v[1] = expr-string-printf-text(
-      &format-str[segment-begin], format-len - segment-begin, format-base.info)
-   return expr-call-fixed(id-get("cm1_printf_end", 14), helper-arg-v, 2, li)
-}
 struct 'expr-f32[base'expr., value'f32]
-expr-f32(value'f32, li'line-info)'expr @process @real-name(cm1_act_expr_f32) {
-   expr'expr-f32 = expr-alloc('expr-f32['usz], #f32, li)
+expr-f32(value'f32, location'line-info)'expr @process @real-name(cm1_act_expr_f32) {
+   expr'expr-f32 = expr-alloc('expr-f32['usz], #f32, location)
    expr.value = value
    return expr
 }
 struct 'expr-f64[base'expr., value'f64]
-expr-f64(value'f64, li'line-info)'expr @process @real-name(cm1_act_expr_f64) {
-   expr'expr-f64 = expr-alloc('expr-f64['usz], #f64, li)
+expr-f64(value'f64, location'line-info)'expr @process @real-name(cm1_act_expr_f64) {
+   expr'expr-f64 = expr-alloc('expr-f64['usz], #f64, location)
    expr.value = value
    return expr
 }
 expr-from-num(num'u32)'expr @decl('<# (void*)num>)
-struct 'expr-field[base'expr., obj'expr, field-name'id, array-dim-start'u32, array-dim-c'u32, array-size'u32, arrow'bool]
+struct 'expr-field[base'expr., obj'expr, field-name'id, array-dim-start'u32, dimension-count'u32, array-size'u32, arrow'bool]
 expr-field(obj'expr, arrow'bool, field-name'id)'expr @process @real-name(cm1_act_expr_field) {
    expr'expr-field = expr-alloc('expr-field['usz], #field, obj.info)
    expr.obj = obj
@@ -399,7 +207,7 @@ expr-field(obj'expr, arrow'bool, field-name'id)'expr @process @real-name(cm1_act
    expr.arrow = arrow
    return expr
 }
-struct 'expr-index[base'expr., obj'expr, index'expr, array-dim-start'u32, array-dim-c'u32, array-size'u32]
+struct 'expr-index[base'expr., obj'expr, index'expr, array-dim-start'u32, dimension-count'u32, array-size'u32]
 expr-index(obj'expr, index'expr)'expr @process @real-name(cm1_act_expr_index) {
    expr'expr-index = expr-alloc('expr-index['usz], #index, obj.info)
    expr.obj = obj
@@ -414,7 +222,7 @@ expr-unary(e'expr, op'unary-op)'expr @process @real-name(cm1_act_expr_unary) {
    expr.op = op
    if (&&, e != null, op == #amp, e.type == #var) {
       var'expr-var = e
-      if !var.global { .lvar-v[var.var-idx].address-taken = true }
+      if !var.global { .locals[var.variable-index].address-taken = true }
    }
    return expr
 }
@@ -426,41 +234,41 @@ expr-inc-dec(e'expr, increment'bool, prefix'bool)'expr @process @real-name(cm1_a
    expr.prefix = prefix
    return expr
 }
-struct 'expr-size-align[base'expr., operand'expr, type-src'type, stars-src'stars, align'bool]
+struct 'expr-size-align[base'expr., operand'expr, declared-type'type, declared-depth'stars, align'bool]
 expr-sizeof-expr(e'expr)'expr @process @real-name(cm1_act_expr_sizeof_expr) {
    expr'expr-size-align = expr-alloc('expr-size-align['usz], #size-align, e.info)
    expr.operand = e
    return expr
 }
-struct 'expr-cast[base'expr., operand'expr, type-src'type, stars-src'stars]
-expr-cast(e'expr, type'type, stars'stars, li'line-info)'expr @process @real-name(cm1_act_expr_cast) {
-   expr'expr-cast = expr-alloc('expr-cast['usz], #cast, li)
+struct 'expr-cast[base'expr., operand'expr, declared-type'type, declared-depth'stars]
+expr-cast(e'expr, type'type, stars'stars, location'line-info)'expr @process @real-name(cm1_act_expr_cast) {
+   expr'expr-cast = expr-alloc('expr-cast['usz], #cast, location)
    expr.operand = e
-   expr.type-src = type
-   expr.stars-src = stars
+   expr.declared-type = type
+   expr.declared-depth = stars
    return expr
 }
-expr-size-align-type(type'type, stars'stars, align'bool, li'line-info)'expr @process @real-name(cm1_act_expr_size_align_type) {
-   expr'expr-size-align = expr-alloc('expr-size-align['usz], #size-align, li)
-   expr.type-src = type
-   expr.stars-src = stars
+expr-size-align-type(type'type, stars'stars, align'bool, location'line-info)'expr @process @real-name(cm1_act_expr_size_align_type) {
+   expr'expr-size-align = expr-alloc('expr-size-align['usz], #size-align, location)
+   expr.declared-type = type
+   expr.declared-depth = stars
    expr.align = align
    return expr
 }
 enum 'math-op[#add, #sub, #mul, #div, #mod, #shl, #shr, #and, #xor, #or, #lt, #le, #gt, #ge, #eq, #ne]'u8
-struct 'expr-math[base'expr., op'math-op, op1'expr, op2'expr]
-expr-math(op1'expr, op'math-op, op2'expr)'expr @process @real-name(cm1_act_expr_math) {
-   expr'expr-math = expr-alloc('expr-math['usz], #math, op1.info)
+struct 'expr-math[base'expr., op'math-op, left'expr, right'expr]
+expr-math(left'expr, op'math-op, right'expr)'expr @process @real-name(cm1_act_expr_math) {
+   expr'expr-math = expr-alloc('expr-math['usz], #math, left.info)
    expr.op = op
-   expr.op1 = op1
-   expr.op2 = op2
+   expr.left = left
+   expr.right = right
    return expr
 }
-struct 'expr-logical[base'expr., op1'expr, op2'expr, is-and'bool]
-expr-logical(op1'expr, is-and'bool, op2'expr)'expr @process @real-name(cm1_act_expr_logical) {
-   expr'expr-logical = expr-alloc('expr-logical['usz], #logical, op1.info)
-   expr.op1 = op1
-   expr.op2 = op2
+struct 'expr-logical[base'expr., left'expr, right'expr, is-and'bool]
+expr-logical(left'expr, is-and'bool, right'expr)'expr @process @real-name(cm1_act_expr_logical) {
+   expr'expr-logical = expr-alloc('expr-logical['usz], #logical, left.info)
+   expr.left = left
+   expr.right = right
    expr.is-and = is-and
    return expr
 }
@@ -489,1407 +297,27 @@ expr-is-zero(expr'expr)'bool {
    return false
 }
 enum 'assign-op[#set, #add, #sub, #mul, #div, #mod, #shl, #shr, #and, #xor, #or]'u8
-struct 'expr-assign[base'expr., op'assign-op, des'expr, src'expr]
-expr-assign(des'expr, op'assign-op, src'expr)'expr @process @real-name(cm1_act_expr_assign) {
-   expr'expr-assign = expr-alloc('expr-assign['usz], #assign, des.info)
+struct 'expr-assign[base'expr., op'assign-op, destination-value'expr, source-value'expr]
+expr-assign(destination-value'expr, op'assign-op, source-value'expr)'expr @process @real-name(cm1_act_expr_assign) {
+   expr'expr-assign = expr-alloc('expr-assign['usz], #assign, destination-value.info)
    expr.op = op
-   expr.des = des
-   expr.src = src
+   expr.destination-value = destination-value
+   expr.source-value = source-value
    return expr
 }
-struct 'expr-var[base'expr., global'bool, var-idx'u32]
-expr-var(name'id, li'line-info)'expr @process @real-name(cm1_act_expr_var) {
+struct 'expr-var[base'expr., global'bool, variable-index'u32]
+expr-var(name'id, location'line-info)'expr @process @real-name(cm1_act_expr_var) {
    slot' = .local-slot[name]
-   if slot != 0 { return expr-var-index(.bindings[slot - 1].index, li) }
+   if slot != 0 { return expr-var-index(.bindings[slot - 1].index, location) }
    if .global-slot[name] != 0 {
-      expr'expr-var = expr-alloc('expr-var['usz], #var, li)
+      expr'expr-var = expr-alloc('expr-var['usz], #var, location)
       expr.global = true
-      expr.var-idx = .global-slot[name] - 1
+      expr.variable-index = .global-slot[name] - 1
       return expr
    }
-   if .enum-slot[name] != 0 { return expr-i32(.enum-member-v[.enum-slot[name] - 1].value, li) }
-   'c1.stdout{li ": Unknown variable '" name "'. Declare it before use in this scope.\n"}
+   if .enum-slot[name] != 0 { return expr-i32(.enum-members[.enum-slot[name] - 1].value, location) }
+   'c1.stdout{location ": Unknown variable '" name "'. Declare it before use in this scope.\n"}
    reject()
    return null
-}
-expr-array-dim-start(expr'expr)'u32 {
-   switch expr.type {
-      case #var {
-         var'expr-var = expr
-         if var.global {
-            return .gvar-v[var.var-idx].array-dim-start
-         }
-         return .lvar-v[var.var-idx].array-dim-start
-      }
-      case #field {
-         field'expr-field = expr
-         return field.array-dim-start
-      }
-      case #index {
-         index'expr-index = expr
-         return index.array-dim-start
-      }
-   }
-   return 0
-}
-expr-array-dim-c(expr'expr)'u32 {
-   switch expr.type {
-      case #var {
-         var'expr-var = expr
-         if var.global {
-            return .gvar-v[var.var-idx].array-dim-c
-         }
-         return .lvar-v[var.var-idx].array-dim-c
-      }
-      case #field {
-         field'expr-field = expr
-         return field.array-dim-c
-      }
-      case #index {
-         index'expr-index = expr
-         return index.array-dim-c
-      }
-   }
-   return 0
-}
-expr-array-size(expr'expr)'u32 {
-   switch expr.type {
-      case #var {
-         var'expr-var = expr
-         if var.global {
-            return .gvar-v[var.var-idx].array-size
-         }
-         return .lvar-v[var.var-idx].array-size
-      }
-      case #field {
-         field'expr-field = expr
-         return field.array-size
-      }
-      case #index {
-         index'expr-index = expr
-         if index.array-dim-c != 0 {
-            return index.array-size
-         }
-      }
-      case #string {
-         string'expr-string = expr
-         return string.str-len + 1
-      }
-   }
-   return 0
-}
-expr-index-address(expr'expr-index, out-stars-c'stars&)'type {
-   type' = expr.obj.output(obj-stars-c?, obj-stars-bc?)
-   if obj-stars-c == #0 {
-      requires-type(expr.base.info, "Indexing requires an array or pointer", type, obj-stars-c)
-   }
-   index-type' = expr.index.output(index-stars-c?, index-stars-bc?)
-   if (||, index-stars-c != #0, !index-type.is-integer()) {
-      requires-type(expr.index.info, "Array index requires an integer", index-type, index-stars-c)
-   }
-   array-dim-c' = expr-array-dim-c(expr.obj)
-   element-size'u32 = 0
-   if array-dim-c != 0 {
-      array-dim-start' = expr-array-dim-start(expr.obj)
-      outer-len' = .array-dim-v[array-dim-start]
-      expr.array-dim-start = array-dim-start + 1
-      expr.array-dim-c = array-dim-c - 1
-      expr.array-size = expr-array-size(expr.obj) / outer-len
-      element-size = expr.array-size
-      if expr.array-dim-c != 0 {
-         out-stars-c = obj-stars-c
-      } else {
-         out-stars-c = obj-stars-c - 'stars(1)
-      }
-   } else {
-      out-stars-c = obj-stars-c - 'stars(1)
-      element-size = type-storage-size(type, out-stars-c, expr.base.info)
-   }
-   bc-push-i32(element-size)
-   bc-int-binary(#mul, target-size-type())
-   bc-op(#addr-add)
-   return type
-}
-struct 'expr[info'line-info., type'expr-type] {
-   // out-stars-c are number of asterisks in C
-   // out-stars-bc are number of asterisks in bytecode
-   output(expr-base'this, out-stars-c'stars&, out-stars-bc'stars&)'type {
-      switch expr-base.type {
-         case #call {
-            expr'expr-call = expr-base
-            func' = expr.func
-            func-arg-start' = func.arg-start
-            loop i' = 0; expr.arg-c; i++ {
-               farg' = .func-decl-arg-v[func-arg-start + i]
-               type' = expr.arg-v[i].output(stars-c?, stars-bc?)
-               convert-value(type, stars-c, expr-is-zero(expr.arg-v[i]),
-                  farg.type-final, farg.stars-final, expr.arg-v[i].info, func, i)
-            }
-            if func.cm1 {
-               bc-op(#call-cm1)
-            } else {
-               bc-op(#call-c)
-            }
-            bc-n16(func.func-idx)
-            type' = func.type-final
-            if (&&, type.is-aggregate(), func.stars-final == #0) {
-               out-stars-c = #0
-               out-stars-bc = #1
-            } else {
-               out-stars-c = func.stars-final
-               out-stars-bc = func.stars-final
-            }
-            return func.type-final
-         }
-         case #i32 {
-            expr'expr-i32 = expr-base
-            bc-op(#push-i32)
-            bc-n32(expr.i32)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[5]
-         }
-         case #u32 {
-            expr'expr-u32 = expr-base
-            bc-push-u32(expr.u32)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[6]
-         }
-         case #i64 {
-            expr'expr-i64 = expr-base
-            bc-push-i64(expr.i64)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[7]
-         }
-         case #u64 {
-            expr'expr-u64 = expr-base
-            bc-push-u64(expr.u64)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[8]
-         }
-         case #string {
-            expr'expr-string = expr-base
-            bc-op(#push-string)
-            if .expr-discard-bytecode-depth == 0 {
-               expr.bytecode-offset = .cm1-bytecode-wtr.p4
-            }
-            bc-n32(expr.str-offset)
-            out-stars-c = #1
-            out-stars-bc = #1
-            return .type-v[11]
-         }
-         case #initializer {
-            expr'expr-initializer = expr-base
-            lvar' = .lvar-v[expr.var-idx]
-            type' = lvar.type-final
-            bc-op(#lvar-push)
-            bc-n16(expr.var-idx)
-            bc-push-usz(type.size)
-            bc-op(#zero-mem)
-            bc-op(#pop)
-            loop i' = 0; expr.assignment-c; i++ {
-               expr.assignment-v[i].output(stars-c?, stars-bc?)
-               bc-op(#pop)
-            }
-            bc-op(#lvar-push)
-            bc-n16(expr.var-idx)
-            out-stars-c = #0
-            out-stars-bc = #1
-            return type
-         }
-         case #f32 {
-            expr'expr-f32 = expr-base
-            bc-push-f32(expr.value)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[9]
-         }
-         case #f64 {
-            expr'expr-f64 = expr-base
-            bc-push-f64(expr.value)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[10]
-         }
-         case #unary {
-            expr'expr-unary = expr-base
-            e-base' = expr.expr
-            switch expr.op {
-               case #amp {
-                  switch e-base.type {
-                     case #var {
-                        var'expr-var = e-base
-                        if var.global {
-                           gvar' = .gvar-v[var.var-idx]
-                           if gvar.array-dim-c != 0 {
-                              'c1.stdout{expr-base ": Taking the address of an array is not supported\n"}
-                              reject()
-                           }
-                           bc-op(#gvar-push)
-                           bc-n32(var.var-idx)
-                           out-stars-c = gvar.stars-final + 'stars(1)
-                           out-stars-bc = gvar.stars-final + 'stars(1)
-                           return gvar.type-final
-                        } else {
-                           lvar' = .lvar-v[var.var-idx]
-                           if lvar.array-dim-c != 0 {
-                              'c1.stdout{expr-base ": Taking the address of an array is not supported\n"}
-                              reject()
-                           }
-                           // Address-taken scalars are spilled at function
-                           // entry, while aggregates already store a pointer
-                           // to their byte-addressable frame storage.
-                           bc-op(#lvar-push)
-                           bc-n16(var.var-idx)
-                           out-stars-c = lvar.stars-final + 'stars(1)
-                           out-stars-bc = lvar.stars-final + 'stars(1)
-                           return lvar.type-final
-                        }
-                     }
-                     case #field {
-                        field-expr'expr-field = e-base
-                        obj-type' = field-expr.obj.output(obj-stars-c?, obj-stars-bc?)
-                        check-member(expr-base.info, obj-type, obj-stars-c, field-expr.field-name, field-expr.arrow)
-                        field-v' = obj-type.field-v
-                        loop i' = 0; obj-type.field-c; i++ {
-                           field' = field-v[i]
-                           if field.name == field-expr.field-name {
-                              if field.array-dim-c != 0 {
-                                 'c1.stdout{expr-base ": Taking the address of an array member is not supported\n"}
-                                 reject()
-                              }
-                              bc-push-i32(field.offset)
-                              bc-op(#addr-add)
-                              out-stars-c = field.stars-final + 'stars(1)
-                              out-stars-bc = field.stars-final + 'stars(1)
-                              return field.type-final
-                           }
-                        }
-                        unknown-member(expr-base.info, obj-type, field-expr.field-name)
-                     }
-                     case #index {
-                        index'expr-index = e-base
-                        type' = expr-index-address(index, stars-c?)
-                        out-stars-c = stars-c + 'stars(1)
-                        out-stars-bc = stars-c + 'stars(1)
-                        return type
-                     }
-                     default {
-                        'c1.stdout{expr-base ": Operator '&' needs an addressable variable, member or array element.\n"}
-                        reject()
-                     }
-                  }
-               }
-               case #star {
-                  type' = e-base.output(stars-c?, stars-bc?)
-                  if stars-c == #0 {
-                     requires-type(expr-base.info, "Cannot dereference this value. '*' requires a pointer", type, stars-c)
-                  }
-                  stars-c--
-                  if stars-c == #0 {
-                     if type.is-aggregate() {
-                        out-stars-c = #0
-                        out-stars-bc = #1
-                        return type
-                     } elif type.is-arithmetic() {
-                        bc-zero()
-                        bc-push-mem-arithmetic(type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return type
-                     }
-                  } else {
-                     bc-zero()
-                     bc-op(#push-mem-ptr)
-                     out-stars-c = stars-c
-                     out-stars-bc = stars-c
-                     return type
-                  }
-                  'c1.stdout{expr-base ": Cannot read a value through a pointer to " type.kind ".\n"}
-                  reject()
-               }
-               case #plus {
-                  type' = e-base.output(stars-c?, stars-bc?)
-                  if (||, stars-c != #0, !type.is-arithmetic()) {
-                     requires-type(expr-base.info, "Unary '+' requires an arithmetic operand", type, stars-c)
-                  }
-                  if type.is-integer() {
-                     type = type.integer-promote()
-                     bc-int-convert(type)
-                  }
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return type
-               }
-               case #minus {
-                  type' = e-base.output(stars-c?, stars-bc?)
-                  if (||, stars-c != #0, !type.is-arithmetic()) {
-                     requires-type(expr-base.info, "Unary '-' requires an arithmetic operand", type, stars-c)
-                  }
-                  if type.is-integer() {
-                     type = type.integer-promote()
-                     bc-int-convert(type)
-                     bc-op(#ineg)
-                     bc-int-convert(type)
-                  } else {
-                     bc-op(#fneg)
-                     bc-n8('u8(type.kind))
-                  }
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return type
-               }
-               case #tilde {
-                  type' = e-base.output(stars-c?, stars-bc?)
-                  if (||, stars-c != #0, !type.is-integer()) {
-                     requires-type(expr-base.info, "Unary '~' requires an integer operand", type, stars-c)
-                  }
-                  type = type.integer-promote()
-                  bc-int-convert(type)
-                  bc-op(#bit-not)
-                  bc-int-convert(type)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return type
-               }
-               case #bang {
-                  type' = e-base.output(stars-c?, stars-bc?)
-                  if (&&, stars-c == #0, !type.is-arithmetic()) {
-                     requires-type(expr-base.info, "Unary '!' requires a scalar operand", type, stars-c)
-                  }
-                  bc-scalar-to-bool(type, stars-c)
-                  bc-op(#logical-not)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return .type-v[5]
-               }
-               default {
-                  'c1.stdout{expr-base ": Unsupported unary operator on a '" e-base.type "' expression.\n"}
-                  reject()
-               }
-            }
-         }
-         case #var {
-            expr'expr-var = expr-base
-            var-idx' = expr.var-idx
-            if expr.global {
-               gvar' = .gvar-v[var-idx]
-               bc-op(#gvar-push)
-               bc-n32(var-idx)
-               gvar-type' = gvar.type-final
-               stars' = gvar.stars-final
-               if gvar.array-dim-c != 0 {
-                  out-stars-c = stars + 'stars(1)
-                  out-stars-bc = stars + 'stars(1)
-                  return gvar-type
-               } elif stars == #0 {
-                  if gvar-type.is-aggregate() {
-                     out-stars-c = #0
-                     out-stars-bc = #1
-                     return gvar-type
-                  } elif gvar-type.is-arithmetic() {
-                     bc-zero()
-                     bc-push-mem-arithmetic(gvar-type)
-                     out-stars-c = #0
-                     out-stars-bc = #0
-                     return gvar-type
-                  } else {
-                     'c1.stdout{expr-base ": Cannot read global variable '" gvar.name "' of type " gvar-type.kind ".\n"}
-                     reject()
-                  }
-               } else {
-                  bc-zero()
-                  bc-op(#push-mem-ptr)
-                  out-stars-c = stars
-                  out-stars-bc = stars
-                  return gvar-type
-               }
-            } else {
-               lvar' = .lvar-v[var-idx]
-               lvar-type' = lvar.type-final
-               if lvar.array-dim-c != 0 {
-                  bc-op(#lvar-push)
-                  bc-n16(var-idx)
-                  out-stars-c = lvar.stars-final + 'stars(1)
-                  out-stars-bc = lvar.stars-final + 'stars(1)
-                  return lvar-type
-               } elif (&&, lvar.address-taken,
-                  (||, lvar.stars-final != #0, !lvar-type.is-aggregate())) {
-                  bc-op(#lvar-push)
-                  bc-n16(var-idx)
-                  bc-zero()
-                  if lvar.stars-final == #0 {
-                     if lvar-type.is-arithmetic() {
-                        bc-push-mem-arithmetic(lvar-type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return lvar-type
-                     }
-                  } else {
-                     bc-op(#push-mem-ptr)
-                     out-stars-c = lvar.stars-final
-                     out-stars-bc = lvar.stars-final
-                     return lvar-type
-                  }
-                  'c1.stdout{expr-base ": Cannot load an address-taken local of type " lvar-type.kind " declared at " lvar.info ".\n"}
-                  reject()
-               } elif lvar.stars-final == #0 {
-                  if lvar-type.is-aggregate() {
-                     bc-op(#lvar-push)
-                     bc-n16(var-idx)
-                     out-stars-c = #0
-                     out-stars-bc = #1
-                     return lvar-type
-                  } elif lvar-type.is-arithmetic() {
-                     bc-op(#lvar-push)
-                     bc-n16(var-idx)
-                     out-stars-c = #0
-                     out-stars-bc = #0
-                     return lvar-type
-                  } else {
-                     'c1.stdout{expr-base ": Cannot read a local of type " lvar-type.kind " declared at " lvar.info ".\n"}
-                     reject()
-                  }
-               } else {
-                  bc-op(#lvar-push)
-                  bc-n16(var-idx)
-                  out-stars-c = lvar.stars-final
-                  out-stars-bc = lvar.stars-final
-                  return lvar-type
-               }
-            }
-         }
-         case #field {
-            expr'expr-field = expr-base
-            type' = expr.obj.output(stars-c?, stars-bc?)
-            check-member(expr-base.info, type, stars-c, expr.field-name, expr.arrow)
-            field-v' = type.field-v
-            field-name' = expr.field-name
-            loop i' = 0; type.field-c; i++ {
-               field' = field-v[i]
-               if field.name == field-name {
-                  field-type' = field.type-final
-                  bc-push-i32(field.offset)
-                  expr.array-dim-start = field.array-dim-start
-                  expr.array-dim-c = field.array-dim-c
-                  expr.array-size = field.array-size
-                  if field.array-dim-c != 0 {
-                     bc-op(#addr-add)
-                     out-stars-c = field.stars-final + 'stars(1)
-                     out-stars-bc = field.stars-final + 'stars(1)
-                     return field-type
-                  } elif field.stars-final == #0 {
-                     if field-type.is-arithmetic() {
-                        bc-push-mem-arithmetic(field-type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return field-type
-                     }
-                     switch field-type.kind {
-                        case #struct {
-                           bc-op(#addr-add)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return field-type
-                        }
-                        case #union {
-                           bc-op(#addr-add)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return field-type
-                        }
-                        default {
-                           'c1.stdout{expr-base ": Cannot read member '" field-name "' of type " field-type.kind ".\n"}
-                           reject()
-                        }
-                     }
-                  } else {
-                     bc-op(#push-mem-ptr)
-                     out-stars-c = field.stars-final
-                     out-stars-bc = field.stars-final
-                     return field-type
-                  }
-               }
-            }
-            unknown-member(expr-base.info, type, field-name)
-         }
-         case #index {
-            expr'expr-index = expr-base
-            type' = expr-index-address(expr, stars-c?)
-            if expr.array-dim-c != 0 {
-               out-stars-c = stars-c
-               out-stars-bc = stars-c
-               return type
-            }
-            if stars-c == #0 {
-               if type.is-arithmetic() {
-                  bc-zero()
-                  bc-push-mem-arithmetic(type)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return type
-               } elif type.is-aggregate() {
-                  out-stars-c = #0
-                  out-stars-bc = #1
-                  return type
-               }
-            } else {
-               bc-zero()
-               bc-op(#push-mem-ptr)
-               out-stars-c = stars-c
-               out-stars-bc = stars-c
-               return type
-            }
-            'c1.stdout{expr-base ": Array element type cannot be loaded\n"}
-            reject()
-         }
-         case #inc-dec {
-            expr'expr-inc-dec = expr-base
-            des-base' = expr.expr
-            mode'u8 = 0
-            if expr.increment {
-               mode = 1
-            }
-            if expr.prefix {
-               mode += 2
-            }
-            switch des-base.type {
-               case #var {
-                  des'expr-var = des-base
-                  var-idx' = des.var-idx
-                  if des.global {
-                     gvar' = .gvar-v[var-idx]
-                     type' = gvar.type-final
-                     if (||, gvar.array-dim-c != 0, gvar.stars-final != #0, !type.is-arithmetic()) {
-                        'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        reject()
-                     }
-                     bc-op(#gvar-push)
-                     bc-n32(var-idx)
-                     bc-zero()
-                     if type.is-integer() {
-                        bc-op(#mem-inc-dec-int)
-                     } else {
-                        bc-op(#mem-inc-dec-float)
-                     }
-                     bc-inc-dec-arg(mode, type)
-                     out-stars-c = #0
-                     out-stars-bc = #0
-                     return type
-                  } else {
-                     lvar' = .lvar-v[var-idx]
-                     type' = lvar.type-final
-                     if lvar.array-dim-c != 0 {
-                        'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        reject()
-                     }
-                     if lvar.address-taken {
-                        bc-op(#lvar-push)
-                        bc-n16(var-idx)
-                        bc-zero()
-                        if lvar.stars-final != #0 {
-                           element-size' = type-storage-size(
-                              type, lvar.stars-final - 'stars(1), expr-base.info)
-                           bc-push-usz(element-size)
-                           bc-op(#mem-inc-dec-ptr)
-                           bc-n8(mode)
-                           out-stars-c = lvar.stars-final
-                           out-stars-bc = lvar.stars-final
-                           return type
-                        }
-                        if !type.is-arithmetic() {
-                           'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                           reject()
-                        }
-                        if type.is-integer() {
-                           bc-op(#mem-inc-dec-int)
-                        } else {
-                           bc-op(#mem-inc-dec-float)
-                        }
-                        bc-inc-dec-arg(mode, type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return type
-                     }
-                     if lvar.stars-final != #0 {
-                        element-size' = type-storage-size(
-                           type, lvar.stars-final - 'stars(1), expr-base.info)
-                        if !expr.prefix {
-                           // Preserve the old pointer as the postfix result.
-                           bc-op(#lvar-push)
-                           bc-n16(var-idx)
-                        }
-                        bc-op(#lvar-push)
-                        bc-n16(var-idx)
-                        bc-push-usz(element-size)
-                        if expr.increment {
-                           bc-op(#addr-add)
-                        } else {
-                           bc-op(#addr-sub)
-                        }
-                        bc-op(#lvar-set)
-                        bc-n16(var-idx)
-                        if !expr.prefix { bc-op(#pop) }
-                        out-stars-c = lvar.stars-final
-                        out-stars-bc = lvar.stars-final
-                        return type
-                     }
-                     if !type.is-arithmetic() {
-                        'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        reject()
-                     }
-                     if type.is-integer() {
-                        bc-op(#lvar-inc-dec-int)
-                     } else {
-                        bc-op(#lvar-inc-dec-float)
-                     }
-                     bc-n16(var-idx)
-                     bc-inc-dec-arg(mode, type)
-                     out-stars-c = #0
-                     out-stars-bc = #0
-                     return type
-                  }
-               }
-               case #field {
-                  des'expr-field = des-base
-                  obj-type' = des.obj.output(obj-stars-c?, obj-stars-bc?)
-                  check-member(des-base.info, obj-type, obj-stars-c, des.field-name, des.arrow)
-                  field-v' = obj-type.field-v
-                  field-name' = des.field-name
-                  loop i' = 0; obj-type.field-c; i++ {
-                     field' = field-v[i]
-                     if field.name == field-name {
-                        field-type' = field.type-final
-                        if (||, field.array-dim-c != 0, field.stars-final != #0, !field-type.is-arithmetic()) {
-                           'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                           reject()
-                        }
-                        bc-push-i32(field.offset)
-                        if field-type.is-integer() {
-                           bc-op(#mem-inc-dec-int)
-                        } else {
-                           bc-op(#mem-inc-dec-float)
-                        }
-                        bc-inc-dec-arg(mode, field-type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return field-type
-                     }
-                  }
-                  unknown-member(des-base.info, obj-type, field-name)
-               }
-               case #index {
-                  des'expr-index = des-base
-                  type' = expr-index-address(des, stars-c?)
-                  if (||, stars-c != #0, !type.is-arithmetic()) {
-                     'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                     reject()
-                  }
-                  bc-zero()
-                  if type.is-integer() {
-                     bc-op(#mem-inc-dec-int)
-                  } else {
-                     bc-op(#mem-inc-dec-float)
-                  }
-                  bc-inc-dec-arg(mode, type)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return type
-               }
-               default {
-                  'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                  reject()
-               }
-            }
-         }
-         case #size-align {
-            expr'expr-size-align = expr-base
-            type'type = null
-            stars-c'stars = #0
-            stars-bc'stars = #0
-            array-size'u32 = 0
-            if expr.operand == null {
-               type = expr.type-src.final-type(expr.stars-src, stars-c)
-            } else {
-               // Type-check the operand, then discard its bytecode because sizeof does not evaluate it.
-               bc-pos' = .cm1-bytecode-wtr.pos
-               .expr-discard-bytecode-depth++
-               type = expr.operand.output(stars-c, stars-bc)
-               .expr-discard-bytecode-depth--
-               .cm1-bytecode-wtr.pos = bc-pos
-               array-size = expr-array-size(expr.operand)
-            }
-            value'u32 = 0
-            if array-size != 0 {
-               value = array-size
-            } elif stars-c != #0 {
-               value = target-pointer-size()
-            } elif expr.align {
-               value = type-storage-align(type, #0, expr-base.info)
-            } else {
-               value = type-storage-size(type, #0, expr-base.info)
-            }
-            bc-push-usz(value)
-            out-stars-c = #0
-            out-stars-bc = #0
-            return target-size-type()
-         }
-         case #cast {
-            expr'expr-cast = expr-base
-            src-type' = expr.operand.output(src-stars-c?, src-stars-bc?)
-            des-type' = expr.type-src.final-type(expr.stars-src, des-stars-c?)
-            if (&&, src-stars-c == #0, des-stars-c == #0) {
-               if (&&, src-type.is-arithmetic(), des-type.is-arithmetic()) {
-                  bc-number-convert(src-type, des-type)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  return des-type
-               }
-            }
-            if (&&, src-stars-c != #0, des-stars-c != #0) {
-               // Object-pointer casts do not change the runtime address.
-               out-stars-c = des-stars-c
-               out-stars-bc = des-stars-c
-               return des-type
-            }
-            if (&&, src-stars-c == #0, src-type.is-integer(), des-stars-c != #0) {
-               bc-int-convert(target-size-type())
-               out-stars-c = des-stars-c
-               out-stars-bc = des-stars-c
-               return des-type
-            }
-            if (&&, src-stars-c != #0, des-stars-c == #0, des-type.is-integer()) {
-               bc-int-convert(des-type)
-               out-stars-c = #0
-               out-stars-bc = #0
-               return des-type
-            }
-            if (||, src-type != des-type, src-stars-c != des-stars-c) {
-               mismatch(expr-base.info, "cast", des-type, des-stars-c, src-type, src-stars-c)
-            }
-            out-stars-c = des-stars-c
-            out-stars-bc = des-stars-c
-            return des-type
-         }
-         case #assign {
-            expr'expr-assign = expr-base
-            des-base' = expr.des
-            switch des-base.type {
-               case #unary {
-                  des'expr-unary = des-base
-                  if des.op != #star {
-                     'c1.stdout{expr-base ": The left side of an assignment must be writable. Use a variable, member, array element or dereferenced pointer.\n"}
-                     reject()
-                  }
-                  type' = des.expr.output(stars-c?, stars-bc?)
-                  if stars-c == #0 {
-                     'c1.stdout{expr-base ": Cannot assign through '*' because " type.kind " is not a pointer.\n"}
-                     reject()
-                  }
-                  stars-c--
-                  if stars-c == #0 {
-                     if type.is-arithmetic() {
-                        bc-zero()
-                        if expr.op != #set {
-                           bc-op(#dup-pair)
-                           bc-push-mem-arithmetic(type)
-                        }
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        if stars2-c != #0 {
-                           mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                        }
-                        if expr.op == #set {
-                           scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                              type, #0, expr-base.info)
-                        } else {
-                           bc-arithmetic-compound(expr.op, type, type2, expr-base.info)
-                        }
-                        bc-set-mem-arithmetic(type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return type
-                     } elif type.is-aggregate() {
-                        if expr.op != #set {
-                           invalid-assignment(expr-base.info, expr.op, type, #0)
-                        }
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        if (||, type2 != type, stars2-c != #0) {
-                           mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                        }
-                        bc-push-usz(type.size)
-                        bc-op(#copy-mem)
-                        out-stars-c = #0
-                        out-stars-bc = #1
-                        return type
-                     }
-                  } else {
-                     if expr.op != #set {
-                        invalid-assignment(expr-base.info, expr.op, type, stars-c)
-                     }
-                     bc-zero()
-                     type2' = expr.src.output(stars2-c?, stars2-bc?)
-                     scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                        type, stars-c, expr-base.info)
-                     bc-op(#set-mem-ptr)
-                     out-stars-c = stars-c
-                     out-stars-bc = stars-c
-                     return type
-                  }
-                  'c1.stdout{expr-base ": Dereferenced value cannot be assigned\n"}
-                  reject()
-               }
-               case #var {
-                  des'expr-var = des-base
-                  var-idx' = des.var-idx
-                  if des.global {
-                     gvar' = .gvar-v[var-idx]
-                     if gvar.array-dim-c != 0 {
-                        'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                        reject()
-                     }
-                     type' = gvar.type-final
-                     stars' = gvar.stars-final
-                     if stars == #0 {
-                        if type.is-aggregate() {
-                           if expr.op != #set {
-                              invalid-assignment(expr-base.info, expr.op, type, #0)
-                           }
-                           bc-op(#gvar-push)
-                           bc-n32(var-idx)
-                           type2' = expr.src.output(stars2-c?, stars2-bc?)
-                           if (||, type2 != type, stars2-c != stars) {
-                              mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                           }
-                           bc-push-usz(type.size)
-                           bc-op(#copy-mem)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return type
-                        } elif type.is-arithmetic() {
-                           bc-op(#gvar-push)
-                           bc-n32(var-idx)
-                           bc-zero()
-                           if expr.op != #set {
-                              bc-op(#dup-pair)
-                              bc-push-mem-arithmetic(type)
-                           }
-                           type2' = expr.src.output(stars2-c?, stars2-bc?)
-                           if stars2-c != #0 {
-                              mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                           }
-                           if expr.op == #set {
-                              scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                                 type, #0, expr-base.info)
-                           } else {
-                              bc-arithmetic-compound(expr.op, type, type2, expr-base.info)
-                           }
-                           bc-set-mem-arithmetic(type)
-                           out-stars-c = #0
-                           out-stars-bc = #0
-                           return type
-                        } else {
-                           'c1.stdout{expr-base ": Cannot assign to global variable '" gvar.name "' of type " type.kind ".\n"}
-                           reject()
-                        }
-                     } else {
-                        if expr.op != #set {
-                           invalid-assignment(expr-base.info, expr.op, type, stars)
-                        }
-                        bc-op(#gvar-push)
-                        bc-n32(var-idx)
-                        bc-zero()
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                           type, stars, expr-base.info)
-                        bc-op(#set-mem-ptr)
-                        out-stars-c = stars
-                        out-stars-bc = stars
-                        return type
-                     }
-                  } else {
-                     lvar' = .lvar-v[var-idx]
-                     if lvar.array-dim-c != 0 {
-                        if expr.src == null {
-                           bc-op(#lvar-push)
-                           bc-n16(var-idx)
-                           bc-push-usz(lvar.array-size)
-                           bc-op(#zero-mem)
-                           out-stars-c = lvar.stars-final + 'stars(1)
-                           out-stars-bc = lvar.stars-final + 'stars(1)
-                           return lvar.type-final
-                        }
-                        'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                        reject()
-                     }
-                     type' = lvar.type-final
-                     stars' = lvar.stars-final
-                     if (&&, lvar.address-taken,
-                        (||, stars != #0, !type.is-aggregate())) {
-                        bc-op(#lvar-push)
-                        bc-n16(var-idx)
-                        bc-zero()
-                        if expr.src == null {
-                           bc-op(#push-zero)
-                           if stars == #0 {
-                              if !type.is-arithmetic() {
-                                 'c1.stdout{expr-base ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
-                                 reject()
-                              }
-                              bc-set-mem-arithmetic(type)
-                              out-stars-c = #0
-                              out-stars-bc = #0
-                           } else {
-                              bc-op(#set-mem-ptr)
-                              out-stars-c = stars
-                              out-stars-bc = stars
-                           }
-                           return type
-                        }
-                        if stars == #0 {
-                           if !type.is-arithmetic() {
-                              'c1.stdout{expr-base ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
-                              reject()
-                           }
-                           if expr.op != #set {
-                              bc-op(#dup-pair)
-                              bc-push-mem-arithmetic(type)
-                           }
-                           type2' = expr.src.output(stars2-c?, stars2-bc?)
-                           if stars2-c != #0 {
-                              mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                           }
-                           if expr.op == #set {
-                              scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                                 type, #0, expr-base.info)
-                           } else {
-                              bc-arithmetic-compound(expr.op, type, type2, expr-base.info)
-                           }
-                           bc-set-mem-arithmetic(type)
-                           out-stars-c = #0
-                           out-stars-bc = #0
-                           return type
-                        }
-                        if expr.op != #set {
-                           invalid-assignment(expr-base.info, expr.op, type, stars)
-                        }
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                           type, stars, expr-base.info)
-                        bc-op(#set-mem-ptr)
-                        out-stars-c = stars
-                        out-stars-bc = stars
-                        return type
-                     }
-                     if expr.src == null {
-                        // Initialize variable to zero
-                        if (&&, stars == #0, type.is-aggregate()) {
-                           bc-op(#lvar-push)
-                           bc-n16(var-idx)
-                           bc-push-usz(type.size)
-                           bc-op(#zero-mem)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return type
-                        } else {
-                           bc-op(#push-zero)
-                           bc-op(#lvar-set)
-                           bc-n16(var-idx)
-                           out-stars-c = stars
-                           out-stars-bc = stars
-                           return type
-                        }
-                     }
-                     if stars == #0 {
-                        if type.is-aggregate() {
-                           if expr.op != #set {
-                              invalid-assignment(expr-base.info, expr.op, type, #0)
-                           }
-                           bc-op(#lvar-push)
-                           bc-n16(var-idx)
-                           type2' = expr.src.output(stars2-c?, stars2-bc?)
-                           if (||, type2 != type, stars2-c != #0) {
-                              mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                           }
-                           bc-push-usz(type.size)
-                           bc-op(#copy-mem)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return type
-                        } elif type.is-arithmetic() {
-                           if expr.op == #set {
-                              type2' = expr.src.output(stars2-c?, stars2-bc?)
-                              scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                                 type, #0, expr-base.info)
-                           } else {
-                              bc-op(#lvar-push)
-                              bc-n16(var-idx)
-                              type2' = expr.src.output(stars2-c?, stars2-bc?)
-                              if stars2-c != #0 {
-                                 mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                              }
-                              bc-arithmetic-compound(expr.op, type, type2, expr-base.info)
-                           }
-                           bc-op(#lvar-set)
-                           bc-n16(var-idx)
-                           out-stars-c = #0
-                           out-stars-bc = #0
-                           return type
-                        } else {
-                           'c1.stdout{expr-base ": Cannot assign to a local of type " type.kind " declared at " lvar.info ".\n"}
-                           reject()
-                        }
-                     } else {
-                        switch expr.op {
-                           case #set {
-                              type2' = expr.src.output(stars2-c?, stars2-bc?)
-                              scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                                 type, stars, expr-base.info)
-                              bc-op(#lvar-set)
-                              bc-n16(var-idx)
-                              out-stars-c = stars
-                              out-stars-bc = stars
-                              return type
-                           }
-                           default {
-                              invalid-assignment(expr-base.info, expr.op, type, stars)
-                           }
-                        }
-                     }
-                  }
-               }
-               case #field {
-                  des'expr-field = des-base
-                  obj-type' = des.obj.output(obj-stars-c?, obj-stars-bc?)
-                  check-member(des-base.info, obj-type, obj-stars-c, des.field-name, des.arrow)
-                  field-v' = obj-type.field-v
-                  field-name' = des.field-name
-                  loop i' = 0; obj-type.field-c; i++ {
-                     field' = field-v[i]
-                     if field.name == field-name {
-                        if field.array-dim-c != 0 {
-                           'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                           reject()
-                        }
-                        field-type' = field.type-final
-                        field-stars' = field.stars-final
-                        bc-push-i32(field.offset)
-                        if (&&, field-stars == #0, field-type.is-arithmetic()) {
-                           if expr.op != #set {
-                              // Keep the address and offset while loading the old value.
-                              bc-op(#dup-pair)
-                              bc-push-mem-arithmetic(field-type)
-                           }
-                           type' = expr.src.output(stars-c?, stars-bc?)
-                           if stars-c != #0 {
-                              mismatch(expr-base.info, "assignment", field-type, #0, type, stars-c)
-                           }
-                           if expr.op == #set {
-                              scalar-convert-assignment(type, stars-c, expr-is-zero(expr.src),
-                                 field-type, #0, expr-base.info)
-                           } else {
-                              bc-arithmetic-compound(expr.op, field-type, type, expr-base.info)
-                           }
-                           bc-set-mem-arithmetic(field-type)
-                           out-stars-c = #0
-                           out-stars-bc = #0
-                           return field-type
-                        }
-                        if (&&, field-stars == #0, field-type.is-aggregate()) {
-                           if expr.op != #set {
-                              invalid-assignment(expr-base.info, expr.op, field-type, field-stars)
-                           }
-                           bc-op(#addr-add)
-                           type' = expr.src.output(stars-c?, stars-bc?)
-                           if (||, type != field-type, stars-c != #0) {
-                              mismatch(expr-base.info, "assignment", field-type, #0, type, stars-c)
-                           }
-                           bc-push-usz(field-type.size)
-                           bc-op(#copy-mem)
-                           out-stars-c = #0
-                           out-stars-bc = #1
-                           return field-type
-                        }
-                        if field-stars != #0 {
-                           if expr.op != #set {
-                              invalid-assignment(expr-base.info, expr.op, field-type, field-stars)
-                           }
-                           type' = expr.src.output(stars-c?, stars-bc?)
-                           scalar-convert-assignment(type, stars-c, expr-is-zero(expr.src),
-                              field-type, field-stars, expr-base.info)
-                           bc-op(#set-mem-ptr)
-                           out-stars-c = field-stars
-                           out-stars-bc = field-stars
-                           return field-type
-                        }
-                        'c1.stdout{expr-base ": Cannot assign to member '" field-name "' of type " field-type.kind ".\n"}
-                        reject()
-                     }
-                  }
-                  unknown-member(des-base.info, obj-type, field-name)
-               }
-               case #index {
-                  des'expr-index = des-base
-                  type' = expr-index-address(des, stars-c?)
-                  if des.array-dim-c != 0 {
-                     'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                     reject()
-                  }
-                  if stars-c == #0 {
-                     if type.is-arithmetic() {
-                        bc-zero()
-                        if expr.op != #set {
-                           bc-op(#dup-pair)
-                           bc-push-mem-arithmetic(type)
-                        }
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        if stars2-c != #0 {
-                           mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                        }
-                        if expr.op == #set {
-                           scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                              type, #0, expr-base.info)
-                        } else {
-                           bc-arithmetic-compound(expr.op, type, type2, expr-base.info)
-                        }
-                        bc-set-mem-arithmetic(type)
-                        out-stars-c = #0
-                        out-stars-bc = #0
-                        return type
-                     } elif type.is-aggregate() {
-                        if expr.op != #set {
-                           invalid-assignment(expr-base.info, expr.op, type, #0)
-                        }
-                        type2' = expr.src.output(stars2-c?, stars2-bc?)
-                        if (||, type2 != type, stars2-c != #0) {
-                           mismatch(expr-base.info, "assignment", type, #0, type2, stars2-c)
-                        }
-                        bc-push-usz(type.size)
-                        bc-op(#copy-mem)
-                        out-stars-c = #0
-                        out-stars-bc = #1
-                        return type
-                     }
-                  } else {
-                     if expr.op != #set {
-                        invalid-assignment(expr-base.info, expr.op, type, stars-c)
-                     }
-                     bc-zero()
-                     type2' = expr.src.output(stars2-c?, stars2-bc?)
-                     scalar-convert-assignment(type2, stars2-c, expr-is-zero(expr.src),
-                        type, stars-c, expr-base.info)
-                     bc-op(#set-mem-ptr)
-                     out-stars-c = stars-c
-                     out-stars-bc = stars-c
-                     return type
-                  }
-                  'c1.stdout{expr-base ": Array element type cannot be assigned\n"}
-                  reject()
-               }
-            }
-            'c1.stdout{expr-base ": The left side of '" assignment-symbol(expr.op) "' must be writable. A '" des-base.type "' expression is not a valid destination.\n"}
-            reject()
-         }
-         case #conditional {
-            expr'expr-conditional = expr-base
-
-            // Determine both branch types without retaining their bytecode so
-            // the selected branch can be converted to one common result type.
-            saved-pos' = .cm1-bytecode-wtr.pos
-            .expr-discard-bytecode-depth++
-            then-type' = expr.then-expr.output(then-stars-c?, then-stars-bc?)
-            .cm1-bytecode-wtr.pos = saved-pos
-            false-type' = expr.false-expr.output(false-stars-c?, false-stars-bc?)
-            .expr-discard-bytecode-depth--
-            .cm1-bytecode-wtr.pos = saved-pos
-
-            result-type'type = null
-            result-stars-c'stars = #0
-            result-stars-bc'stars = #0
-            arithmetic-result'bool = false
-            then-null' = expr-is-zero(expr.then-expr)
-            false-null' = expr-is-zero(expr.false-expr)
-
-            if (&&, then-stars-c == #0, false-stars-c == #0,
-               then-type.is-arithmetic(), false-type.is-arithmetic()) {
-               result-type = arithmetic-common-type(then-type, false-type)
-               arithmetic-result = true
-            } elif (&&, then-type == false-type, then-stars-c == false-stars-c,
-               then-stars-bc == false-stars-bc) {
-               result-type = then-type
-               result-stars-c = then-stars-c
-               result-stars-bc = then-stars-bc
-            } elif (&&, then-stars-c != #0, false-stars-c == #0, false-null) {
-               result-type = then-type
-               result-stars-c = then-stars-c
-               result-stars-bc = then-stars-bc
-            } elif (&&, false-stars-c != #0, then-stars-c == #0, then-null) {
-               result-type = false-type
-               result-stars-c = false-stars-c
-               result-stars-bc = false-stars-bc
-            } elif (&&, then-stars-c != #0, then-stars-c == false-stars-c,
-               (||, then-type.kind == #void, false-type.kind == #void)) {
-               if then-type.kind == #void {
-                  result-type = then-type
-                  result-stars-bc = then-stars-bc
-               } else {
-                  result-type = false-type
-                  result-stars-bc = false-stars-bc
-               }
-               result-stars-c = then-stars-c
-            } else {
-               'c1.stdbuf{expr-base ": Incompatible types in '?:' branches: "}
-               describe(then-type, then-stars-c)
-               'c1.stdbuf{" and "}
-               describe(false-type, false-stars-c)
-               'c1.stdout{''\n}
-               reject()
-            }
-
-            condition-type' = expr.condition.output(condition-stars-c?, condition-stars-bc?)
-            if (&&, condition-stars-c == #0, !condition-type.is-arithmetic()) {
-               requires-type(expr.condition.info, "Ternary condition requires a number or pointer", condition-type, condition-stars-c)
-            }
-            bc-scalar-to-bool(condition-type, condition-stars-c)
-            false-jump-ptr' = bc-jump-begin(#jump-if-zero)
-
-            actual-then-type' = expr.then-expr.output(actual-then-stars-c?, actual-then-stars-bc?)
-            if arithmetic-result {
-               bc-number-convert(actual-then-type, result-type)
-            }
-            end-jump-ptr' = bc-jump-begin(#jump)
-            bc-jump-end(false-jump-ptr)
-
-            actual-false-type' = expr.false-expr.output(actual-false-stars-c?, actual-false-stars-bc?)
-            if arithmetic-result {
-               bc-number-convert(actual-false-type, result-type)
-            }
-            bc-jump-end(end-jump-ptr)
-
-            out-stars-c = result-stars-c
-            out-stars-bc = result-stars-bc
-            return result-type
-         }
-         case #logical {
-            expr'expr-logical = expr-base
-            type1' = expr.op1.output(stars1-c?, stars1-bc?)
-            if (&&, stars1-c == #0, !type1.is-arithmetic()) {
-               'c1.stdout{expr.op1 ": Logical operator requires scalar operands\n"}
-               reject()
-            }
-            bc-scalar-to-bool(type1, stars1-c)
-            short-jump-ptr' = bc-jump-begin(#jump-if-zero)
-            if expr.is-and {
-               type2' = expr.op2.output(stars2-c?, stars2-bc?)
-               if (&&, stars2-c == #0, !type2.is-arithmetic()) {
-                  'c1.stdout{expr.op2 ": Logical operator requires scalar operands\n"}
-                  reject()
-               }
-               bc-scalar-to-bool(type2, stars2-c)
-               bc-op(#logical-not)
-               bc-op(#logical-not)
-               end-jump-ptr' = bc-jump-begin(#jump)
-               bc-jump-end(short-jump-ptr)
-               bc-zero()
-               bc-jump-end(end-jump-ptr)
-            } else {
-               bc-push-i32(1)
-               end-jump-ptr' = bc-jump-begin(#jump)
-               bc-jump-end(short-jump-ptr)
-               type2' = expr.op2.output(stars2-c?, stars2-bc?)
-               if (&&, stars2-c == #0, !type2.is-arithmetic()) {
-                  'c1.stdout{expr.op2 ": Logical operator requires scalar operands\n"}
-                  reject()
-               }
-               bc-scalar-to-bool(type2, stars2-c)
-               bc-op(#logical-not)
-               bc-op(#logical-not)
-               bc-jump-end(end-jump-ptr)
-            }
-            out-stars-c = #0
-            out-stars-bc = #0
-            return .type-v[5]
-         }
-         case #math {
-            expr'expr-math = expr-base
-            type1' = expr.op1.output(stars1-c?, stars1-bc?)
-            type2' = expr.op2.output(stars2-c?, stars2-bc?)
-            comparison' = (&&, expr.op >= #lt, expr.op <= #ne)
-            if (&&, stars1-c == #0, stars2-c == #0) {
-               if (&&, type1.is-arithmetic(), type2.is-arithmetic()) {
-                  if (||, type1.is-floating(), type2.is-floating()) {
-                     if (&&, expr.op > #div, !comparison) {
-                        math-error(expr, "requires integer operands", type1, stars1-c, type2, stars2-c)
-                     }
-                     result-type' = arithmetic-common-type(type1, type2)
-                     bc-float-binary(expr.op, type1, type2, result-type)
-                     out-stars-c = #0
-                     out-stars-bc = #0
-                     if comparison { return .type-v[5] }
-                     return result-type
-                  }
-                  result-type' = integer-common-type(type1, type2)
-                  if (||, expr.op == #shl, expr.op == #shr) {
-                     result-type = type1.integer-promote()
-                  }
-                  bc-int-binary(expr.op, result-type)
-                  out-stars-c = #0
-                  out-stars-bc = #0
-                  if comparison { return .type-v[5] }
-                  return result-type
-               }
-               math-error(expr, "requires arithmetic operands", type1, stars1-c, type2, stars2-c)
-            }
-            if comparison {
-               pointers-compatible'bool = (&&,
-                  stars1-c == stars2-c, stars1-c != #0, type1 == type2)
-               if (&&, (||, expr.op == #eq, expr.op == #ne),
-                  (||,
-                     (&&, stars1-c == #1, type1.kind == #void, stars2-c != #0),
-                     (&&, stars2-c == #1, type2.kind == #void, stars1-c != #0),
-                     (&&, stars1-c != #0, stars2-c == #0,
-                        type2.is-integer(), expr-is-zero(expr.op2)),
-                     (&&, stars2-c != #0, stars1-c == #0,
-                        type1.is-integer(), expr-is-zero(expr.op1)))) {
-                  pointers-compatible = true
-               }
-               if !pointers-compatible {
-                  math-error(expr, "cannot compare these pointer types", type1, stars1-c, type2, stars2-c)
-               }
-               bc-int-binary(expr.op, target-size-type())
-               out-stars-c = #0
-               out-stars-bc = #0
-               return .type-v[5]
-            }
-            if (&&, stars1-c != #0, stars2-c == #0, type2.is-integer()) {
-               element-size' = type-storage-size(
-                  type1, stars1-c - 'stars(1), expr-base.info)
-               bc-push-i32(element-size)
-               bc-int-binary(#mul, target-size-type())
-               if expr.op == #add {
-                  bc-op(#addr-add)
-                  out-stars-c = stars1-c
-                  out-stars-bc = stars1-bc
-                  return type1
-               } elif expr.op == #sub {
-                  bc-op(#addr-sub)
-                  out-stars-c = stars1-c
-                  out-stars-bc = stars1-bc
-                  return type1
-               }
-            }
-            math-error(expr, "does not support this pointer arithmetic", type1, stars1-c, type2, stars2-c)
-         }
-         default {
-            'c1.stdout{expr-base ": CM1 cannot generate bytecode for a '" expr-base.type "' expression.\n"}
-            reject()
-         }
-      }
-      'c1.stdout{expr-base ": Cannot determine the result type of a '" expr-base.type "' expression.\n"}
-      reject()
-      return null
-   }
 }
 }

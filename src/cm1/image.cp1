@@ -1,0 +1,113 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+enum 'op[
+#return,
+#pop-return,
+#call-cm1,
+#call-c,
+#pop,
+#push-zero,
+#push-i32,
+#push-u8,
+#push-u16,
+#push-u32,
+#push-u64,
+#copy-mem,
+#zero-mem,
+#gvar-push,
+#lvar-push,
+#lvar-set,
+#addr-add,
+#addr-sub,
+#jump-if-zero,
+#jump,
+#dup-pair,
+#ineg,
+#bit-not,
+#logical-not,
+#push-mem-ptr,
+#set-mem-ptr,
+#int-convert,
+#int-binary,
+#push-mem-int,
+#set-mem-int,
+#lvar-inc-dec-int,
+#mem-inc-dec-int,
+#push-f32,
+#push-f64,
+#num-convert,
+#float-binary,
+#push-mem-float,
+#set-mem-float,
+#fneg,
+#float-to-bool,
+#lvar-inc-dec-float,
+#mem-inc-dec-float,
+#push-string,
+#lvar-spill,
+#mem-inc-dec-ptr,
+]'u8 {
+   cp1-name(e'this)'char @const[] @cp1-name
+}
+union 'rdr[
+   ref'ref,
+   pos'usz,
+   p1'u8[],
+   p2'u16[],
+   char'char[],
+   p4'u32[],
+   p8'u64[],
+   f4'f32[],
+   f8'f64[],
+   op'op[],
+   ] {
+}
+#cm1-string-byte-limit = 1024 * 1024 * 16
+struct 'cm1-bytecode[
+   function-offsets'u32[#func-limit + 1], // +1 for crc32c
+   buf'char[#code-limit],
+   str'char[#cm1-string-byte-limit]
+]
+cm1-bytecode'cm1-bytecode.
+code-cursor'rdr.
+
+// The on-disk image packs the string pool directly after the emitted
+// instructions. In template mode the pool stays at its fixed arena address.
+relocate-strings(base'u32) {
+   loop i' = 0; .literal-count; i++ {
+      literal' = .literal-expressions[i]
+      if literal.bytecode-offset != null {
+         offset' = base + literal.str-offset
+         'c.memcpy(literal.bytecode-offset, &offset, 4)
+      }
+   }
+}
+write-bytecode() {
+   table-bytes' = .bytecode-function-count * 4
+   code'rdr.
+   code.ref = .cm1-bytecode.buf
+   header'rdr.
+   header.pos = code.pos - table-bytes - 4
+   offsets'u32[] = header.ref
+   missing' = false
+   loop i' = 0; .function-count; i++ {
+      function' = .function-list[i]
+      if !function.cm1 { continue }
+      if function.code == null {
+         'c1.stdout{function.info ": Function '" function.name "' is selected for CM1 bytecode but has no definition. Provide a function body or configure it as a C function.\n"}
+         missing = true
+         continue
+      }
+      entry'rdr.
+      entry.ref = function.code
+      offsets[1 + function.function-index] = (entry.pos - code.pos) + table-bytes
+   }
+   if missing { reject() }
+   size' = table-bytes + (.code-cursor.pos - code.pos)
+   relocate-strings(size)
+   checksum' = crc32c(0, &offsets[1], size)
+   offsets[0] = crc32c(checksum, .cm1-bytecode.str, .string-bytes)
+   save-bytecode(offsets, size + 4, .cm1-bytecode.str, .string-bytes)
+}
+}

@@ -1,0 +1,31 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+// One function owns this arena until its bytecode has been emitted.
+// Statements and expressions share the same alignment and capacity check.
+#tree-byte-limit = 32 * 1024 * 1024
+tree-memory'u64[#tree-byte-limit / 8]
+tree-used'u32
+tree-node(size'usz, location'line-info)'ref {
+   aligned' = (size + 7) & (0xffffffff ^ 7)
+   if aligned > (#tree-byte-limit - .tree-used) {
+      'c1.stdout{location ": CM1 function exceeds the 32 MiB syntax tree limit\n"}
+      reject()
+   }
+   start' = .tree-used >> 3
+   .tree-used += aligned
+   return &.tree-memory[start]
+}
+stmt-alloc(size'usz, type'stmt-type, location'line-info)'ref {
+   node'stmt = tree-node(size, location)
+   node.info.copy-from(location)
+   node.type = type
+   return node
+}
+expr-alloc(size'usz, type'expr-type, location'line-info)'ref {
+   node'expr = tree-node(size, location)
+   node.info.copy-from(location)
+   node.type = type
+   return node
+}
+}

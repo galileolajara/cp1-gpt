@@ -6,24 +6,24 @@ struct 'stmt-continue[
    nest'u8,
 ]
 using 'stmt-space {
-   wr-continue(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-continue = stmt
-      w.n1(s.nest)
+   wr-continue(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-continue = stmt
+      writer.n1(statement.nest)
    }
-   rd-continue(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-continue
-      quick-alloc-one(s)
-      s.nest = r.n1()
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #continue)
+   rd-continue(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-continue
+      quick-alloc-one(statement)
+      statement.nest = reader.n1()
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #continue)
    }
 }
 using 'stmt {
    write-continue(stmt'stmt) @case.write() @inline {
-      s'stmt-continue = stmt
-      output{"goto continue_" .nest-stack-id-v[s.nest] ";\n"}
+      statement'stmt-continue = stmt
+      output{"goto continue_" .enclosing-labels[statement.nest] ";\n"}
    }
    process-continue(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-continue = stmt
+      statement'stmt-continue = stmt
       ok = true
    }
 }

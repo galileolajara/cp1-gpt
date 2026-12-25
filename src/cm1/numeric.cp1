@@ -1,0 +1,251 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+bc-zero() {
+   bc-op(#push-zero)
+}
+meta #meta-codes {
+   using 'cm1 {
+#  if .is-64bit {
+      bc-push-usz(val'usz) {
+         bc-push-u64('u64(val))
+      }
+      bc-push-isz(val'isz) {
+         bc-push-i64('i64(val))
+      }
+#  } else {
+      bc-push-usz(val'usz) {
+         bc-push-u32('u32(val))
+      }
+      bc-push-isz(val'isz) {
+         bc-push-i32('i32(val))
+      }
+#  }
+   }
+}
+#meta-codes{}
+bc-push-u32(val'u32) {
+   if val == 0 {
+      bc-zero()
+   } elif val < 256 {
+      bc-op(#push-u8)
+      bc-n8(val)
+   } elif val < 65536 {
+      bc-op(#push-u16)
+      bc-n16(val)
+   } else {
+      bc-op(#push-u32)
+      bc-n32(val)
+   }
+}
+bc-push-u64(val'u64) {
+   if val == 0 {
+      bc-zero()
+   } elif val < 256 {
+      bc-op(#push-u8)
+      bc-n8(val)
+   } elif val < 65536 {
+      bc-op(#push-u16)
+      bc-n16(val)
+   } elif val < 4294967296u64 {
+      bc-op(#push-u32)
+      bc-n32(val)
+   } else {
+      bc-op(#push-u64)
+      bc-n64(val)
+   }
+}
+bc-push-i64(val'i64) {
+   bc-push-u64('u64(val))
+}
+bc-push-i32(val'i32) {
+   if val == 0 {
+      bc-op(#push-zero)
+   } else {
+      bc-op(#push-i32)
+      bc-n32(val)
+   }
+}
+bc-push-f32(val'f32) {
+   bc-op(#push-f32)
+   bc-f32(val)
+}
+bc-push-f64(val'f64) {
+   bc-op(#push-f64)
+   bc-f64(val)
+}
+integer-rank(type'type)'u8 {
+   switch type.kind {
+      case #i64 { return 2 }
+      case #u64 { return 2 }
+   }
+   return 1
+}
+integer-unsigned-type(type'type)'type {
+   switch type.kind {
+      case #i64 { return .builtin-by-kind['type-kind#u64] }
+      case #u64 { return .builtin-by-kind['type-kind#u64] }
+   }
+   return .builtin-by-kind['type-kind#u32]
+}
+integer-common-type(left-type'type, right-type'type)'type {
+   left-type = left-type.integer-promote()
+   right-type = right-type.integer-promote()
+   if left-type == right-type { return left-type }
+   signed1' = left-type.is-signed-integer()
+   signed2' = right-type.is-signed-integer()
+   rank1' = integer-rank(left-type)
+   rank2' = integer-rank(right-type)
+   if signed1 == signed2 {
+      if rank1 > rank2 { return left-type }
+      return right-type
+   }
+   signed-type' = left-type
+   unsigned-type' = right-type
+   signed-rank' = rank1
+   unsigned-rank' = rank2
+   if !signed1 {
+      signed-type = right-type
+      unsigned-type = left-type
+      signed-rank = rank2
+      unsigned-rank = rank1
+   }
+   if unsigned-rank >= signed-rank { return unsigned-type }
+   // On the supported C model, int64_t represents every uint32_t value.
+   if (&&, signed-type.kind == #i64, unsigned-type.kind == #u32) {
+      return signed-type
+   }
+   return integer-unsigned-type(signed-type)
+}
+arithmetic-common-type(left-type'type, right-type'type)'type {
+   if (||, left-type.kind == #f64, right-type.kind == #f64) {
+      return .builtin-by-kind['type-kind#f64]
+   }
+   if (||, left-type.kind == #f32, right-type.kind == #f32) {
+      return .builtin-by-kind['type-kind#f32]
+   }
+   return integer-common-type(left-type, right-type)
+}
+target-size-type()'type {
+   if target-pointer-size() == 8 { return .builtin-by-kind['type-kind#u64] }
+   return .builtin-by-kind['type-kind#u32]
+}
+bc-int-convert(type'type) {
+   bc-op(#int-convert)
+   bc-n8('u8(type.kind))
+}
+bc-int-binary(op'math-op, type'type) {
+   bc-op(#int-binary)
+   bc-n8(('u8(op) << 4) | 'u8(type.kind))
+}
+bc-inc-dec-arg(mode'u8, type'type) {
+   bc-n8((mode << 4) | 'u8(type.kind))
+}
+bc-number-convert(src-type'type, des-type'type) {
+   if src-type == des-type { return }
+   if (&&, src-type.is-integer(), des-type.is-integer()) {
+      bc-int-convert(des-type)
+   } else {
+      bc-op(#num-convert)
+      bc-n8(('u8(src-type.kind) << 4) | 'u8(des-type.kind))
+   }
+}
+bc-float-binary(op'math-op, left-type'type, right-type'type, result-type'type) {
+   bc-op(#float-binary)
+   bc-n8(('u8(op) << 4) | 'u8(result-type.kind))
+   bc-n8(('u8(left-type.kind) << 4) | 'u8(right-type.kind))
+}
+bc-push-mem-arithmetic(type'type) {
+   if type.is-integer() {
+      bc-op(#push-mem-int)
+   } else {
+      bc-op(#push-mem-float)
+   }
+   bc-n8('u8(type.kind))
+}
+bc-set-mem-arithmetic(type'type) {
+   if type.is-integer() {
+      bc-op(#set-mem-int)
+   } else {
+      bc-op(#set-mem-float)
+   }
+   bc-n8('u8(type.kind))
+}
+bc-scalar-to-bool(type'type, stars'stars) {
+   if (&&, stars == #0, type.is-floating()) {
+      bc-op(#float-to-bool)
+      bc-n8('u8(type.kind))
+   }
+}
+scalar-convert-assignment(src-type'type, src-stars'stars, src-null'bool,
+   des-type'type, des-stars'stars, location'line-info) {
+      convert-value(src-type, src-stars, src-null, des-type, des-stars, location, null, -1)
+   }
+   convert-value(src-type'type, src-stars'stars, src-null'bool,
+      des-type'type, des-stars'stars, location'line-info, func'func, index'i32) {
+   if (&&, src-stars == #0, des-stars == #0) {
+      if (&&, src-type.is-arithmetic(), des-type.is-arithmetic()) {
+         bc-number-convert(src-type, des-type)
+         return
+      }
+   }
+   // Clang accepts conversions between incompatible object-pointer types with
+   // a diagnostic. Cm1 has no warning tier, so preserve the pointer value and
+   // accept the conversion, matching the generated C build configuration.
+   if (&&, src-stars != #0, des-stars != #0) {
+      return
+   }
+   if (&&, src-null, src-stars == #0, src-type.is-integer(), des-stars != #0) {
+      return
+   }
+   if (||, src-type != des-type, src-stars != des-stars) {
+      if func == null {
+         mismatch(location, "assignment", des-type, des-stars, src-type, src-stars)
+      } elif index < 0 {
+         'c1.stdbuf{location ": Type mismatch in return value of '" func.name "'. Expected "}
+      } else {
+         'c1.stdbuf{location ": Type mismatch in argument " index + 1 " of '" func.name "' declared at " func.info ". Expected "}
+      }
+      expected-type(des-type, des-stars, src-type, src-stars)
+   }
+}
+bc-arithmetic-compound(op'assign-op, left-type'type, right-type'type, location'line-info) {
+   if (||, !left-type.is-arithmetic(), !right-type.is-arithmetic()) {
+      'c1.stdout{location ": Operator '" assignment-symbol(op) "' requires arithmetic operands, got " left-type.kind " and " right-type.kind ".\n"}
+      reject()
+   }
+   if (||, left-type.is-floating(), right-type.is-floating()) {
+      result-type' = arithmetic-common-type(left-type, right-type)
+      switch op {
+         case #add { bc-float-binary(#add, left-type, right-type, result-type) }
+         case #sub { bc-float-binary(#sub, left-type, right-type, result-type) }
+         case #mul { bc-float-binary(#mul, left-type, right-type, result-type) }
+         case #div { bc-float-binary(#div, left-type, right-type, result-type) }
+         default {
+            'c1.stdout{location ": Operator '" assignment-symbol(op) "' requires integer operands, got " left-type.kind " and " right-type.kind ".\n"}
+            reject()
+         }
+      }
+      bc-number-convert(result-type, left-type)
+      return
+   }
+   result-type' = integer-common-type(left-type, right-type)
+   if (||, op == #shl, op == #shr) {
+      result-type = left-type.integer-promote()
+   }
+   switch op {
+      case #add { bc-int-binary(#add, result-type) }
+      case #sub { bc-int-binary(#sub, result-type) }
+      case #mul { bc-int-binary(#mul, result-type) }
+      case #div { bc-int-binary(#div, result-type) }
+      case #mod { bc-int-binary(#mod, result-type) }
+      case #shl { bc-int-binary(#shl, result-type) }
+      case #shr { bc-int-binary(#shr, result-type) }
+      case #and { bc-int-binary(#and, result-type) }
+      case #xor { bc-int-binary(#xor, result-type) }
+      case #or { bc-int-binary(#or, result-type) }
+   }
+   // The result of E1 op= E2 is converted back to E1's type.
+   bc-int-convert(left-type)
+}
+}

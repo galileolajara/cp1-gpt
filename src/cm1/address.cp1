@@ -1,0 +1,102 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+expr-array-dim-start(expr'expr)'u32 {
+   switch expr.type {
+      case #var {
+         var'expr-var = expr
+         if var.global {
+            return .globals[var.variable-index].array-dim-start
+         }
+         return .locals[var.variable-index].array-dim-start
+      }
+      case #field {
+         field'expr-field = expr
+         return field.array-dim-start
+      }
+      case #index {
+         index'expr-index = expr
+         return index.array-dim-start
+      }
+   }
+   return 0
+}
+array-dimension-count(expr'expr)'u32 {
+   switch expr.type {
+      case #var {
+         var'expr-var = expr
+         if var.global {
+            return .globals[var.variable-index].dimension-count
+         }
+         return .locals[var.variable-index].dimension-count
+      }
+      case #field {
+         field'expr-field = expr
+         return field.dimension-count
+      }
+      case #index {
+         index'expr-index = expr
+         return index.dimension-count
+      }
+   }
+   return 0
+}
+expr-array-size(expr'expr)'u32 {
+   switch expr.type {
+      case #var {
+         var'expr-var = expr
+         if var.global {
+            return .globals[var.variable-index].array-size
+         }
+         return .locals[var.variable-index].array-size
+      }
+      case #field {
+         field'expr-field = expr
+         return field.array-size
+      }
+      case #index {
+         index'expr-index = expr
+         if index.dimension-count != 0 {
+            return index.array-size
+         }
+      }
+      case #string {
+         string'expr-string = expr
+         return string.str-len + 1
+      }
+   }
+   return 0
+}
+expr-index-address(expr'expr-index, result-depth'stars&)'type {
+   type' = expr.obj.output(object-depth?, object-stack-depth?)
+   if object-depth == #0 {
+      requires-type(expr.base.info, "Indexing requires an array or pointer", type, object-depth)
+   }
+   index-type' = expr.index.output(index-depth?, index-stack-depth?)
+   if (||, index-depth != #0, !index-type.is-integer()) {
+      requires-type(expr.index.info, "Array index requires an integer", index-type, index-depth)
+   }
+   dimension-count' = array-dimension-count(expr.obj)
+   element-size'u32 = 0
+   if dimension-count != 0 {
+      array-dim-start' = expr-array-dim-start(expr.obj)
+      outer-len' = .dimensions[array-dim-start]
+      expr.array-dim-start = array-dim-start + 1
+      expr.dimension-count = dimension-count - 1
+      expr.array-size = expr-array-size(expr.obj) / outer-len
+      element-size = expr.array-size
+      if expr.dimension-count != 0 {
+         result-depth = object-depth
+      } else {
+         result-depth = object-depth - 'stars(1)
+      }
+   } else {
+      result-depth = object-depth - 'stars(1)
+      element-size = type-storage-size(type, result-depth, expr.base.info)
+   }
+   bc-push-i32(element-size)
+   bc-int-binary(#mul, target-size-type())
+   bc-op(#addr-add)
+   return type
+}
+}

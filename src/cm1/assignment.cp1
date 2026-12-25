@@ -1,0 +1,261 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+// Memory stores consume an address and an offset, except aggregate copies
+// which consume the final address. Evaluate the target once, including for
+// compound assignments whose index expression may have side effects.
+store-memory(expr'expr-assign, type'type, stars'stars, field-offset'bool,
+   result-depth'stars&, stack-depth'stars&)'type {
+   location' = expr.base.info
+   result-depth = stars
+   stack-depth = stars
+   if (stars == #0) && type.is-aggregate() {
+      if expr.op != #set { invalid-assignment(location, expr.op, type, stars) }
+      if field-offset { bc-op(#addr-add) }
+      source' = expr.source-value.output(depth?, representation?)
+      if (source != type) || (depth != #0) { mismatch(location, "assignment", type, #0, source, depth) }
+      bc-push-usz(type.size)
+      bc-op(#copy-mem)
+      stack-depth = #1
+      return type
+   }
+   if !field-offset { bc-zero() }
+   if stars != #0 {
+      if expr.op != #set { invalid-assignment(location, expr.op, type, stars) }
+      source' = expr.source-value.output(depth?, representation?)
+      scalar-convert-assignment(source, depth, expr-is-zero(expr.source-value), type, stars, location)
+      bc-op(#set-mem-ptr)
+      return type
+   }
+   if !type.is-arithmetic() { invalid-assignment(location, expr.op, type, stars) }
+   if expr.op != #set {
+      bc-op(#dup-pair)
+      bc-push-mem-arithmetic(type)
+   }
+   source' = expr.source-value.output(depth?, representation?)
+   if depth != #0 { mismatch(location, "assignment", type, #0, source, depth) }
+   if expr.op == #set {
+      scalar-convert-assignment(source, depth, expr-is-zero(expr.source-value), type, #0, location)
+   } else {
+      bc-arithmetic-compound(expr.op, type, source, location)
+   }
+   bc-set-mem-arithmetic(type)
+   return type
+}
+emit-assign(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-assign = node
+   target' = expr.destination-value
+   switch target.type {
+      case #unary {
+         pointer'expr-unary = target
+         if pointer.op != #star {
+            'c1.stdout{node ": The left side of an assignment must be writable. Use a variable, member, array element or dereferenced pointer.\n"}
+            reject()
+         }
+         type' = pointer.expr.output(depth?, representation?)
+         if depth == #0 {
+            'c1.stdout{node ": Cannot assign through '*' because " type.kind " is not a pointer.\n"}
+            reject()
+         }
+         depth--
+         return store-memory(expr, type, depth, false, result-depth, stack-depth)
+      }
+      case #var {
+         variable'expr-var = target
+         if !variable.global { return store-local(node, variable.variable-index, result-depth, stack-depth) }
+         global' = .globals[variable.variable-index]
+         if global.dimension-count != 0 {
+            'c1.stdout{node ": Arrays are not assignable\n"}
+            reject()
+         }
+         bc-op(#gvar-push)
+         bc-n32(variable.variable-index)
+         return store-memory(expr, global.resolved-type, global.resolved-depth, false, result-depth, stack-depth)
+      }
+      case #field {
+         member'expr-field = target
+         owner' = member.obj.output(depth?, representation?)
+         check-member(target.info, owner, depth, member.field-name, member.arrow)
+         loop i' = 0; owner.field-count; i++ {
+            field' = owner.fields[i]
+            if field.name != member.field-name { continue }
+            if field.dimension-count != 0 {
+               'c1.stdout{node ": Arrays are not assignable\n"}
+               reject()
+            }
+            bc-push-i32(field.offset)
+            return store-memory(expr, field.resolved-type, field.resolved-depth, true, result-depth, stack-depth)
+         }
+         unknown-member(target.info, owner, member.field-name)
+      }
+      case #index {
+         element'expr-index = target
+         type' = expr-index-address(element, depth?)
+         if element.dimension-count != 0 {
+            'c1.stdout{node ": Arrays are not assignable\n"}
+            reject()
+         }
+         return store-memory(expr, type, depth, false, result-depth, stack-depth)
+      }
+   }
+   'c1.stdout{node ": The left side of '" assignment-symbol(expr.op) "' must be writable. A '" target.type "' expression is not a valid destination.\n"}
+   reject()
+   return null
+}
+
+// Local initialization also uses assignment nodes with a null source.
+// Handle zero-fill before evaluating the right operand.
+store-local(node'expr, variable-index'u32, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-assign = node
+   lvar' = .locals[variable-index]
+   if lvar.dimension-count != 0 {
+      if expr.source-value == null {
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         bc-push-usz(lvar.array-size)
+         bc-op(#zero-mem)
+         result-depth = lvar.resolved-depth + 'stars(1)
+         stack-depth = lvar.resolved-depth + 'stars(1)
+         return lvar.resolved-type
+      }
+      'c1.stdout{node ": Arrays are not assignable\n"}
+      reject()
+   }
+   type' = lvar.resolved-type
+   stars' = lvar.resolved-depth
+   if (&&, lvar.address-taken,
+      (||, stars != #0, !type.is-aggregate())) {
+      bc-op(#lvar-push)
+      bc-n16(variable-index)
+      bc-zero()
+      if expr.source-value == null {
+         bc-op(#push-zero)
+         if stars == #0 {
+            if !type.is-arithmetic() {
+               'c1.stdout{node ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
+               reject()
+            }
+            bc-set-mem-arithmetic(type)
+            result-depth = #0
+            stack-depth = #0
+         } else {
+            bc-op(#set-mem-ptr)
+            result-depth = stars
+            stack-depth = stars
+         }
+         return type
+      }
+      if stars == #0 {
+         if !type.is-arithmetic() {
+            'c1.stdout{node ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
+            reject()
+         }
+         if expr.op != #set {
+            bc-op(#dup-pair)
+            bc-push-mem-arithmetic(type)
+         }
+         source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+         if right-depth != #0 {
+            mismatch(node.info, "assignment", type, #0, source-type, right-depth)
+         }
+         if expr.op == #set {
+            scalar-convert-assignment(source-type, right-depth, expr-is-zero(expr.source-value),
+               type, #0, node.info)
+         } else {
+            bc-arithmetic-compound(expr.op, type, source-type, node.info)
+         }
+         bc-set-mem-arithmetic(type)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
+      if expr.op != #set {
+         invalid-assignment(node.info, expr.op, type, stars)
+      }
+      source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+      scalar-convert-assignment(source-type, right-depth, expr-is-zero(expr.source-value),
+         type, stars, node.info)
+      bc-op(#set-mem-ptr)
+      result-depth = stars
+      stack-depth = stars
+      return type
+   }
+   if expr.source-value == null {
+      // Initialize variable to zero
+      if (&&, stars == #0, type.is-aggregate()) {
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         bc-push-usz(type.size)
+         bc-op(#zero-mem)
+         result-depth = #0
+         stack-depth = #1
+         return type
+      } else {
+         bc-op(#push-zero)
+         bc-op(#lvar-set)
+         bc-n16(variable-index)
+         result-depth = stars
+         stack-depth = stars
+         return type
+      }
+   }
+   if stars == #0 {
+      if type.is-aggregate() {
+         if expr.op != #set {
+            invalid-assignment(node.info, expr.op, type, #0)
+         }
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+         if (||, source-type != type, right-depth != #0) {
+            mismatch(node.info, "assignment", type, #0, source-type, right-depth)
+         }
+         bc-push-usz(type.size)
+         bc-op(#copy-mem)
+         result-depth = #0
+         stack-depth = #1
+         return type
+      } elif type.is-arithmetic() {
+         if expr.op == #set {
+            source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+            scalar-convert-assignment(source-type, right-depth, expr-is-zero(expr.source-value),
+               type, #0, node.info)
+         } else {
+            bc-op(#lvar-push)
+            bc-n16(variable-index)
+            source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+            if right-depth != #0 {
+               mismatch(node.info, "assignment", type, #0, source-type, right-depth)
+            }
+            bc-arithmetic-compound(expr.op, type, source-type, node.info)
+         }
+         bc-op(#lvar-set)
+         bc-n16(variable-index)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      } else {
+         'c1.stdout{node ": Cannot assign to a local of type " type.kind " declared at " lvar.info ".\n"}
+         reject()
+      }
+   } else {
+      switch expr.op {
+         case #set {
+            source-type' = expr.source-value.output(right-depth?, right-stack-depth?)
+            scalar-convert-assignment(source-type, right-depth, expr-is-zero(expr.source-value),
+               type, stars, node.info)
+            bc-op(#lvar-set)
+            bc-n16(variable-index)
+            result-depth = stars
+            stack-depth = stars
+            return type
+         }
+         default {
+            invalid-assignment(node.info, expr.op, type, stars)
+         }
+      }
+   }
+   invalid-assignment(node.info, expr.op, type, stars)
+   return null
+}
+}

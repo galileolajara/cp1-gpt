@@ -1,0 +1,445 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+include "cm1.c.h" {
+   cm1-c()'char @const[] @decl('<# cm1_c>)
+   cm1-c-len()'usz @decl('<# cm1_c_len>)
+}
+include "cm1.h.h" {
+   cm1-h()'char @const[] @decl('<# cm1_h>)
+   cm1-h-len()'usz @decl('<# cm1_h_len>)
+}
+output-type-name(writer'c1'sprintf, type'type) {
+   if type.kind == #struct {
+      writer.add{"struct " type.name}
+   } elif type.kind == #union {
+      writer.add{"union " type.name}
+   } elif type.kind == #enum {
+      writer.add{"enum " type.name}
+   } else {
+      writer.add{type.name}
+   }
+}
+output-array-dims(writer'c1'sprintf, array-dim-start'u32, dimension-count'u32) {
+   loop i' = 0; dimension-count; i++ {
+      writer.add{"[" .dimensions[array-dim-start + i] "]"}
+   }
+}
+output-fields(writer'c1'sprintf, type'type) {
+   fields' = type.fields
+   loop j' = 0; type.field-count; j++ {
+      field' = fields[j]
+      type2' = field.declared-type
+      writer.add{"   "}
+      output-type-name(writer, type2)
+      writer.add{field.declared-depth ''  field.name}
+      output-array-dims(writer, field.array-dim-start, field.dimension-count)
+      writer.add{";\n"}
+   }
+}
+output-enum-members(writer'c1'sprintf, type'type) {
+   start' = type.enum-member-start
+   loop i' = 0; type.field-count; i++ {
+      member' = .enum-members[start + i]
+      writer.add{"   " member.name " = " member.value}
+      if (i + 1) != type.field-count {
+         writer.add{","}
+      }
+      writer.add{"\n"}
+   }
+}
+
+// The binding is compiled by the host C compiler. Emit declarations in
+// source order, then write dispatch functions and the standalone interpreter.
+write-binding() {
+   writer'c1'sprintf.
+   writer.len = 12
+   writer.add{cm1-h(), cm1-h-len()}
+   write-declarations(writer)
+   write-dispatch(writer)
+   writer.add{cm1-c(), cm1-c-len()}
+   checksum' = crc32c(0, &writer.mem[12], writer.len - 12)
+   writer.mem[0] = ''/
+   writer.mem[1] = ''/
+   writer.mem[2] = 'char(32)
+   loop i' = 0; 8; i++ {
+      digit' = (checksum >> (28 - (4 * i))) & 15
+      if digit < 10 { writer.mem[3 + i] = ''0 + digit } else { writer.mem[3 + i] = ''a + (digit - 10) }
+   }
+   writer.mem[11] = ''\n
+   save-c(writer.mem, writer.len)
+}
+write-declarations(writer'c1'sprintf) {
+   declaration-count' = .declaration-count
+   loop i' = 0; i < declaration-count; i++ {
+      switch .declaration-kinds[i] {
+         case #preprocessor {
+            str'char[] = .declaration-data[i]
+            writer.add{str, 'u8(str[-1]) ''\n}
+         }
+         case #aggregate-forward {
+            type'type = .declaration-data[i]
+            output-type-name(writer, type)
+            writer.add{";\n"}
+         }
+         case #aggregate {
+            type'type = .declaration-data[i]
+            output-type-name(writer, type)
+            writer.add{" {\n"}
+            output-fields(writer, type)
+            writer.add{"};\n"}
+         }
+         case #enum {
+            type'type = .declaration-data[i]
+            output-type-name(writer, type)
+            writer.add{" {\n"}
+            output-enum-members(writer, type)
+            writer.add{"};\n"}
+         }
+         case #gvar {
+            gvar'gvar = .declaration-data[i]
+            type' = gvar.declared-type
+            if gvar.extern { writer.add{"extern "} }
+            if (||, type.is-aggregate(), type.kind == #enum) {
+                  if (&&, gvar.resolved-depth == #0, type.fields == null) {
+                     'c1.stdout{gvar.info ": Struct, union, or enum '" type.name "' was used but it was never defined\n"}
+                     reject()
+                  }
+                  output-type-name(writer, type)
+                  writer.add{gvar.declared-depth ''  gvar.name}
+            } elif type.kind == #typedef {
+                  type2' = gvar.resolved-type
+                  if (&&, type2.is-aggregate(), gvar.resolved-depth == #0, type2.fields == null) {
+                     'c1.stdout{gvar.info ": Struct or union '" gvar.declared-type.name "' was used but it was never defined\n"}
+                     reject()
+                  }
+                  writer.add{type.name gvar.declared-depth ''  gvar.name}
+            } else {
+                  writer.add{type.name gvar.declared-depth ''  gvar.name}
+            }
+            output-array-dims(writer, gvar.array-dim-start, gvar.dimension-count)
+            writer.add{";\n"}
+         }
+         case #func-forward {
+            func'func = .declaration-data[i]
+            if func.extern { continue }
+            type' = func.declared-type
+            stars' = func.declared-depth
+            // A runtime header may expose the function through a macro (for
+            // example, fortified versions of memcpy). In that case the
+            // header already supplies its declaration, and spelling the
+            // declaration again would expand the macro in invalid syntax.
+            writer.add{"#ifndef " func.name "\n"}
+            output-type-name(writer, type)
+            writer.add{stars ''  func.name ''(}
+            first-parameter' = func.argument-start
+            loop j' = 0; func.argument-count; j++ {
+               if j != 0 {
+                  writer.add{", "}
+               }
+               parameter' = .parameters[first-parameter + j]
+               type2' = parameter.declared-type
+               stars2' = parameter.declared-depth
+               output-type-name(writer, type2)
+               writer.add{''  stars2 parameter.name}
+            }
+            writer.add{");\n#endif\n"}
+         }
+         case #typedef-aggregate {
+            type'type = .declaration-data[i]
+            writer.add{"typedef "}
+            if type.kind == #union {
+               writer.add{"union"}
+            } else {
+               writer.add{"struct"}
+            }
+            writer.add{" {\n"}
+            output-fields(writer, type)
+            writer.add{"}"}
+            first' = true
+            loop (i + 1) < declaration-count {
+               if .declaration-kinds[i + 1] != #typedef-name { break }
+               i++
+               type2'type = .declaration-data[i]
+               if first {
+                  first = false
+                  writer.add{''  type2.stars() type2.name}
+               } else {
+                  writer.add{", " type2.stars() type2.name}
+               }
+            }
+            writer.add{";\n"}
+         }
+         case #typedef-enum {
+            type'type = .declaration-data[i]
+            writer.add{"typedef enum {\n"}
+            output-enum-members(writer, type)
+            writer.add{"}"}
+            first' = true
+            loop (i + 1) < declaration-count {
+               if .declaration-kinds[i + 1] != #typedef-name { break }
+               i++
+               type2'type = .declaration-data[i]
+               if first {
+                  first = false
+                  writer.add{''  type2.stars() type2.name}
+               } else {
+                  writer.add{", " type2.stars() type2.name}
+               }
+            }
+            writer.add{";\n"}
+         }
+         case #typedef {
+            type'type = .declaration-data[i]
+            stars-minus'stars = #0
+            if (||, type.is-aggregate(), type.kind == #enum) {
+               writer.add{"typedef "}
+               output-type-name(writer, type)
+            } else {
+               writer.add{"typedef " type.name}
+               stars-minus = type.stars()
+            }
+            first' = true
+            loop (i + 1) < declaration-count {
+               if .declaration-kinds[i + 1] != #typedef-name { break }
+               i++
+               type2'type = .declaration-data[i]
+               if first {
+                  first = false
+                  writer.add{''  type2.stars() - stars-minus type2.name}
+               } else {
+                  writer.add{", " type2.stars() - stars-minus type2.name}
+               }
+            }
+            writer.add{";\n"}
+         }
+         case #func {
+            func'func = .declaration-data[i]
+            if func.cm1 {
+               type' = func.declared-type
+               stars' = func.declared-depth
+               output-type-name(writer, type)
+               writer.add{stars ''  func.name ''(}
+               first-parameter' = func.argument-start
+               loop j' = 0; func.argument-count; j++ {
+                  if j != 0 {
+                     writer.add{", "}
+                  }
+                  parameter' = .parameters[first-parameter + j]
+                  type2' = parameter.declared-type
+                  stars2' = parameter.declared-depth
+                  output-type-name(writer, type2)
+                  writer.add{''  stars2 parameter.name}
+               }
+               writer.add{") {\n"}
+               loop j' = 0; func.argument-count; j++ {
+                  parameter' = .parameters[first-parameter + j]
+                  type2' = parameter.resolved-type
+                  stars2' = parameter.resolved-depth
+                  if stars2 == #0 {
+                     if type2.is-aggregate() {
+                        writer.add{"   cm1_push_ptr(&" parameter.name ");\n"}
+                     } elif type2.is-integer() {
+                        if type2.is-signed-integer() {
+                           writer.add{"   cm1_push_i(" parameter.name ");\n"}
+                        } else {
+                           writer.add{"   cm1_push_u(" parameter.name ");\n"}
+                        }
+                     } elif type2.kind == #f32 {
+                        writer.add{"   cm1_push_f32(" parameter.name ");\n"}
+                     } elif type2.kind == #f64 {
+                        writer.add{"   cm1_push_f64(" parameter.name ");\n"}
+                     }
+                  } else {
+                     writer.add{"   cm1_push_ptr(" parameter.name ");\n"}
+                  }
+               }
+               // Failed calls leave no result on the stack. Return a zero
+               // value of the declared type and preserve cm1_last_error().
+               writer.add{"   if (!cm1_run(" func.function-index ")) return"}
+               if func.resolved-depth != #0 {
+                  writer.add{" NULL"}
+               } elif func.resolved-type.is-aggregate() {
+                  writer.add{" ("}
+                  output-type-name(writer, func.resolved-type)
+                  writer.add{"){0}"}
+               } elif func.resolved-type.kind != #void {
+                  writer.add{" 0"}
+               }
+               writer.add{";\n"}
+               if func.resolved-depth == #0 {
+                  type2' = func.resolved-type
+                  if type2.is-aggregate() {
+                     writer.add{"   return *("}
+                     output-type-name(writer, type2)
+                     writer.add{"*)cm1_pop_ptr();\n"}
+                  } elif type2.is-integer() {
+                     if type2.is-signed-integer() {
+                        writer.add{"   return cm1_pop_i64();\n"}
+                     } else {
+                        writer.add{"   return cm1_pop_u64();\n"}
+                     }
+                  } elif type2.kind == #f32 {
+                     writer.add{"   return cm1_pop_f32();\n"}
+                  } elif type2.kind == #f64 {
+                     writer.add{"   return cm1_pop_f64();\n"}
+                  } elif type2.kind == #void {
+                     writer.add{"   (void)cm1_pop_ptr();\n"}
+                  }
+               } else {
+                  writer.add{"   return cm1_pop_ptr();\n"}
+               }
+               writer.add{"}\n"}
+               continue
+            }
+            if func.code == null { continue }
+            code'char @const[] = func.code
+            type' = func.declared-type
+            stars' = func.declared-depth
+            output-type-name(writer, type)
+            writer.add{stars ''  func.name ''(}
+            first-parameter' = func.argument-start
+            loop j' = 0; func.argument-count; j++ {
+               if j != 0 {
+                  writer.add{", "}
+               }
+               parameter' = .parameters[first-parameter + j]
+               type2' = parameter.declared-type
+               stars2' = parameter.declared-depth
+               output-type-name(writer, type2)
+               writer.add{''  stars2 parameter.name}
+            }
+            writer.add{") " code, func.code-len "\n"}
+         }
+      }
+   }
+}
+write-dispatch(writer'c1'sprintf) {
+   writer.add{"void* cm1_gvar(uint16_t var_idx) {\n"}
+   writer.add{"   switch (var_idx) {\n"}
+   loop i' = 0; .global-count; i++ {
+      gvar' = .globals[i]
+      writer.add{"      case " i ": {\n"}
+      writer.add{"         return &" gvar.name ";\n"}
+      writer.add{"      }\n"}
+   }
+   writer.add{"   }\n"}
+   writer.add{"   return NULL;\n"}
+   writer.add{"}\n"}
+   writer.add{"void cm1_run_c(uint16_t func_idx) {\n"}
+   writer.add{"   switch (func_idx) {\n"}
+   loop i' = 0; .function-count; i++ {
+      func' = .function-list[i]
+      if func.cm1 { continue }
+      writer.add{"      case " func.function-index ": {\n"}
+      first-parameter' = func.argument-start
+      parameter-count' = func.argument-count
+      loop j' = parameter-count; parameter-count; {
+         j--
+         parameter' = .parameters[first-parameter + j]
+         type' = parameter.resolved-type
+         stars' = parameter.resolved-depth
+         if stars == #0 {
+            if type.is-aggregate() {
+               writer.add{"         "}
+               output-type-name(writer, parameter.declared-type)
+               writer.add{" arg" j " = *("}
+               output-type-name(writer, parameter.declared-type)
+               writer.add{"*)cm1_pop_ptr();\n"}
+            } else {
+               switch type.kind {
+                  case #i8 {
+                     writer.add{"         int8_t arg" j " = cm1_pop_i64();\n"}
+                  }
+                  case #i16 {
+                     writer.add{"         int16_t arg" j " = cm1_pop_i64();\n"}
+                  }
+                  case #i32 {
+                     writer.add{"         int32_t arg" j " = cm1_pop_i64();\n"}
+                  }
+                  case #i64 {
+                     writer.add{"         int64_t arg" j " = cm1_pop_i64();\n"}
+                  }
+                  case #u8 {
+                     writer.add{"         uint8_t arg" j " = cm1_pop_u64();\n"}
+                  }
+                  case #u16 {
+                     writer.add{"         uint16_t arg" j " = cm1_pop_u64();\n"}
+                  }
+                  case #u32 {
+                     writer.add{"         uint32_t arg" j " = cm1_pop_u64();\n"}
+                  }
+                  case #u64 {
+                     writer.add{"         uint64_t arg" j " = cm1_pop_u64();\n"}
+                  }
+                  case #char {
+                     if char-is-signed() {
+                        writer.add{"         char arg" j " = cm1_pop_i64();\n"}
+                     } else {
+                        writer.add{"         char arg" j " = cm1_pop_u64();\n"}
+                     }
+                  }
+                  case #f32 {
+                     writer.add{"         float arg" j " = cm1_pop_f32();\n"}
+                  }
+                  case #f64 {
+                     writer.add{"         double arg" j " = cm1_pop_f64();\n"}
+                  }
+               }
+            }
+         } else {
+            writer.add{"         void* arg" j " = cm1_pop_ptr();\n"}
+         }
+      }
+      type' = func.resolved-type
+      kind' = type.kind
+      stars' = func.resolved-depth
+      if stars == #0 {
+         if kind == #void {
+            writer.add{"         "}
+         } elif type.is-aggregate() {
+            writer.add{"         "}
+            output-type-name(writer, func.declared-type)
+            writer.add{" ret = "}
+         } elif type.is-arithmetic() {
+            writer.add{"         "}
+            output-type-name(writer, func.declared-type)
+            writer.add{" ret = "}
+         } else {
+            writer.add{"         int32_t ret = "}
+         }
+      } else {
+         writer.add{"         void* ret = "}
+      }
+      writer.add{func.name ''(}
+      loop j' = 0; parameter-count; j++ {
+         if j != 0 {
+            writer.add{", "}
+         }
+         writer.add{"arg" j}
+      }
+      writer.add{");\n"}
+      if stars == #0 {
+         if type.is-aggregate() {
+            writer.add{"         cm1_push_ptr(&ret);\n"}
+         } elif kind == #void {
+            writer.add{"         cm1_push_ptr(0);\n"}
+         } elif type.is-signed-integer() {
+            writer.add{"         cm1_push_i(ret);\n"}
+         } elif type.is-integer() {
+            writer.add{"         cm1_push_u(ret);\n"}
+         } elif kind == #f32 {
+            writer.add{"         cm1_push_f32(ret);\n"}
+         } elif kind == #f64 {
+            writer.add{"         cm1_push_f64(ret);\n"}
+         }
+      } else {
+         writer.add{"         cm1_push_ptr(ret);\n"}
+      }
+      writer.add{"         break;\n"}
+      writer.add{"      }\n"}
+   }
+   writer.add{"   }\n"}
+   writer.add{"}\n"}
+}
+}

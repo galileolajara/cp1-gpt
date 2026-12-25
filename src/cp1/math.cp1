@@ -2,332 +2,145 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'math[#add, #sub, #mul, #div, #mod, #lshift, #rshift, #and, #or, #xor]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   spelling(operator'this)'char[] {
+      switch operator {
+         case #add { return "+" }
+         case #sub { return "-" }
+         case #mul { return "*" }
+         case #div { return "/" }
+         case #mod { return "%" }
+         case #lshift { return "<<" }
+         case #rshift { return ">>" }
+         case #and { return "&" }
+         case #or { return "|" }
+         case #xor { return "^" }
+      }
+      return "?"
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'math(r.n1())
+   symbol(operator'this)'id {
+      switch operator {
+         case #add { return .id-add }
+         case #sub { return .id-sub }
+         case #mul { return .id-mul }
+         case #div { return .id-div }
+      }
+      return #nil
+   }
+   wr(arithmetic'this, writer'wtr) @inline {
+      writer.n1('base(arithmetic))
+   }
+   rd(arithmetic'this&, reader'rdr) @inline {
+      arithmetic = 'math(reader.n1())
    }
 }
 using 'expr-i {
    try-deduce-math(expr'expr, at'at) @case.try-deduce() @inline {
-      e'expr-math = expr
-      e.left.try-deduce(at)
-      e.right.try-deduce(at)
-      loop i' = 0; e.item-c; i++ {
-         e.item-v[i].expr.try-deduce(at)
+      arithmetic'expr-math = expr
+      arithmetic.left.try-deduce(at)
+      arithmetic.right.try-deduce(at)
+      loop i' = 0; arithmetic.item-count; i++ {
+         arithmetic.items[i].expr.try-deduce(at)
       }
    }
-   wr-math(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-math = expr
-      e.left.wr(w, header)
-      e.right.wr(w, header)
-      e.type.wr(w)
-      w.n1(e.item-c)
-      loop i' = 0; e.item-c; i++ {
-         e.item-v[i].expr.wr(w, header)
+   wr-math(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      arithmetic'expr-math = expr
+      arithmetic.left.wr(writer, header)
+      arithmetic.right.wr(writer, header)
+      arithmetic.type.wr(writer)
+      writer.n1(arithmetic.item-count)
+      loop i' = 0; arithmetic.item-count; i++ {
+         arithmetic.items[i].expr.wr(writer, header)
       }
    }
-   rd-math(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-math
-      quick-alloc-one(e)
-      e-idx.set(e.base, #math)
-      e.left.rd(r)
-      e.right.rd(r)
-      e.type.rd(r)
-      item-c' = r.n1()
-      if item-c > 0 {
-         e.item-c = item-c
-         quick-alloc-arr(e.item-v, item-c)
-         loop i' = 0; e.item-c; i++ {
-            e.item-v[i].expr.rd(r)
+   rd-math(index'expr-i, reader'rdr) @case.rd() @inline {
+      arithmetic'expr-math
+      quick-alloc-one(arithmetic)
+      index.set(arithmetic.base, #math)
+      arithmetic.left.rd(reader)
+      arithmetic.right.rd(reader)
+      arithmetic.type.rd(reader)
+      item-count' = reader.n1()
+      if item-count > 0 {
+         arithmetic.item-count = item-count
+         quick-alloc-arr(arithmetic.items, item-count)
+         loop i' = 0; arithmetic.item-count; i++ {
+            arithmetic.items[i].expr.rd(reader)
          }
       }
    }
    write-math(expr'expr) @case.write() @inline {
-      e'expr-math = expr
-      if e.is-overload {
-         e.left.write-value(e.left-val)
+      arithmetic'expr-math = expr
+      if arithmetic.is-overload {
+         arithmetic.left.write-value(arithmetic.left-value)
          return
       }
-      switch e.type {
-         case #add {
-            e.left.write-value(e.left-val)
-            output{" + "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" + "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #sub {
-            e.left.write-value(e.left-val)
-            output{" - "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" - "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #mul {
-            e.left.write-value(e.left-val)
-            output{" * "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" * "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #div {
-            e.left.write-value(e.left-val)
-            output{" / "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" / "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #mod {
-            e.left.write-value(e.left-val)
-            output{" % "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" % "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #lshift {
-            e.left.write-value(e.left-val)
-            output{" << "}
-            e.right.write-value(e.right-val)
-         }
-         case #rshift {
-            e.left.write-value(e.left-val)
-            output{" >> "}
-            e.right.write-value(e.right-val)
-         }
-         case #and {
-            e.left.write-value(e.left-val)
-            output{" & "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" & "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #or {
-            e.left.write-value(e.left-val)
-            output{" | "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" | "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
-         case #xor {
-            e.left.write-value(e.left-val)
-            output{" ^ "}
-            e.right.write-value(e.right-val)
-            loop i' = 0; e.item-c; i++ {
-               output{" ^ "}
-               e.item-v[i].expr.write-value(e.item-v[i].val)
-            }
-         }
+      symbol' = arithmetic.type.spelling()
+      arithmetic.left.write-value(arithmetic.left-value)
+      output{" " symbol " "}
+      arithmetic.right.write-value(arithmetic.right-value)
+      loop i' = 0; arithmetic.item-count; i++ {
+         output{" " symbol " "}
+         item' = arithmetic.items[i]
+         item.expr.write-value(item.val)
       }
    }
-   value-math(e'this, ref'i8, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      expr'expr-math = e.ptr()
-      if !expr.left.value(1, paren, v) { return }
-      //    ]
-      v.paren = paren
-      v.ref = ref
+   value-math(arithmetic'this, ref'i8, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      expr'expr-math = arithmetic.ptr()
+      if !expr.left.value(1, paren, result) { return }
+      result.paren = paren
+      result.ref = ref
       ok = true
    }
    type-math(expr'expr, at'at&) @case.type() @inline {
-      e'expr-math = expr
-      at = e.left.type()
+      arithmetic'expr-math = expr
+      at = arithmetic.left.type()
    }
    process-math(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-math = expr
-      "again:"
-      left-type' = e.left.type()
-      if left-type == #nil {
-         'c1.stdout{"The left operand of this arithmetic expression has no value. Check the return type of the expression.\n"}
-         return
-      }
-      left-type-ptr' = left-type.ptr()
-      e.right.try-deduce(left-type)
-      if left-type-ptr.def == #enum {
-         en' = left-type-ptr.decl.enumm.ptr()
-         f-idx' = en.overload-math-last
-         if f-idx != #nil {
-            e-right-type' = e.right.type()
-            f' = f-idx.ptr()
-            loop {
-               if f.farg-v[1].decl.type == e-right-type {
-                  e-method' = 'expr-i.alloc()
-                  group-v'u8[1]
-                  group-v[0] = 2
-                  carg-v2'expr-i[2]
-                  carg-v2[0] = e.right
-                  e-cvar' = 'expr-i.alloc()
-                  id-op'
-                  switch e.type {
-                     case #add {
-                        id-op = .id-add
-                     }
-                     case #sub {
-                        id-op = .id-sub
-                     }
-                     case #mul {
-                        id-op = .id-mul
-                     }
-                     case #div {
-                        id-op = .id-div
-                     }
-                  }
-                  set-cvar(e-cvar, #nil, id-op)
-                  carg-v2[1] = e-cvar
-                  set-method(e-method, e.left, f.decl.name, false, 1, group-v, 2, carg-v2)
-                  e.left = e-method
-                  e.is-overload = true
-                  if !e.left.value(1, true, e.left-val) {
-                     return
-                  }
-                  if e.item-c != 0 {
-                     e.right = e.item-v[0].expr
-                     e.item-c--
-                     loop i' = 0; e.item-c; i++ {
-                        e.item-v[i].expr = e.item-v[i + 1].expr
-                     }
-                     "goto again;"
-                  }
-                  ok = true
-                  return
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
-            f-idx = en.overload-math-last
-            f = f-idx.ptr()
-            loop {
-               en2' = f.farg-v[1].decl.type.ptr().decl.enumm.ptr()
-               f2-idx' = en2.overload-get-last
-               if f2-idx != #nil {
-                  f2' = f2-idx.ptr()
-                  loop {
-                     if f2.farg-v[0].decl.type == e-right-type {
-                        e-func' = 'expr-i.alloc()
-                        group-v'u8[1]
-                        group-v[0] = 1
-                        carg-v'expr-i[1]
-                        carg-v[0] = e.right
-                        set-func(e-func, f2.at, f2.decl.name, false, 1, group-v, 1, carg-v)
-                        if true {
-                           e-method' = 'expr-i.alloc()
-                           group-v2'u8[1]
-                           group-v2[0] = 2
-                           carg-v2'expr-i[2]
-                           carg-v2[0] = e-func
-                           e-cvar' = 'expr-i.alloc()
-                           id-op'
-                           switch e.type {
-                              case #add {
-                                 id-op = .id-add
-                              }
-                              case #sub {
-                                 id-op = .id-sub
-                              }
-                              case #mul {
-                                 id-op = .id-mul
-                              }
-                              case #div {
-                                 id-op = .id-div
-                              }
-                           }
-                           set-cvar(e-cvar, #nil, id-op)
-                           carg-v2[1] = e-cvar
-                           set-method(e-method, e.left, f.decl.name, false, 1, group-v2, 2, carg-v2)
-                           e.left = e-method
-                           e.is-overload = true
-                        }
-                        if !e.left.value(1, true, e.left-val) {
-                           return
-                        }
-                        if e.item-c != 0 {
-                           e.right = e.item-v[0].expr
-                           e.item-c--
-                           loop i' = 0; e.item-c; i++ {
-                              e.item-v[i].expr = e.item-v[i + 1].expr
-                           }
-                           "goto again;"
-                        }
-                        ok = true
-                        return
-                     }
-                     f2-idx = f2.list1-prev
-                     if f2-idx == #nil { break }
-                     f2 = f2-idx.ptr()
-                  }
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
-         }
-      }
-      if !e.left.value(1, true, e.left-val) {
-         return
-      }
-      if !e.right.value(1, true, e.right-val) {
-         return
-      }
-      if !compatible(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), e.right-val.type, e.right-val.info.star-c + e.right-val.type.pointer()) {
-         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
-
-         switch e.type {
-            case #add { 'c1.stdbuf{"+"} }
-            case #sub { 'c1.stdbuf{"-"} }
-            case #mul { 'c1.stdbuf{"*"} }
-            case #div { 'c1.stdbuf{"/"} }
-            case #mod { 'c1.stdbuf{"%"} }
-            case #lshift { 'c1.stdbuf{"<<"} }
-            case #rshift { 'c1.stdbuf{">>"} }
-            case #and { 'c1.stdbuf{"&"} }
-            case #or { 'c1.stdbuf{"|"} }
-            case #xor { 'c1.stdbuf{"^"} }
-         }
-         operand-error(e.left-val, e.right-val)
-         reject()
-         return
-      }
-      loop i' = 0; e.item-c; i++ {
-         item' = e.item-v[i]
-         item.expr.try-deduce(e.left-val.type)
-         if !item.expr.value(1, true, item.val) { return }
-         if !compatible(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), item.val.type, item.val.info.star-c + item.val.type.pointer()) {
-            'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
-
-            switch e.type {
-               case #add { 'c1.stdbuf{"+"} }
-               case #sub { 'c1.stdbuf{"-"} }
-               case #mul { 'c1.stdbuf{"*"} }
-               case #div { 'c1.stdbuf{"/"} }
-               case #mod { 'c1.stdbuf{"%"} }
-               case #lshift { 'c1.stdbuf{"<<"} }
-               case #rshift { 'c1.stdbuf{">>"} }
-               case #and { 'c1.stdbuf{"&"} }
-               case #or { 'c1.stdbuf{"|"} }
-               case #xor { 'c1.stdbuf{"^"} }
-            }
-            operand-error(e.left-val, item.val)
-            reject()
+      arithmetic'expr-math = expr
+      // Fold overloaded operands left to right. Advancing the cursor avoids
+      // shifting the remaining array after every generated method call.
+      loop {
+         owner' = arithmetic.left.type()
+         if owner == #nil {
+            'c1.stdout{"The left operand of this arithmetic expression has no value. Check the return type of the expression.\n"}
             return
          }
+         arithmetic.right.try-deduce(owner)
+         call' = binary-operator(#math, owner, arithmetic.left, arithmetic.right, arithmetic.type.symbol(), false)
+         if call == #nil { break }
+         arithmetic.left = call
+         if !call.value(1, true, arithmetic.left-value) { return }
+         if arithmetic.item-count == 0 {
+            arithmetic.is-overload = true
+            ok = true
+            return
+         }
+         arithmetic.right = arithmetic.items[0].expr
+         arithmetic.item-count--
+         if arithmetic.item-count != 0 { arithmetic.items = &arithmetic.items[1] }
+      }
+      if !arithmetic.left.value(1, true, arithmetic.left-value) {
+         return
+      }
+      if !arithmetic.right.value(1, true, arithmetic.right-value) {
+         return
+      }
+      if !check-math(arithmetic.type, arithmetic.left-value, arithmetic.right-value) { return }
+      loop i' = 0; arithmetic.item-count; i++ {
+         item' = arithmetic.items[i]
+         item.expr.try-deduce(arithmetic.left-value.type)
+         if !item.expr.value(1, true, item.val) { return }
+         if !check-math(arithmetic.type, arithmetic.left-value, item.val) { return }
       }
       ok = true
    }
 }
-
+check-math(operator'math, left'value, right'value)'bool {
+   if compatible(left.type, left.info.pointer-count + left.type.pointer(), right.type, right.info.pointer-count + right.type.pointer()) {
+      return true
+   }
+   operand-error(operator.spelling(), left, right)
+   reject()
+   return false
+}
 }

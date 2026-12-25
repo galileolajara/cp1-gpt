@@ -1,0 +1,177 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+emitted-prototype-count'i32
+emitted-prototypes'func[]
+emitted-body-count'i32
+emitted-bodies'func[]
+queue-head'func
+queue-tail'func
+scheduled-functions'u8[]
+seen-includes'u8[]
+emitted-include-count'i32
+emitted-includes'include[]
+seen-constants'u8[]
+emitted-constant-count'i32
+emitted-constants'cvar[]
+seen-globals'u8[]
+emitted-global-count'i32
+emitted-globals'gvar[]
+seen-enums'u8[]
+emitted-enum-count'i32
+emitted-enums'enum[]
+seen-structs'u8[]
+emitted-struct-count'i32
+emitted-structs'struct[]
+
+// Mark declarations before following dependencies so recursive calls
+// and self-referential types enter the output lists only once.
+analyze(process-all'bool) {
+   quick-alloc-arr(.scheduled-functions, ('base(.function-count) + 7) >> 3)
+   quick-alloc-arr(.emitted-prototypes, 'base(.function-count))
+   quick-alloc-arr(.emitted-bodies, 'base(.function-count))
+   quick-alloc-arr(.seen-includes, (.include-count + 7) >> 3)
+   quick-alloc-arr(.emitted-includes, .include-count)
+   quick-alloc-arr(.seen-constants, ('base(.constant-count) + 7) >> 3)
+   quick-alloc-arr(.emitted-constants, 'base(.constant-count))
+   quick-alloc-arr(.seen-globals, ('base(.global-count) + 7) >> 3)
+   quick-alloc-arr(.emitted-globals, 'base(.global-count))
+   quick-alloc-arr(.seen-enums, ('base(.enum-count) + 7) >> 3)
+   quick-alloc-arr(.emitted-enums, 'base(.enum-count))
+   quick-alloc-arr(.seen-structs, ('base(.struct-count) + 7) >> 3)
+   quick-alloc-arr(.emitted-structs, 'base(.struct-count))
+
+   .queue-head = #nil
+   .queue-tail = #nil
+   loop index' = 'func(0); .function-count; index++ {
+      if index.ptr().overload != #nil { register-operator(index) }
+   }
+   if !process-all && (.entry-point != #nil) {
+      if !.entry-point.process-later() { reject() }
+   }
+   loop index' = 'func(0); .function-count; index++ {
+      if process-all || ((index.ptr().flags & #process) != #0) {
+         if !index.process-later() { reject() }
+      }
+   }
+   // Detach each batch before checking its bodies. Any newly reached
+   // declarations enter a fresh queue, preserving breadth-first order.
+   loop .queue-head != #nil {
+      index' = .queue-head
+      .queue-head = #nil
+      .queue-tail = #nil
+      loop index != #nil {
+         if !index.process-now() { reject() }
+         index = index.ptr().next-in-queue
+      }
+   }
+   loop i' = 0; .emitted-prototype-count; i++ {
+      function-id' = .emitted-prototypes[i]
+      function' = function-id.ptr()
+      if (function.flags & #no-decl) != #0 { continue }
+      if (function.flags & #decl) != #0 {
+         continue
+      }
+      .current-function = function
+      loop l' = 'lvar(0); function.local-count; l++ {
+         if !l.process() {
+            reject()
+         }
+      }
+   }
+
+}
+meta-method-name(prefix'id, suffix'char[], length'u32)'id {
+   prefix-length' = 'u32(prefix.len())
+   size' = prefix-length + 1 + length
+   if size > 255 { codec-error("Generated meta method name exceeds 255 bytes") }
+   name'char[]
+   quick-alloc-arr(name, size + 1)
+   'c.memcpy(name, prefix.str(), prefix-length)
+   name[prefix-length] = ''-
+   'c.memcpy(&name[prefix-length + 1], suffix, length)
+   return id-add(size, name)
+}
+using 'func {
+   process-later(function-id'this)'bool {
+      if !mark-first(.scheduled-functions, 'u32(function-id)) { return true }
+      function' = function-id.ptr()
+      caller' = .current-function
+      .current-function = function
+      scope' = function.at
+      source' = function.file
+      row' = function.begin-row
+      column' = function.begin-col
+      loop j' = 0; function.parameter-count; j++ {
+         if !function.parameters[j].decl.process(source, function.parameters[j].row, function.parameters[j].col, scope) {
+            return false
+         }
+      }
+      if function.decl.type != #nil {
+         function.decl.type = at-validate(function.decl.type, scope, source, row, column)
+         if function.decl.type == #nil {
+            return false
+         }
+         at' = function.decl.type.ptr()
+         if (&&, at.type != #basic, at.decl.struct-id == #nil) {
+            'c1.stdout{source '': row '': column ": Undefined return type '" at.name.id "' for function '" function.decl.name "'. Check the spelling and imports.\n"}
+            reject()
+         }
+         if !function.decl.type.finalize(function.decl.type-info, source, row, column) { return false }
+      }
+      .emitted-prototypes[.emitted-prototype-count++] = function-id
+      if (function.flags & #has-body) != #0 {
+         function.next-in-queue = #nil
+         if .queue-head == #nil {
+            .queue-head = function-id
+            .queue-tail = function-id
+         } else {
+            tail' = .queue-tail.ptr()
+            tail.next-in-queue = function-id
+            .queue-tail = function-id
+         }
+      }
+      if (function.flags & #meta-method) != #0 {
+         suffix' = function.meta-method-end1
+         prefix' = function.meta-method-prefix1
+         function.meta-method-arr1 = meta-method-name(prefix, "arr", 3)
+         function.meta-method-cstr1 = meta-method-name(prefix, "cstr", 4)
+         function.meta-method-end1 = meta-method-name(prefix, suffix.str(), suffix.len())
+         prefix = function.meta-method-prefix2
+         if prefix != #nil {
+            function.meta-method-arr2 = meta-method-name(prefix, "arr", 3)
+            function.meta-method-cstr2 = meta-method-name(prefix, "cstr", 4)
+            function.meta-method-end2 = meta-method-name(prefix, suffix.str(), suffix.len())
+         }
+      }
+      .current-function = caller
+      return true
+   }
+   process-now(function-id'this)'bool {
+      function' = function-id.ptr()
+      .current-function = function
+
+      reader'rdr.
+      file' = function.file.ptr()
+      reader.ref = file.data
+      .image-identifiers = file.image-identifiers
+      .image-scopes = file.image-scopes
+      .image-constants = file.image-constants
+      reader.pos += function.body-file-pos
+      function.lvars-rd(reader)
+      function.stmt-space.rd(reader, null)
+      statement' = function.stmt-space.stmt-first
+      loop statement != null {
+         if !statement.process() {
+            return false
+         }
+         statement = statement.stmt-next
+      }
+
+      if (function.flags & #no-body) == #0 {
+         .emitted-bodies[.emitted-body-count++] = function-id
+      }
+      return true
+   }
+}
+}

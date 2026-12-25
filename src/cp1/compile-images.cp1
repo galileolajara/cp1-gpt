@@ -1,0 +1,453 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+file-count'file
+file-capacity'file
+files'file-data.[]
+enum 'file[#nil = -1, #0]'i32 {
+   ptr(file-id'this)'file-data @inline {
+      return .files[file-id]
+   }
+   path(file-id'this)'char[] @inline {
+      return file-id.ptr().path
+   }
+   path-len(file-id'this)'u16 @inline {
+      return file-id.ptr().path-len
+   }
+}
+struct 'file-data[
+   crc32c'u32,
+   path'char[],
+   path-len'u16,
+   data'ref,
+   image-identifiers'id[],
+   image-scopes'at[],
+   image-constants'cvar[],
+]
+image-identifiers'id[]
+image-include-capacity'i32
+image-includes'include[]
+image-scopes'at[]
+image-constants'cvar[]
+id-add(id-len'u8, id-str'char[])'id {
+   found' = .identifier-index.get-or-insert(id-str, id-len, .identifier-count)
+   if found != -1 { return found }
+   identifier' = .identifier-count++
+   if .identifier-capacity <= .identifier-count {
+      grow(.identifier-capacity, .identifier-count)
+      resize-array(.identifier-lengths, .identifier-capacity)
+      resize-array(.identifier-text, .identifier-capacity)
+      resize-array(.c-identifiers, .identifier-capacity)
+   }
+   .identifier-lengths[identifier] = id-len
+   .identifier-text[identifier] = id-str
+   return identifier
+}
+read(source-path'char[], path-length'u16, copy-path'bool, require'bool) {
+   image'rdr.
+   image.ref = load-unit(source-path, require)
+   file-id' = .file-count++
+   if .file-capacity <= .file-count {
+      .file-capacity = 'file(grow('base(.file-count)))
+      resize-array(.files, 'base(.file-capacity))
+   }
+   file' = .files[file-id]
+   if copy-path {
+      path'char[]
+      quick-alloc-arr(path, path-length + 1)
+      'c.memcpy(path, source-path, path-length)
+      path[path-length] = ''\0
+      file.path = path
+   } else {
+      file.path = source-path
+   }
+   file.path-len = path-length
+   file.data = image.ref
+   file.crc32c = crc32c(0, source-path, path-length)
+
+   reader'rdr.
+   reader.ref = image.ref
+   // Declaration order is part of the parser image format. Function bodies
+   // stay in the image until their signatures become reachable.
+   read-identifiers(reader, file)
+   read-includes(reader)
+   read-scopes(reader, file)
+   read-constants(reader, file, file-id)
+   read-globals(reader, file-id)
+   read-enums(reader, file-id)
+   read-structs(reader, file-id)
+   read-functions(reader, file-id, image.pos)
+   read-dependencies(reader, file-id, require)
+}
+
+read-identifiers(reader'rdr, file'file-data) {
+   identifier-count' = reader.n()
+   quick-alloc-arr(.image-identifiers, identifier-count)
+   file.image-identifiers = .image-identifiers
+   loop i' = 0; identifier-count; i++ {
+      id-len' = reader.n1()
+      id-str' = reader.char
+      reader.pos += id-len + 1
+      .image-identifiers[i] = id-add(id-len, id-str)
+   }
+}
+
+read-includes(reader'rdr) {
+   include-count' = reader.n()
+   if .image-include-capacity <= include-count {
+      grow(.image-include-capacity, include-count)
+      resize-array(.image-includes, .image-include-capacity)
+   }
+   loop i' = 0; include-count; i++ {
+      include-len' = reader.n1()
+      include-str' = reader.ref
+      reader.pos += include-len + 1
+      .image-includes[i] = include-add(include-len, include-str)
+   }
+}
+
+read-scopes(reader'rdr, file'file-data) {
+   scope-count' = reader.n()
+   quick-alloc-arr(.image-scopes, scope-count)
+   file.image-scopes = .image-scopes
+   at-type'name-type
+   loop i' = 0; scope-count; i++ {
+      at-type.rd(reader)
+      if at-type == #basic {
+         'basic-type-id.rd(basic?, reader)
+         .image-scopes[i] = basic-type(basic)
+      } else {
+         'at.rd(at-parent?, reader)
+         'id.rd(at-name?, reader)
+         found' = .scope-index.get-or-insert(at-parent, at-type, at-name, 'base(.scope-count))
+         if found == -1 {
+            scope-id' = .scope-count++
+            if .scope-capacity <= .scope-count {
+               .scope-capacity = 'at(grow('base(.scope-count)))
+               resize-array(.scopes, 'base(.scope-capacity))
+            }
+            at' = .scopes[scope-id]
+            at.init(at-type, at-parent, at-name)
+            .image-scopes[i] = 'at(scope-id)
+         } else {
+            .image-scopes[i] = 'at(found)
+         }
+      }
+   }
+}
+
+read-constants(reader'rdr, file'file-data, file-id'file) {
+   constant-count' = 'cvar(reader.n())
+   quick-alloc-arr(.image-constants, 'base(constant-count))
+   file.image-constants = .image-constants
+   cvar-begin' = .constant-count
+   .constant-count += constant-count
+   if .constant-capacity <= .constant-count {
+      .constant-capacity = 'cvar(grow('base(.constant-count)))
+      resize-array(.constants, 'base(.constant-capacity))
+   }
+   loop constant-id' = cvar-begin, i' = 0; constant-count; constant-id++ i++ {
+      cvar' = .constants[constant-id]
+      cvar.file = file-id
+      cvar.include.rd(reader)
+      cvar.at.rd(reader)
+      cvar.decl.rd(reader)
+      cvar.flags.rd(reader)
+      cvar.row = reader.n()
+      cvar.col = reader.n()
+      name' = cvar.decl.name
+      owner' = cvar.at
+      slot' = .constants-by-name.bind-name(owner, name, 'base(constant-id), false)
+      if slot != -1 {
+         original' = .constants[slot]
+         'c1.stdout{file-id '': cvar.row '': cvar.col ": Cannot declare constant '" name "' because it was already declared at " original.file '': original.row '': original.col "\n"}
+         reject()
+      }
+      at' = owner.ptr()
+      constant-slot' = at.constant-count++
+      if at.constant-capacity <= at.constant-count {
+         grow(at.constant-capacity, at.constant-count)
+         resize-array(at.constants, at.constant-capacity)
+      }
+      at.constants[constant-slot] = constant-id
+      if (cvar.flags & #set-expr) != #0 {
+         cvar.expr-set.rd(reader)
+      } else {
+         cvar.last-cvar.rd(reader)
+      }
+      .image-constants[i] = constant-id
+   }
+}
+
+read-globals(reader'rdr, file-id'file) {
+   global-count' = 'gvar(reader.n())
+   gvar-begin' = .global-count
+   .global-count += global-count
+   if .global-capacity <= .global-count {
+      .global-capacity = 'gvar(grow('base(.global-count)))
+      resize-array(.globals, 'base(.global-capacity))
+   }
+   loop global-id' = gvar-begin, i' = 0; global-count; global-id++ i++ {
+      gvar' = .globals[global-id]
+      gvar.include.rd(reader)
+      gvar.at.rd(reader)
+      gvar.decl.rd(reader)
+      gvar.row = reader.n()
+      gvar.col = reader.n()
+      gvar.file = file-id
+      name' = gvar.decl.name
+      owner' = gvar.at
+      slot' = .globals-by-name.bind-name(owner, name, 'base(global-id), true)
+      if slot != -1 {
+         original' = .globals[slot]
+         'c1.stdout{file-id '': gvar.row '': gvar.col ": Cannot declare global variable '" name "' because it was already declared at " original.file '': original.row '': original.col "\n"}
+         reject()
+      }
+      at' = owner.ptr()
+      global-slot' = at.global-count++
+      if at.global-capacity <= at.global-count {
+         grow(at.global-capacity, at.global-count)
+         resize-array(at.globals, at.global-capacity)
+      }
+      at.globals[global-slot] = global-id
+   }
+}
+
+read-enums(reader'rdr, file-id'file) {
+   enum-count' = 'enum(reader.n())
+   first-enum' = .enum-count
+   .enum-count += enum-count
+   if .enum-capacity <= .enum-count {
+      .enum-capacity = 'enum(grow('base(.enum-count)))
+      resize-array(.enums, 'base(.enum-capacity))
+   }
+   loop enum-id' = first-enum; enum-count; enum-id++ {
+      enumeration'enum-data
+      quick-alloc-one(enumeration)
+      .enums[enum-id] = enumeration
+      enumeration.file = file-id
+      enumeration.begin-row = reader.n()
+      enumeration.begin-col = reader.n()
+      enumeration.end-row = reader.n()
+      enumeration.end-col = reader.n()
+      enumeration.include.rd(reader)
+      enumeration.at.rd(reader)
+      enumeration.base-type.rd(reader)
+      enumeration.flags.rd(reader)
+      loop kind' = 'overload(0); 'overload#count; kind++ { enumeration.overloads[kind] = #nil }
+      scope-id' = enumeration.at
+      at' = scope-id.ptr()
+      if at.def != #undefined {
+         'c1.stdbuf{file-id '': enumeration.begin-row '': enumeration.begin-col ": Cannot define enum " at.name.id " because it was already defined as "}
+         if at.def == #struct {
+            record' = at.decl.struct-id.ptr()
+            'c1.stdout{"struct at " record.file '': record.begin-row '': record.begin-col "\n"}
+         } else {
+            record' = at.decl.enum-id.ptr()
+            'c1.stdout{"enum at " record.file '': record.begin-row '': record.begin-col "\n"}
+         }
+         reject()
+      }
+      at.decl.enum-id = enum-id
+      at.def = #enum
+      if (enumeration.flags & #real-name) != #0 {
+         enumeration.real-name.rd(reader)
+      } else {
+         enumeration.real-name = #nil
+      }
+      if (enumeration.flags & #soa-field) != #0 {
+         enumeration.soa-field-gvar-at.rd(reader)
+         enumeration.soa-field-gvar-id.rd(reader)
+      }
+   }
+}
+
+read-structs(reader'rdr, file-id'file) {
+   struct-count' = 'struct(reader.n())
+   first-struct' = .struct-count
+   .struct-count += struct-count
+   if .struct-capacity <= .struct-count {
+      .struct-capacity = 'struct(grow('base(.struct-count)))
+      resize-array(.structs, 'base(.struct-capacity))
+   }
+   loop record-id' = first-struct; struct-count; record-id++ {
+      field-count' = reader.n1()
+      record'struct-data
+      quick-alloc-plus(record, 'fvar-data['usz] * field-count)
+      .structs[record-id] = record
+      record.file = file-id
+      record.field-count = field-count
+      record.begin-row = reader.n()
+      record.begin-col = reader.n()
+      record.end-row = reader.n()
+      record.end-col = reader.n()
+      record.include.rd(reader)
+      record.at.rd(reader)
+      record.flags.rd(reader)
+      scope-id' = record.at
+      at' = scope-id.ptr()
+      if at.def != #undefined {
+         'c1.stdbuf{file-id '': record.begin-row '': record.begin-col ": Cannot define struct " at.name.id " because it was already defined as "}
+         if at.def == #enum {
+            enumeration' = at.decl.enum-id.ptr()
+            'c1.stdout{"enum at " enumeration.file '': enumeration.begin-row '': enumeration.begin-col ''\n}
+         } else {
+            previous-record' = at.decl.struct-id.ptr()
+            'c1.stdout{"struct at " previous-record.file '': previous-record.begin-row '': previous-record.begin-col ''\n}
+         }
+         reject()
+      }
+      at.decl.struct-id = record-id
+      at.def = #struct
+      loop j' = 0; field-count; j++ {
+         fvar' = record.fields[j]
+         fvar.decl.rd(reader)
+      }
+      if (record.flags & #real-name) != #0 {
+         record.real-name.rd(reader)
+      } else {
+         record.real-name = #nil
+      }
+      if (record.flags & #aligned) != #0 {
+         record.aligned = reader.n()
+      }
+   }
+}
+
+read-functions(reader'rdr, file-id'file, image-base'usz) {
+   function-count' = 'func(reader.n())
+   first-function-id' = .function-count
+   .function-count += function-count
+   if .function-capacity <= .function-count {
+      .function-capacity = 'func(grow('base(.function-count)))
+      resize-array(.function-list, 'base(.function-capacity))
+   }
+   loop function-id' = first-function-id; function-count; function-id++ {
+      parameter-count' = reader.n1()
+      function'decl-func
+      quick-alloc-plus(function, 'farg['usz] * parameter-count)
+      .function-list[function-id] = function
+      function.parameter-count = parameter-count
+      function.file = file-id
+      function.begin-row = reader.n()
+      function.begin-col = reader.n()
+      function.end-row = reader.n()
+      function.end-col = reader.n()
+      function.include.rd(reader)
+      function.at.rd(reader)
+      function.angle = reader.n1() != 0
+      function.decl.rd(reader)
+      function.local-count = #0
+      .current-function = function
+      loop j' = 0; parameter-count; j++ {
+         farg' = function.parameters[j]
+         farg.rd(reader)
+      }
+      receiver-index' = 'i8(reader.n1())
+      function.receiver-index = receiver-index
+      if receiver-index != -1 {
+         function.receiver-group = reader.n1()
+      }
+      group-count' = reader.n1()
+      function.group-count = group-count
+      loop i' = 0; group-count; i++ {
+         function.group-sizes[i] = reader.n1()
+      }
+      function.flags.rd(reader)
+      if (function.flags & #real-name) != #0 {
+         function.real-name.rd(reader)
+      } else {
+         function.real-name = #nil
+      }
+      if (function.flags & #meta-method) != #0 {
+         function.meta-method-prefix1.rd(reader)
+         function.meta-method-prefix2.rd(reader)
+         function.meta-method-end1.rd(reader)
+      }
+      if (function.flags & #case) != #0 {
+         function.cas.rd(reader)
+      }
+      if (function.flags & #decl) != #0 {
+         len' = reader.n()
+         function.decl-len = len
+         function.decl-str = quick-alloc(len + 1)
+         'c.memcpy(function.decl-str, reader.ref, len)
+         function.decl-str[len] = 0
+         reader.pos += len
+      }
+      function.overload = 'overload(reader.n1())
+      bind-function(function-id)
+   }
+   'func.rd(entry-point?, reader)
+   if entry-point != #nil {
+      entry-point += first-function-id
+      if .entry-point != #nil {
+         first' = .entry-point.ptr()
+         second' = entry-point.ptr()
+         'c1.stdout{file-id '': second.begin-row '': second.begin-col ": Duplicate entry point '" second.decl.name "'. The first is '" first.decl.name "' at " first.file '': first.begin-row '': first.begin-col ''\n}
+         reject()
+      }
+      .entry-point = entry-point
+   }
+   loop function-id' = first-function-id; function-count; function-id++ {
+      function' = .function-list[function-id]
+      if (function.flags & #has-body) == #0 { continue }
+      size' = reader.n4()
+      function.body-file-pos = reader.pos - image-base
+      reader.pos += size
+   }
+}
+
+read-dependencies(reader'rdr, file-id'file, require'bool) {
+   loop reader.n() {
+      'include.rd(path?, reader)
+      required' = reader.b()
+      import(path, required && require, file-id)
+   }
+   first-template' = .template-count
+   template-count' = 'template-code(reader.n())
+   .template-count += template-count
+   if .template-capacity <= .template-count {
+      .template-capacity = 'template-code(grow('base(.template-count)))
+      resize-array(.templates, 'base(.template-capacity))
+   }
+   loop i' = first-template; template-count; i++ {
+      definition' = .templates[i]
+      definition.name.rd(reader)
+      definition.row = reader.n()
+      definition.line-count = reader.n()
+      definition.no-cache = reader.b()
+      definition.js = reader.b()
+      definition.with-reflection = reader.b()
+      definition.code-len = reader.n()
+      definition.code-crc32c = reader.n4()
+      definition.code = reader.p1
+      reader.pos += definition.code-len
+      definition.at.rd(reader)
+      definition.file = file-id
+      register-template(i)
+   }
+   loop reader.n() {
+      instance'template-inst-data. = ?
+      instance.name.rd(reader)
+      instance.row = reader.n()
+      instance.col = reader.n()
+      instance.arg-len = reader.n()
+      instance.arg-crc32c = reader.n4()
+      instance.arg = reader.char
+      reader.pos += instance.arg-len
+      instance.at.rd(reader)
+      instance.file = file-id
+      instance.require = require
+      template-inst(instance)
+   }
+}
+}
+using 'libcp1 {
+   using 'fmt {
+      f-reserve<id'cp1'file>(fmt'this, format'f-cstr) @inline {
+         ptr' = id.ptr()
+         fmt.f-reserve-cstr(ptr.path, ptr.path-len, format)
+      }
+   }
+}

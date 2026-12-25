@@ -2,56 +2,41 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'struct[#nil = -1, #0, #1]'i32 {
-   wr(s'this, w'wtr) @inline {
-      w.n(s + #1)
+   wr(record-id'this, writer'wtr) @inline {
+      writer.n(record-id + #1)
    }
-   rd(s'this&, r'rdr) @inline {
-      s = 'struct(r.n() - 1)
+   rd(record-id'this&, reader'rdr) @inline {
+      record-id = 'struct(reader.n() - 1)
    }
-   ptr(s'this)'struct-data @inline {
-      return .struct-v[s]
+   ptr(record-id'this)'struct-data @inline {
+      return .structs[record-id]
    }
-   output(s-i'this) {
-      num' = 'u32(s-i)
-      n3' = num >> 3
-      n17' = 1 << (num & 7)
-      if (.struct-is-outputted[n3] & n17) != 0 { return }
-      .struct-is-outputted[n3] |= n17
-      s' = s-i.ptr()
-      s-at' = s.at
-      s-file' = s.file
-      s-row' = s.begin-row
-      s-col' = s.begin-col
-      loop i' = 0; s.fvar-c; i++ {
-         s.fvar-v[i].decl.type = at-validate(s.fvar-v[i].decl.type, s-at, s-file, s-row, s-col)
-         if !s.fvar-v[i].decl.process(s-file, s-row, s-col, s-at) {
-            reject()
-            return
-         }
+   output(record-id'this) {
+      if !mark-first(.seen-structs, 'u32(record-id)) { return }
+      record' = record-id.ptr()
+      loop i' = 0; record.field-count; i++ {
+         field' = record.fields[i].decl
+         if !field.process(record.file, record.begin-row, record.begin-col, record.at) { reject() }
       }
-
-      if s.include != #nil {
-         s.include.output()
-      }
-
-      if (s.flags & #no-decl) == #0 {
-         .struct-outputted-v[.struct-outputted-c++] = s-i
+      if record.include != #nil { record.include.output() }
+      if (record.flags & #no-decl) == #0 {
+         .emitted-structs[.emitted-struct-count++] = record-id
       }
    }
 }
 struct 'fvar-data[
    decl'decl-var-data.,
    ] {
-   rd(f'this, r'rdr) {
-      f.decl.rd(r)
+   rd(field'this, reader'rdr) {
+      field.decl.rd(reader)
    }
-   wr(f'this, w'wtr, header'bool) {
-      f.decl.wr(w, header)
+   wr(field'this, writer'wtr, header'bool) {
+      field.decl.wr(writer, header)
    }
 }
-struct-c'struct
-struct-cap'struct
-struct-v'struct-data[]
+struct-count'struct
+struct-capacity'struct
+structs'struct-data[]
 decl-struct-row'u32
 decl-struct-col'u32
 decl-struct-at'at
@@ -64,16 +49,16 @@ enum 'struct-flags[
    #union = 4,
    #aligned = 8,
    ]'u8 {
-   wr(f'this, w'wtr) @inline {
-      w.n1('base(f))
+   wr(flags'this, writer'wtr) @inline {
+      writer.n1('base(flags))
    }
-   rd(f'this&, r'rdr) @inline {
-      f = 'struct-flags(r.n1())
+   rd(flags'this&, reader'rdr) @inline {
+      flags = 'struct-flags(reader.n1())
    }
 }
 decl-struct-flags'struct-flags
-decl-fvar-c'u32
-decl-fvar-cap'u32
-decl-fvar-v'decl-var-data.[]
+pending-field-count'u32
+pending-field-capacity'u32
+pending-fields'decl-var-data.[]
 
 }

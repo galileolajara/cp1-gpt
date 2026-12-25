@@ -1,19 +1,19 @@
 using 'cp1 {
 
 using 'expr-i {
-   wr-char(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-char = expr
-      w.n(e.value)
+   wr-char(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-char = expr
+      writer.n(node.value)
    }
-   rd-char(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-char
-      quick-alloc-one(e)
-      e-idx.set(e.base, #char)
-      e.value = r.n()
+   rd-char(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      node'expr-char
+      quick-alloc-one(node)
+      expression-id.set(node.base, #char)
+      node.value = reader.n()
    }
    write-char(expr'expr) @case.write() @inline {
-      e'expr-char = expr
-      'cp1.write-char(e.value)
+      node'expr-char = expr
+      'cp1.write-char(node.value)
    }
    process-char(expr'expr, ok'bool&) @case.process() @inline {
       ok = true
@@ -21,14 +21,14 @@ using 'expr-i {
    type-char(expr'expr, at'at&) @case.type() @inline {
       at = basic-type(#char)
    }
-   value-char(le'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      v.type = basic-type(#char)
-      v.info.init()
-      v.info.array-c = 0
-      v.info.ref-v[0] = ''\0
-      v.info.star-c = 0
-      v.ref = 1
-      v.paren = false
+   value-char(expression-id'this, ref'i32, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      result.type = basic-type(#char)
+      result.info.init()
+      result.info.array-count = 0
+      result.info.references[0] = ''\0
+      result.info.pointer-count = 0
+      result.ref = 1
+      result.paren = false
       ok = true
    }
 }

@@ -197,13 +197,14 @@ def generate(compiler):
     cm1 = grammar('cm1', BUILD/'cm1')
     modules = sorted(Path('src/cp1').glob('*.cp1'))
     parser_only = [p for p in modules if p.name.startswith('parse-') or p.stem == 'preprocess']
-    common = [p for p in modules if p not in parser_only and p.stem not in ('meta', 'resolve')]
+    compiler_only = [p for p in modules if p.name.startswith('compile-') or p.stem in ('meta', 'resolve')]
+    common = [p for p in modules if p not in parser_only and p not in compiler_only]
     common.extend(['src/index.cp1','src/codec.cp1','src/output.cp1','src/types.cp1'])
     compile_cp1('parser.inc','src/parser.cp1', *parser_only, 'src/unescape.cp1',
                 'build/cp1/tokens.cp1', *common)
     actions('cp1', BUILD/'cp1', BUILD/'parser.inc', cp1)
     parser_namespace()
-    compile_cp1('compiler.inc', 'src/compiler.cp1', 'src/escape.cp1', 'src/cp1/meta.cp1', 'src/cp1/resolve.cp1', *common)
+    compile_cp1('compiler.inc', 'src/compiler.cp1', 'src/escape.cp1', *compiler_only, *common)
     compiler_frame()
     compile_cp1('cm1/frontend.inc','src/cm1.cp1', 'src/intern.cp1', 'src/bytecode.cp1',
                 'src/sink.cp1', 'build/cm1/tokens.cp1', *sorted(Path('src/cm1').glob('*.cp1')))

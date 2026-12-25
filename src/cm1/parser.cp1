@@ -1,0 +1,335 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+struct 'parser[] {
+   alloc()'parser
+   free(parser'this)
+   parse(parser'this, kind'token, payload'token-data.) @real-name(cm1Parse)
+}
+struct 'token-data-i32[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'i32 @real-name,
+   id2'i32 @real-name,
+   id3'i32 @real-name,
+]
+struct 'token-data-f32[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f32'f32 @real-name,
+]
+struct 'token-data-f64[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f64'f64 @real-name,
+]
+struct 'token-data-u64[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'u64 @real-name(u64),
+   id2'u64 @real-name,
+]
+struct 'token-data-ptr[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   ptr'ref @real-name,
+   ptr2'ref @real-name,
+   ptr3'ref @real-name,
+]
+struct 'token-data-id[
+   path'char @const[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'id @real-name,
+]
+union 'token-data[
+   i32'token-data-i32. @real-name(basic),
+   f32'token-data-f32. @real-name,
+   f64'token-data-f64. @real-name,
+   u64'token-data-u64. @real-name,
+   ptr'token-data-ptr. @real-name,
+   id'token-data-id. @real-name,
+]
+struct 'lexer[
+   start'char[] @real-name,
+   cursor'char[] @real-name,
+] {
+   init(lex'this, data'u8[]) {
+      lex.start = data
+      lex.cursor = data
+   }
+   scan(lex'this)'token @real-name(cm1_lexer_scan)
+}
+last-token'token
+last-row'u32
+last-col'u32
+row'u32
+col'u32
+input-path'char[] @real-name(input_path)
+input-mem'char[] @no-decl(input_mem)
+output-mem'char[] @no-decl(output_mem)
+include "cm1_preprocess.c" {
+   preprocess(in-path'char @const[], include-count'usz, includes'char @const[][], definition-count'usz, definition-names'char @const[][], definition-values'char @const[][])'usz @no-decl(preprocess)
+   preprocess-error-message()'char @const[] @no-decl(preprocess_error_message)
+}
+#include-limit = 64
+includes'char[#include-limit][]
+include-count'u8
+#define-limit = 128
+definition-names'char[#define-limit][]
+definition-values'char[#define-limit][]
+definition-count'u8
+#define-arg-byte-limit = 64 * 1024
+define-arg-mem'char[#define-arg-byte-limit]
+define-arg-pos'u32
+command-line-define(spec'char @const[]) {
+   spec-len'u32 = 'u32('c.strlen(spec))
+   name-len' = spec-len
+   loop i' = 0; spec-len; i++ {
+      if spec[i] == ''= {
+         name-len = i
+         break
+      }
+   }
+   valid' = name-len != 0
+   loop i' = 0; name-len; i++ {
+      c'char = spec[i]
+      char-valid' = ?
+      if i == 0 {
+         char-valid = (||, (&&, c >= ''a, c <= ''z),
+            (&&, c >= ''A, c <= ''Z), c == ''_)
+      } else {
+         char-valid = (||, (&&, c >= ''a, c <= ''z),
+            (&&, c >= ''A, c <= ''Z),
+            (&&, c >= ''0, c <= ''9), c == ''_)
+      }
+      if !char-valid { valid = false }
+   }
+   if !valid {
+      'c1.stdout{"Invalid -D macro name: " spec "\n"}
+      reject()
+   }
+   if .definition-count == #define-limit {
+      'c1.stdout{"Too many -D arguments; limit is " #define-limit - 3 "\n"}
+      reject()
+   }
+   if (name-len + 1) > (#define-arg-byte-limit - .define-arg-pos) {
+      'c1.stdout{"The total size of -D macro names exceeds " #define-arg-byte-limit " bytes\n"}
+      reject()
+   }
+   name'char[] = &.define-arg-mem[.define-arg-pos]
+   'c.memcpy(name, spec, name-len)
+   name[name-len] = ''\0
+   .define-arg-pos += name-len + 1
+   d' = .definition-count++
+   .definition-names[d] = name
+   if name-len < spec-len {
+      .definition-values[d] = &spec[name-len + 1]
+   } else {
+      .definition-values[d] = "1"
+   }
+}
+using 'lexer {
+   length(lex'this)'u32 {
+      begin'rdr.
+      end'rdr.
+      begin.ref = lex.start
+      end.ref = lex.cursor
+      return end.pos - begin.pos
+   }
+   tag(lex'this, prefix'u32, kind'type-kind)'type {
+      cursor' = prefix
+      loop (||, lex.start[cursor] == '' , lex.start[cursor] == ''\n, lex.start[cursor] == ''\t) {
+         cursor++
+      }
+      return tag-type-get(id-get(&lex.start[cursor], lex.length() - cursor), kind)
+   }
+}
+line-marker(text'char[])'u32 {
+   cursor' = 2
+   line' = 'u32(0)
+   loop (text[cursor] >= ''0) && (text[cursor] <= ''9) {
+      line = (line * 10) + (text[cursor++] - ''0)
+   }
+   if (text[cursor] == '' ) && (text[cursor + 1] == ''") {
+      cursor += 2
+      path'char[] = &text[cursor]
+      loop text[cursor] != 0 {
+         if text[cursor] == ''" {
+            text[cursor] = 0
+            update-source(path, line, 1)
+            .input-path = path
+            return line
+         }
+         cursor++
+      }
+   }
+   'c1.stdout{"Invalid line marker. Expected a line number and a quoted file name after '#'.\n"}
+   reject()
+   return 0
+}
+parse(in-path'char @const[]) {
+   in-size' = preprocess(in-path, .include-count, .includes, .definition-count, .definition-names, .definition-values)
+   if in-size == 0 {
+      'c1.stdout{preprocess-error-message()}
+      reject()
+   }
+   in-data'char[] = .output-mem
+
+   source-end'rdr. = ?
+   source-end.ref = in-data
+   source-end.pos += in-size
+
+   .input-path = in-path
+   parser' = 'parser.alloc()
+   'lexer.init(lex?, in-data)
+   next-row' = 1
+   next-col' = 1
+   .row = 1
+   .col = 1
+   payload'token-data.
+   loop {
+      payload.i32.row = next-row
+      payload.i32.col = next-col
+      update-position(next-row, next-col)
+      kind' = lex.scan()
+      position' = lex.start
+      loop position < source-end.char {
+         if position[0] == ''  {
+            payload.i32.col++
+         } elif position[0] == ''\n {
+            payload.i32.row++
+            payload.i32.col = 1
+         } else { break }
+         position++
+      }
+      .last-row = .row
+      .last-col = .col
+      .row = payload.i32.row
+      .col = payload.i32.col
+      update-position(.row, .col)
+      if (kind == #end) && (lex.start[0] != 0) {
+         syntax-error(null, 'u8(lex.start[0]), null, 0)
+      }
+      if (||, (&&, kind >= #int64, kind < #void), kind == #char) {
+         payload.ptr.ptr = builtin-type-token(kind)
+         payload.ptr.ptr2 = null // Not an extern
+         kind = #type
+      } elif kind == #void {
+         // Keep void as its own parser token so "(void)" can be
+         // distinguished from a named parameter whose type begins with void.
+         payload.ptr.ptr = builtin-type-token(kind)
+         payload.ptr.ptr2 = null // Not an extern
+      }
+      forward' = true
+      switch kind {
+         case #spaces, #const, #static, #inline { forward = false }
+         case #preprocessor {
+            payload.ptr.ptr = lex.start
+            payload.u64.id2 = lex.length()
+         }
+         case #line-info {
+            // A marker changes the location of the next token. Lemon
+            // must never see the marker as a declaration or statement.
+            next-row = line-marker(lex.start) - 1
+            next-col = 1
+            payload.id.path = .input-path
+            forward = false
+         }
+         case #func-c, #func-bc { payload.id.id = .func-name }
+         case #func { payload.id.id = id-get(lex.start, lex.length() - 1) }
+         case #struct-space-id { payload.ptr.ptr = lex.tag(6, #struct) }
+         case #union-space-id { payload.ptr.ptr = lex.tag(5, #union) }
+         case #enum-space-id { payload.ptr.ptr = lex.tag(4, #enum) }
+         case #id {
+            name' = id-get(lex.start, lex.length())
+            slot' = .typedef-slot[name]
+            if slot != 0 {
+               payload.ptr.ptr = .types[slot - 1]
+               payload.ptr.ptr2 = null
+               kind = #type
+            } else { payload.id.id = name }
+         }
+         case #i32 {
+            str' = lex.start
+            if str[0] == 39 {
+               location'line-info. = ?
+               location.init(.input-path, payload.i32.row, payload.i32.col)
+               payload.i32.id = cm1-char-literal-value(str, lex.length(), location)
+            } else {
+               number'u32 = 0
+               base'u32 = 10
+               start' = 0
+               if (&&, str[0] == ''0, (||, str[1] == ''x, str[1] == ''X)) {
+                  base = 16
+                  start = 2
+               } elif str[0] == ''0 {
+                  base = 8
+                  start = 1
+               }
+               loop i' = start; ; i++ {
+                  c' = str[i]
+                  digit'u32 = 16
+                  if (&&, c >= ''0, c <= ''9) {
+                     digit = c - ''0
+                  } elif (&&, c >= ''a, c <= ''f) {
+                     digit = (c - ''a) + 10
+                  } elif (&&, c >= ''A, c <= ''F) {
+                     digit = (c - ''A) + 10
+                  }
+                  if digit >= base { break }
+                  number = (number * base) + digit
+               }
+               payload.i32.id = number
+            }
+         }
+         case #u32, #i64, #u64 {
+            location'line-info. = ?
+            location.init(.input-path, payload.u64.row, payload.u64.col)
+            payload.u64.path = .input-path
+            length' = lex.length()
+            switch kind {
+               case #u32 { payload.u64.id = cm1-u32-literal-value(lex.start, length, location) }
+               case #i64 { payload.u64.id = cm1-i64-literal-value(lex.start, length, location) }
+               case #u64 { payload.u64.id = cm1-u64-literal-value(lex.start, length, location) }
+            }
+         }
+         case #f32-num {
+            payload.f32.f32 = parse-f32(lex.start)
+         }
+         case #f64-num {
+            payload.f64.f64 = parse-f64(lex.start)
+         }
+         case #string, #c-code {
+            payload.ptr.ptr = lex.start
+            payload.ptr.ptr2 = lex.cursor
+         }
+      }
+      if forward {
+         .last-token = kind
+         parser.parse(kind, payload)
+      }
+      if kind == #end { break }
+      pos' = lex.start
+      loop pos < lex.cursor {
+         if (pos[0] & 128) == 0 {
+            if pos[0] == ''\n {
+               next-row++
+               next-col = 1
+            } else {
+               next-col++
+            }
+         }
+         pos++
+      }
+   }
+   .last-token = #nil
+   parser.parse(#nil, payload)
+   parser.free()
+}
+}

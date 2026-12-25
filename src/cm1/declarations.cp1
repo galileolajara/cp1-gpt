@@ -1,0 +1,309 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+#decl-limit = 32768
+enum 'decl-type[#aggregate-forward, #aggregate, #typedef-aggregate, #enum, #typedef-enum, #typedef, #typedef-name, #func-forward, #func, #gvar, #preprocessor]'u8
+declaration-kinds'decl-type[#decl-limit]
+declaration-data'ref[#decl-limit]
+declaration-count'u32
+new-decl()'u32 {
+   if .declaration-count >= #decl-limit {
+      'c1.stdout{"Too many declarations in this translation unit (limit " #decl-limit ")\n"}
+      reject()
+   }
+   return .declaration-count++
+}
+#type-limit = 1024 * 8
+types'type.[#type-limit]
+type-count'u32
+typedef-slot'u16[#id-limit]
+tag-slot'u16[#id-limit]
+enum-slot'u32[#id-limit]
+global-slot'u32[#id-limit]
+new-type()'type {
+   if .type-count >= #type-limit {
+      'c1.stdout{"Too many types in one translation unit (limit " #type-limit ")\n"}
+      reject()
+   }
+   return .types[.type-count++]
+}
+struct 'gvar[name'id, info'line-info., declared-type'type, resolved-type'type, declared-depth'stars, resolved-depth'stars, array-dim-start'u32, dimension-count'u32, array-size'u32, extern'bool]
+#gvar-limit = 1024 * 64
+#array-dim-limit = 1024 * 1024
+dimensions'u32[#array-dim-limit]
+array-dim-count'u32
+globals'gvar.[#gvar-limit]
+global-count'u32
+gvar-decl(type'type, stars'stars, extern'bool, name'id, array-dims'u32[], dimension-count'u32, location'line-info) @process @real-name(cm1_act_gvar_decl) {
+   "#ifdef __EMSCRIPTEN__"
+   'c1.stdout{location ": CM1 web builds do not support global variables. Move this declaration into a function.\n"}
+   reject()
+   "#endif"
+   if .global-count >= #gvar-limit {
+      'c1.stdout{location ": Too many global variables (limit " #gvar-limit ")\n"}
+      reject()
+   }
+   gvar' = .globals[.global-count++]
+   gvar.name = name
+   if .global-slot[name] == 0 { .global-slot[name] = .global-count }
+   gvar.info.copy-from(location)
+   gvar.declared-type = type
+   gvar.declared-depth = stars
+   gvar.resolved-type = type.final-type(stars, gvar.resolved-depth)
+   gvar.dimension-count = dimension-count
+   if dimension-count != 0 {
+      array-decl(gvar.resolved-type, gvar.resolved-depth, array-dims, dimension-count, location, gvar.array-dim-start, gvar.array-size)
+   }
+   gvar.extern = extern
+   d' = new-decl()
+   .declaration-kinds[d] = #gvar
+   .declaration-data[d] = gvar
+}
+declarator-type'type
+declarator-extern'bool
+declarator-begin(type'type, extern'bool) @process @real-name(cm1_act_declarator_begin) {
+   .declarator-type = type
+   .declarator-extern = extern
+}
+declarator-gvar(stars'stars, name'id, array-dims'u32[], dimension-count'u32, location'line-info) @process @real-name(cm1_act_declarator_gvar) {
+   gvar-decl(.declarator-type, stars, .declarator-extern, name, array-dims, dimension-count, location)
+}
+declarator-field(stars'stars, name'id, array-dims'u32[], dimension-count'u32, location'line-info) @process @real-name(cm1_act_declarator_field) {
+   field(.declarator-type, stars, name, array-dims, dimension-count, location)
+}
+declarator-lvar(stars'stars, name'id, array-dims'u32[], dimension-count'u32, source-value'expr, location'line-info) @process @real-name(cm1_act_declarator_lvar) {
+   space-lvar(.declarator-type, stars, name, array-dims, dimension-count, source-value, location)
+}
+declarator-initializer(stars'stars, dimension-count'u32, location'line-info)'expr @process @real-name(cm1_act_declarator_initializer) {
+   return expr-initializer-final(.declarator-type, stars, dimension-count, location)
+}
+current-type'type @real-name(current_type)
+current-stars'stars
+#field-limit = 1024
+fields'field.[#field-limit]
+field-count'u16
+field-offset'u32
+field-max-size'u32
+field-max-align'u32
+field(type'type, stars'stars, name'id, array-dims'u32[], dimension-count'u32, location'line-info) {
+   if .field-count >= #field-limit {
+      'c1.stdout{location ": Too many fields in one struct or union (limit " #field-limit ")\n"}
+      reject()
+   }
+   field' = .fields[.field-count++]
+   field.declared-type = type
+   field.declared-depth = stars
+   field.resolved-type = type.final-type(stars, field.resolved-depth)
+   field.name = name
+   field.dimension-count = dimension-count
+   element-size' = type-storage-size(field.resolved-type, field.resolved-depth, location)
+   field-size' = element-size
+   if dimension-count != 0 {
+      array-decl(field.resolved-type, field.resolved-depth, array-dims, dimension-count, location, field.array-dim-start, field.array-size)
+      field-size = field.array-size
+   }
+   field-align' = type-storage-align(field.resolved-type, field.resolved-depth, location)
+   if .field-max-size < field-size {
+      .field-max-size = field-size
+   }
+   if .field-max-align < field-align {
+      .field-max-align = field-align
+   }
+   if .current-type.kind == #union {
+      field.offset = 0
+   } else {
+      field-offset' = (.field-offset + (field-align - 1)) & (0xffffffff ^ (field-align - 1))
+      .field-offset = field-offset + field-size
+      field.offset = field-offset
+   }
+}
+aggregate-begin(type'type, is-union'bool, location'line-info, typedef'bool) @process @real-name(cm1_act_aggregate_begin) {
+   if type == null {
+      type = new-type()
+      type.name = #nil
+      if is-union {
+         type.kind = #union
+      } else {
+         type.kind = #struct
+      }
+      .current-type = type
+      .current-stars = #0
+      d' = new-decl()
+      .declaration-kinds[d] = #typedef-aggregate
+      .declaration-data[d] = type
+   } else {
+      if type.fields != null {
+         'c1.stdout{location ": Redefining the struct or union '" type.name "'\n"}
+         reject()
+      }
+      .current-type = type
+      .current-stars = #0
+      d' = new-decl()
+      .declaration-kinds[d] = #aggregate
+      .declaration-data[d] = type
+      if typedef {
+         d = new-decl()
+         .declaration-kinds[d] = #typedef-aggregate
+         .declaration-data[d] = type
+      }
+   }
+}
+aggregate-forward(type'type) @process @real-name(cm1_act_aggregate_forward) {
+   d' = new-decl()
+   .declaration-kinds[d] = #aggregate-forward
+   .declaration-data[d] = type
+}
+#field-mem-limit = 1024 * 128
+stored-fields'field.[#field-mem-limit]
+stored-field-count'u32
+aggregate-end() @process @real-name(cm1_act_aggregate_end) {
+   field-count' = .field-count
+   .field-count = 0
+   type' = .current-type
+   // Keep the cursor in elements, just like the array subscript.
+   if field-count > (#field-mem-limit - .stored-field-count) {
+      'c1.stdout{"Too many aggregate fields in this translation unit (limit " #field-mem-limit ")\n"}
+      reject()
+   }
+   fields'field.[] = &.stored-fields[.stored-field-count]
+   .stored-field-count += field-count
+   type.field-count = field-count
+   type.align = .field-max-align
+   if .field-max-align == 0 {
+      type.size = 0
+   } elif type.kind == #union {
+      type.size = (.field-max-size + (.field-max-align - 1)) & (0xffffffff ^ (.field-max-align - 1))
+   } else {
+      type.size = (.field-offset + (.field-max-align - 1)) & (0xffffffff ^ (.field-max-align - 1))
+   }
+   .field-offset = 0
+   .field-max-size = 0
+   .field-max-align = 0
+   type.fields = fields
+   loop i' = 0; field-count; i++ {
+      fields[i].copy-from(.fields[i])
+   }
+}
+struct 'enum-member[name'id, value'i32]
+#enum-member-limit = 1024 * 64
+enum-members'enum-member.[#enum-member-limit]
+enum-member-count'u32
+enum-member-start'u32
+enum-next-value'i64
+enum-begin(type'type, typedef'bool, location'line-info) @process @real-name(cm1_act_enum_begin) {
+   if type == null {
+      type = new-type()
+      type.name = #nil
+      type.kind = #enum
+      d' = new-decl()
+      .declaration-kinds[d] = #typedef-enum
+      .declaration-data[d] = type
+   } else {
+      if type.kind != #enum {
+         'c1.stdout{location ": Tag '" type.name "' is not an enum\n"}
+         reject()
+      }
+      if type.fields != null {
+         'c1.stdout{location ": Redefining enum '" type.name "'\n"}
+         reject()
+      }
+      d' = new-decl()
+      .declaration-kinds[d] = #enum
+      .declaration-data[d] = type
+      if typedef {
+         d = new-decl()
+         .declaration-kinds[d] = #typedef
+         .declaration-data[d] = type
+      }
+   }
+   .current-type = type
+   .current-stars = #0
+   .enum-member-start = .enum-member-count
+   .enum-next-value = 0
+}
+enum-member(name'id, explicit-value'i64, explicit'bool, location'line-info) @process @real-name(cm1_act_enum_member) {
+   if .enum-slot[name] != 0 {
+      'c1.stdout{location ": Enumerator '" name "' was already declared\n"}
+      reject()
+   }
+   value'i64 = .enum-next-value
+   if explicit {
+      value = explicit-value
+   }
+   if (||, value < ('i64(-2147483647) - 1), value > 'i64(2147483647)) {
+      'c1.stdout{location ": Enumerator '" name "' is outside the int32_t range\n"}
+      reject()
+   }
+   if .enum-member-count == #enum-member-limit {
+      'c1.stdout{location ": Too many enumerators (limit " #enum-member-limit ")\n"}
+      reject()
+   }
+   member' = .enum-members[.enum-member-count++]
+   .enum-slot[name] = .enum-member-count
+   member.name = name
+   member.value = 'i32(value)
+   .enum-next-value = value + 1
+}
+enum-end() @process @real-name(cm1_act_enum_end) {
+   type' = .current-type
+   member-count' = .enum-member-count - .enum-member-start
+   if member-count > 65535 {
+      'c1.stdout{"Too many enumerators in one enum\n"}
+      reject()
+   }
+   type.field-count = 'u16(member-count)
+   type.enum-member-start = .enum-member-start
+   type.align = 4
+   type.size = 4
+   // A non-null value marks the tag as defined. Enum members have their own
+   // compact storage and never use this pointer as an aggregate field array.
+   type.fields = .fields
+}
+struct 'line-info[path'char @const[], row'u32, col'u32] {
+   copy-from(location'this, source-value'line-info) {
+      location.path = source-value.path
+      location.row = source-value.row
+      location.col = source-value.col
+   }
+   init(location'this, path'char @const[], row'u32, col'u32) {
+      location.path = path
+      location.row = row
+      location.col = col
+   }
+}
+typedef-name(id'id, stars'stars, location'line-info) @process @real-name(cm1_act_typedef_name) {
+   if .typedef-slot[id] != 0 {
+      'c1.stdout{location ": Duplicate typedef for '" id "'\n"}
+      reject()
+   }
+   type' = .current-type
+   type2' = new-type()
+   type2.name = id
+   type2.kind = #typedef
+   type2.field-count = 'base(stars + .current-stars)
+   ref'ref = type
+   type2.fields = ref
+   .typedef-slot[id] = .type-count
+   d' = new-decl()
+   .declaration-kinds[d] = #typedef-name
+   .declaration-data[d] = type2
+}
+typedef-begin(type'type) @process @real-name(cm1_act_typedef_begin) {
+   if type.kind == #typedef {
+      .current-type = type.final-type-fast()
+      .current-stars = type.stars()
+   } else {
+      .current-type = type
+      .current-stars = #0
+   }
+   d' = new-decl()
+   .declaration-kinds[d] = #typedef
+   .declaration-data[d] = type
+}
+decl-preprocessor(str'char[], len'u32) @process @real-name(cm1_act_decl_preprocessor) {
+   d' = new-decl()
+   .declaration-kinds[d] = #preprocessor
+   str[-1] = len
+   .declaration-data[d] = str
+}
+}

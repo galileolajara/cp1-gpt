@@ -12,176 +12,176 @@ struct 'stmt-space[
    flags'stmt-space-flags,
    stmt-first'stmt,
    stmt-last'stmt,
-   lvar-c'i32,
-   lvar-cap'i32,
-   lvar-v'lvar[],
+   local-count'i32,
+   local-capacity'i32,
+   locals'lvar[],
+   local-index'index,
    ] {
-   rd-space(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-space
-      quick-alloc-one(s)
-      s.rd(r, space)
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #space)
+   rd-space(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-space
+      quick-alloc-one(statement)
+      statement.rd(reader, space)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #space)
    }
    write(space'this) {
-      i'lvar, lvar-c'lvar
+      i'lvar, local-count'lvar
       if space.parent == null {
-         // dont write arguments
-         i = 'lvar(.ctx-func.farg-c)
-         lvar-c = 'lvar(space.lvar-c - .ctx-func.farg-c)
+         // Parameters are already in the function signature.
+         i = 'lvar(.current-function.parameter-count)
+         local-count = 'lvar(space.local-count - .current-function.parameter-count)
       } else {
          i = 'lvar(0)
-         lvar-c = 'lvar(space.lvar-c)
+         local-count = 'lvar(space.local-count)
       }
-      loop ; lvar-c; i++ {
-         lvar-i' = space.lvar-v[i]
-         lvar' = lvar-i.ptr()
-         if (lvar.decl.type == #nil) && (lvar.decl.name == .id-blank) {
-            // Don't output a parser-generated lif it was not used
+      loop ; local-count; i++ {
+         local-id' = space.locals[i]
+         lvar' = local-id.ptr()
+         if (lvar.decl.type == #nil) && (lvar.decl.name == .anonymous-name) {
+            // Skip unused temporaries created for meta calls.
          } else {
-            lvar.decl.write-lvar-type(lvar-i)
+            lvar.decl.write-lvar-type(local-id)
             if (lvar.flags & #set-expr) != #0 {
                output{" = {0}"}
             }
             output{";\n"}
          }
       }
-      s' = space.stmt-first
-      loop s != null {
+      statement' = space.stmt-first
+      loop statement != null {
          if .debug-func-prefix != null {
-            row' = s.begin-row
+            row' = statement.begin-row
             if row != 0 {
                output{.debug-func-prefix, .debug-func-prefix-len "_line(" row ");\n"}
             }
          }
-         s.write()
-         s = s.stmt-next
+         statement.write()
+         statement = statement.stmt-next
       }
    }
    lvar-new(space'this, name'id, row'u32, col'u32)'lvar {
       return space.lvar-new(name, row, col, true)
    }
    lvar-new(space'this, name'id, row'u32, col'u32, check-duplicate'bool)'lvar {
+      // Synthetic temporaries all have the blank name and cannot be read
+      // by source spelling. Keep them out of the lexical name index.
       if check-duplicate {
-         v' = space.lvar-v
-         loop i' = 0; space.lvar-c; i++ {
-            lvar' = v[i].ptr()
-            if lvar.decl.name == name {
-               'c1.stdout{.input-path '': row '': col ": Local variable '" name.str() "' was first declared at " lvar.row '': lvar.col ''\n}
-               reject()
-            }
+         previous' = space.lookup-local(name)
+         if previous != #nil {
+            first' = previous.ptr()
+            'c1.stdout{.input-path '': row '': col ": Local variable '" name.str() "' was first declared at " first.row '': first.col ''\n}
+            reject()
          }
       }
-      i' = space.lvar-c++
-      if space.lvar-cap <= space.lvar-c {
-         old-cap' = space.lvar-cap
-         grow(space.lvar-cap, space.lvar-c)
-         realloc(space.lvar-v, space.lvar-cap, old-cap)
+      i' = space.local-count++
+      if space.local-capacity <= space.local-count {
+         grow(space.local-capacity, space.local-count)
+         resize-array(space.locals, space.local-capacity)
       }
-      f' = .ctx-func
-      lvar' = f.lvar-c++
-      space.lvar-v[i] = lvar
-      if f.lvar-cap <= f.lvar-c {
-         old-cap' = f.lvar-cap
-         f.lvar-cap = 'lvar(grow('base(f.lvar-c)))
-         realloc(f.lvar-v, 'base(f.lvar-cap), 'base(old-cap))
+      function' = .current-function
+      lvar' = function.local-count++
+      space.locals[i] = lvar
+      if function.local-capacity <= function.local-count {
+         function.local-capacity = 'lvar(grow('base(function.local-count)))
+         resize-array(function.locals, 'base(function.local-capacity))
       }
       item'lvar-data
       quick-alloc-one(item)
-      f.lvar-v[lvar] = item
+      function.locals[lvar] = item
       item.row = row
       item.col = col
       item.decl.name = name
       item.decl.type = #nil
+      if check-duplicate { space.index-local(name, lvar) }
       return lvar
    }
-   wr-space(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-space = stmt
-      s.wr(w, header)
+   wr-space(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-space = stmt
+      statement.wr(writer, header)
    }
-   wr(space'this, w'wtr, header'bool) {
-      w.n(space.lvar-c)
-      loop i' = 0; space.lvar-c; i++ {
-         space.lvar-v[i].wr(w)
+   wr(space'this, writer'wtr, header'bool) {
+      writer.n(space.local-count)
+      loop i' = 0; space.local-count; i++ {
+         space.locals[i].wr(writer)
       }
       stmt' = space.stmt-first
       loop stmt != null {
-         stmt.type.wr(w)
+         stmt.type.wr(writer)
          if #debug-rd-wr {
-            w.n1(255)
+            writer.n1(255)
          }
-         w.n(stmt.begin-row)
-         w.n(stmt.begin-col)
-         w.n(stmt.end-row)
-         w.n(stmt.end-col)
-         .ctx-begin-row = stmt.begin-row
-         .ctx-begin-col = stmt.begin-col
-         .ctx-end-row = stmt.end-row
-         .ctx-end-col = stmt.end-col
-         switch.wr(stmt, w, header) stmt.type {
+         writer.n(stmt.begin-row)
+         writer.n(stmt.begin-col)
+         writer.n(stmt.end-row)
+         writer.n(stmt.end-col)
+         .statement-row = stmt.begin-row
+         .statement-column = stmt.begin-col
+         .statement-end-row = stmt.end-row
+         .statement-end-column = stmt.end-col
+         switch.wr(stmt, writer, header) stmt.type {
             default {
                'c1.stdout{"Cannot encode statement '" stmt.type.cp1-name() "' in the parser output.\n"}
                reject()
             }
          }
          if #debug-rd-wr {
-            w.n1(255)
+            writer.n1(255)
          }
          stmt = stmt.stmt-next
       }
-      'stmt-type#nil.wr(w)
+      'stmt-type#nil.wr(writer)
    }
-   stmt-push(s'this, s2'stmt, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, type'stmt-type) @inline {
-      s2.begin-row = begin-row
-      s2.begin-col = begin-col
-      s2.end-row = end-row
-      s2.end-col = end-col
-      s2.type = type
-      s2.stmt-next = null
-      if s.stmt-last == null {
-         s.stmt-first = s2
-         s.stmt-last = s2
+   stmt-push(block'this, item'stmt, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, type'stmt-type) @inline {
+      item.begin-row = begin-row
+      item.begin-col = begin-col
+      item.end-row = end-row
+      item.end-col = end-col
+      item.type = type
+      item.stmt-next = null
+      if block.stmt-last == null {
+         block.stmt-first = item
+         block.stmt-last = item
       } else {
-         s.stmt-last.stmt-next = s2
-         s.stmt-last = s2
+         block.stmt-last.stmt-next = item
+         block.stmt-last = item
       }
    }
-   rd(space'this, r'rdr, parent'stmt-space) {
+   rd(space'this, reader'rdr, parent'stmt-space) {
       space.parent = parent
       space.stmt-first = null
       space.stmt-last = null
 
-      lvar-c' = r.n()
-      space.lvar-c = lvar-c
-      quick-alloc-arr(space.lvar-v, lvar-c)
-      loop i' = 0; lvar-c; i++ {
-         space.lvar-v[i].rd(r)
+      local-count' = reader.n()
+      space.local-count = local-count
+      quick-alloc-arr(space.locals, local-count)
+      loop i' = 0; local-count; i++ {
+         space.locals[i].rd(reader)
       }
 
       loop {
-         'stmt-type.rd(type?, r)
+         'stmt-type.rd(type?, reader)
          if type == #nil { break }
          if #debug-rd-wr {
-            if r.n1() != 255 {
+            if reader.n1() != 255 {
                'c1.stdout{"Invalid statement start in the parser output. Regenerate it with cp1-parse.\n"}
                reject()
             }
          }
-         begin-row' = r.n()
-         begin-col' = r.n()
-         end-row' = r.n()
-         end-col' = r.n()
-         .ctx-begin-row = begin-row
-         .ctx-begin-col = begin-col
-         .ctx-end-row = end-row
-         .ctx-end-col = end-col
-         switch.rd(space, r) type {
+         begin-row' = reader.n()
+         begin-col' = reader.n()
+         end-row' = reader.n()
+         end-col' = reader.n()
+         .statement-row = begin-row
+         .statement-column = begin-col
+         .statement-end-row = end-row
+         .statement-end-column = end-col
+         switch.rd(space, reader) type {
             default {
                'c1.stdout{"Unknown statement kind '" type.cp1-name() "' in the parser output. Check the cp1-parse version.\n"}
                reject()
             }
          }
          if #debug-rd-wr {
-            if r.n1() != 255 {
+            if reader.n1() != 255 {
                'c1.stdout{"Invalid statement end in the parser output. Regenerate it with cp1-parse.\n"}
                reject()
             }
@@ -189,22 +189,22 @@ struct 'stmt-space[
       }
    }
    process(space'this)'bool {
-      s' = space.stmt-first
-      loop s != null {
-         if !s.process() { return false }
-         s = s.stmt-next
+      statement' = space.stmt-first
+      loop statement != null {
+         if !statement.process() { return false }
+         statement = statement.stmt-next
       }
       i'
-      lvar-c'
+      local-count'
       if space.parent == null {
-         i = .ctx-func.farg-c
-         lvar-c = space.lvar-c - .ctx-func.farg-c
+         i = .current-function.parameter-count
+         local-count = space.local-count - .current-function.parameter-count
       } else {
          i = 0
-         lvar-c = space.lvar-c
+         local-count = space.local-count
       }
-      loop ; lvar-c; i++ {
-         if !space.lvar-v[i].process() { return false }
+      loop ; local-count; i++ {
+         if !space.locals[i].process() { return false }
       }
       return true
    }
@@ -224,9 +224,9 @@ stmt-space-begin()'stmt-space {
    return stmt-space-begin(true)
 }
 stmt-space-begin(attach'bool)'stmt-space {
-   parent' = .decl-func-ctx-space
-   quick-alloc-one(.decl-func-ctx-space)
-   space' = .decl-func-ctx-space
+   parent' = .current-block
+   quick-alloc-one(.current-block)
+   space' = .current-block
    space.parent = parent
    if attach {
       if parent.stmt-last == null {

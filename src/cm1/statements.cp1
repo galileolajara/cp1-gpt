@@ -1,0 +1,120 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+struct 'stmt[info'line-info., type'stmt-type, next'stmt]
+struct 'stmt-expr[base'stmt., expr'expr]
+struct 'stmt-if[base'stmt., next'stmt, expr'expr, space'space, prev-jump-ptr'u32[]]
+struct 'stmt-else[base'stmt., space'space, prev-jump-ptr'u32[]]
+struct 'stmt-block[base'stmt., space'space]
+struct 'stmt-loop[base'stmt., expr'expr, post'expr, space'space]
+struct 'stmt-switch[base'stmt., expr'expr, space'space, first-label'stmt-label, last-label'stmt-label, default-label'stmt-label]
+struct 'stmt-label[base'stmt., expr'expr, next-label'stmt-label, bytecode-pos'usz]
+struct 'stmt-named-label[base'stmt., name'id]
+struct 'stmt-goto[base'stmt., name'id]
+struct 'stmt-return[base'stmt., expr'expr]
+enum 'stmt-type[#none, #expr, #return, #if, #elif, #else, #block, #while, #do-while, #for, #switch, #case, #default, #break, #continue, #named-label, #goto]'u8 {
+   cp1-name(e'this)'char @const[] @cp1-name
+}
+stmt-expr(e'expr) @process @real-name(cm1_act_stmt_expr) {
+   stmt'stmt-expr = stmt-alloc('stmt-expr['usz], #expr, e.info)
+   stmt.expr = e
+   space-add(stmt.base)
+}
+stmt-return(expr'expr, location'line-info) @process @real-name(cm1_act_stmt_return) {
+   if expr == null {
+      stmt'stmt-return = stmt-alloc('stmt-return['usz], #return, location)
+      space-add(stmt.base)
+   } else {
+      stmt'stmt-return = stmt-alloc('stmt-return['usz], #return, expr.info)
+      stmt.expr = expr
+      space-add(stmt.base)
+   }
+}
+#if-stack-limit = 128
+if-stack'stmt-if[#if-stack-limit]
+if-depth'u8
+stmt-if-begin(expr'expr) @process @real-name(cm1_act_stmt_if_begin) {
+   stmt'stmt-if = stmt-alloc('stmt-if['usz], #if, expr.info)
+   stmt.expr = expr
+   .if-stack[.if-depth++] = stmt
+   space-add(stmt.base)
+}
+stmt-if-space(space'space) @process @real-name(cm1_act_stmt_if_space) {
+   .if-stack[.if-depth - 1].space = space
+}
+stmt-if-end() @process @real-name(cm1_act_stmt_if_end) {
+   .if-depth--
+}
+stmt-elif-begin(expr'expr) @process @real-name(cm1_act_stmt_elif_begin) {
+   stmt'stmt-if = stmt-alloc('stmt-if['usz], #elif, expr.info)
+   stmt.expr = expr
+   .if-stack[.if-depth - 1].next = stmt.base
+   .if-stack[.if-depth - 1] = stmt
+   space-add(stmt.base)
+}
+stmt-elif-end(space'space) @process @real-name(cm1_act_stmt_elif_end) {
+   .if-stack[.if-depth - 1].space = space
+}
+stmt-else(space'space, location'line-info) @process @real-name(cm1_act_stmt_else) {
+   stmt'stmt-else = stmt-alloc('stmt-else['usz], #else, location)
+   .if-stack[.if-depth - 1].next = stmt.base
+   stmt.space = space
+   space-add(stmt.base)
+}
+stmt-while(expr'expr, space'space) @process @real-name(cm1_act_stmt_while) {
+   stmt'stmt-loop = stmt-alloc('stmt-loop['usz], #while, expr.info)
+   stmt.expr = expr
+   stmt.space = space
+   space-add(stmt.base)
+}
+stmt-do-while(expr'expr, space'space, location'line-info) @process @real-name(cm1_act_stmt_do_while) {
+   stmt'stmt-loop = stmt-alloc('stmt-loop['usz], #do-while, location)
+   stmt.expr = expr
+   stmt.space = space
+   space-add(stmt.base)
+}
+stmt-for(expr'expr, post'expr, body'space, for-space'space, location'line-info) @process @real-name(cm1_act_stmt_for) {
+   stmt'stmt-loop = stmt-alloc('stmt-loop['usz], #for, location)
+   stmt.expr = expr
+   stmt.post = post
+   stmt.space = body
+   space-add(stmt.base)
+   space-end()
+   block'stmt-block = stmt-alloc('stmt-block['usz], #block, location)
+   block.space = for-space
+   space-add(block.base)
+}
+stmt-switch(expr'expr, space'space, location'line-info) @process @real-name(cm1_act_stmt_switch) {
+   stmt'stmt-switch = stmt-alloc('stmt-switch['usz], #switch, location)
+   stmt.expr = expr
+   stmt.space = space
+   space-add(stmt.base)
+}
+stmt-case(expr'expr, location'line-info) @process @real-name(cm1_act_stmt_case) {
+   stmt'stmt-label = stmt-alloc('stmt-label['usz], #case, location)
+   stmt.expr = expr
+   space-add(stmt.base)
+}
+stmt-default(location'line-info) @process @real-name(cm1_act_stmt_default) {
+   stmt'stmt-label = stmt-alloc('stmt-label['usz], #default, location)
+   space-add(stmt.base)
+}
+stmt-break(location'line-info) @process @real-name(cm1_act_stmt_break) {
+   stmt'stmt = stmt-alloc('stmt['usz], #break, location)
+   space-add(stmt)
+}
+stmt-continue(location'line-info) @process @real-name(cm1_act_stmt_continue) {
+   stmt'stmt = stmt-alloc('stmt['usz], #continue, location)
+   space-add(stmt)
+}
+stmt-named-label(name'id, location'line-info) @process @real-name(cm1_act_stmt_named_label) {
+   stmt'stmt-named-label = stmt-alloc('stmt-named-label['usz], #named-label, location)
+   stmt.name = name
+   space-add(stmt.base)
+}
+stmt-goto(name'id, location'line-info) @process @real-name(cm1_act_stmt_goto) {
+   stmt'stmt-goto = stmt-alloc('stmt-goto['usz], #goto, location)
+   stmt.name = name
+   space-add(stmt.base)
+}
+}

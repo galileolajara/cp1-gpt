@@ -16,11 +16,11 @@ using 'engine {
    #path-limit = 4096
    #include-limit = 64
    includes'char[#include-limit][]
-   inc-c'u8
+   include-path-count'u8
    add-include(path'char[]) {
       if path[0] == ''\0 { fail("Missing directory after -I") }
-      if .inc-c == #include-limit { fail("Include directory limit reached (64 including the standard library)") }
-      .includes[.inc-c++] = path
+      if .include-path-count == #include-limit { fail("Include directory limit reached (64 including the standard library)") }
+      .includes[.include-path-count++] = path
    }
    clone(s'char[])'char[] {
       size' = 'c.strlen(s) + 1
@@ -32,7 +32,7 @@ using 'engine {
       fd' = 'x.open(path, #rdonly)
       full'char[#path-limit]
       if (fd == #nil) && search {
-         loop i' = 0; .inc-c; i++ {
+         loop i' = 0; .include-path-count; i++ {
             dir' = .includes[i]
             n' = 'c.strlen(dir)
             if ((n + 'c.strlen(path)) + 2) > #path-limit {

@@ -2,13 +2,13 @@
 'c1 = 'libcp1
 using 'cp1 {
 expr-assign(left'expr-i, right'expr-i, type'assign)'expr-i @process @real-name(cp1_act_expr_assign) {
-   e'expr-assign
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #assign)
-   e.left = left
-   e.right = right
-   e.type = type
-   if e.type == #eq {
+   node'expr-assign
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #assign)
+   node.left = left
+   node.right = right
+   node.type = type
+   if node.type == #eq {
       e2' = left.ptr()
       if e2.type == #lvar {
          lvar'expr-lvar = e2
@@ -17,161 +17,154 @@ expr-assign(left'expr-i, right'expr-i, type'assign)'expr-i @process @real-name(c
          }
       }
    }
-   return e-idx
+   return expression-id
 }
 
 expr-bool(value'bool)'expr-i @process @real-name(cp1_act_expr_bool) {
-   e'expr-bool
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #bool)
-   e.value = value
-   return e-idx
+   node'expr-bool
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #bool)
+   node.value = value
+   return expression-id
 }
 
 expr-bools(left'expr-i, right'expr-i, type'bools)'expr-i @process @real-name(cp1_act_expr_bools) {
-   e'expr-bools
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #bools)
-   e.left = left
-   e.right = right
-   e.type = type
-   return e-idx
+   node'expr-bools
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #bools)
+   node.left = left
+   node.right = right
+   node.type = type
+   return expression-id
 }
 
 expr-bools-add(bools'expr-i, right'expr-i)'expr-i @process @real-name(cp1_act_expr_bools_add) {
-   e'expr-bools = bools.ptr()
-   if e.item-c == 255 {
+   node'expr-bools = bools.ptr()
+   if node.item-count == 255 {
       codec-error("Expression chain exceeds 257 operands")
    }
-   i' = e.item-c++
-   if e.item-cap <= e.item-c {
-      old-cap' = e.item-cap
-      e.item-cap = 'u16(grow(e.item-c))
-      realloc(e.item-v, e.item-cap, old-cap)
+   i' = node.item-count++
+   if node.item-capacity <= node.item-count {
+      node.item-capacity = 'u16(grow(node.item-count))
+      resize-array(node.items, node.item-capacity)
    }
-   e.item-v[i].expr = right
+   node.items[i].expr = right
    return bools
 }
 
 expr-cast-fast(expr'expr-i, type'at)'expr-i @process @real-name(cp1_act_expr_cast_fast) {
-   e'expr-cast-fast
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #cast-fast)
-   e.expr = expr
-   e.type = type
-   return e-idx
+   node'expr-cast-fast
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #cast-fast)
+   node.expr = expr
+   node.type = type
+   return expression-id
 }
 
 expr-char(value'i32)'expr-i @process @real-name(cp1_act_expr_char) {
-   e'expr-char
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #char)
-   e.value = value
-   return e-idx
+   node'expr-char
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #char)
+   node.value = value
+   return expression-id
 }
 
 expr-compare(left'expr-i, right'expr-i, type'compare)'expr-i @process @real-name(cp1_act_expr_compare) {
-   e'expr-compare
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #compare)
-   e.left = left
-   e.right = right
-   e.type = type
-   return e-idx
+   node'expr-compare
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #compare)
+   node.left = left
+   node.right = right
+   node.type = type
+   return expression-id
 }
 
 expr-cvar(at'at, name'id)'expr-i @process @real-name(cp1_act_expr_cvar) {
-   e'expr-cvar
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #cvar)
-   e.at = at
-   e.name = name
-   return e-idx
+   node'expr-cvar
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #cvar)
+   node.at = at
+   node.name = name
+   return expression-id
 }
 
 expr-push-call(row'u32, col'u32) @process @real-name(cp1_act_expr_push_call) {
-   if .decl-func-ctx-space == null {
+   if .current-block == null {
       'c1.stdout{.input-path '': row '': col ": Function calls require a function body. Move the call into a function.\n"}
       reject()
    }
-   call-idx' = .expr-call-c++
-   if call-idx >= #expr-call-nest-limit {
+   call-index' = .call-depth++
+   if call-index >= #expr-call-nest-limit {
       'c1.stdout{.input-path '': row '': col ": Calls are nested more than " #expr-call-nest-limit " levels deep. Store an inner result in a local variable.\n"}
       reject()
    }
-   .expr-call-carg-c[call-idx] = 0
-   .expr-call-cgrp-c[call-idx] = 1
-   .expr-call-cgrp-v[call-idx][0] = 0
+   .call-argument-counts[call-index] = 0
+   .call-group-counts[call-index] = 1
+   .call-group-sizes[call-index][0] = 0
 }
 
 carg-next-group() @process @real-name(cp1_act_carg_next_group) {
-   call-idx' = .expr-call-c - 1
-   .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx]] = 0
-   .expr-call-cgrp-c[call-idx]++
+   call-index' = .call-depth - 1
+   if .call-group-counts[call-index] == 255 { codec-error("A call can have at most 255 argument groups") }
+   .call-group-sizes[call-index][.call-group-counts[call-index]] = 0
+   .call-group-counts[call-index]++
 }
 
 carg-push(expr'expr-i) @process @real-name(cp1_act_carg_push) {
-   call-idx' = .expr-call-c - 1
-   if .expr-call-carg-c[call-idx] >= #cp1-carg-limit {
+   call-index' = .call-depth - 1
+   if .call-argument-counts[call-index] >= #cp1-carg-limit {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Too many call arguments (limit " #cp1-carg-limit "). A string passed with '#' also supplies a length.\n"}
       reject()
    }
-   .expr-call-carg-v[call-idx][.expr-call-carg-c[call-idx]++] = expr
-   .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx] - 1]++
+   .call-arguments[call-index][.call-argument-counts[call-index]++] = expr
+   .call-group-sizes[call-index][.call-group-counts[call-index] - 1]++
 }
 
 carg-push-str(expr'expr-i) @process @real-name(cp1_act_carg_push_str) {
    carg-push(expr)
-   e'expr-str = expr.ptr()
-   len' = 0
-   s' = e.first
-   loop {
-      len += s.len
-      s = s.next
-      if s == null { break }
-   }
-   carg-push(expr-int(len, #u32))
+   node'expr-str = expr.ptr()
+   carg-push(expr-int(node.len(), #u32))
 }
 
 expr-pop-func(at'at, func-name'id, angle'bool)'expr-i @process @real-name(cp1_act_expr_pop_func) {
-   call-idx' = .expr-call-c -= 1
-   carg-c' = .expr-call-carg-c[call-idx]
-   e'expr-func
-   quick-alloc-plus(e, 'carg['usz] * carg-c)
-   e-idx' = expr-push(e.base, #func)
-   e.at = at
-   e.func-name = func-name
-   e.carg-c = carg-c
-   e.angle = angle
-   loop i' = 0; carg-c; i++ {
-      e.carg-v[i].ref = 0
-      e.carg-v[i].expr = .expr-call-carg-v[call-idx][i]
+   call-index' = .call-depth -= 1
+   argument-count' = .call-argument-counts[call-index]
+   node'expr-func
+   quick-alloc-plus(node, 'carg['usz] * argument-count)
+   expression-id' = expr-push(node.base, #func)
+   node.at = at
+   node.func-name = func-name
+   node.argument-count = argument-count
+   node.angle = angle
+   loop i' = 0; argument-count; i++ {
+      node.arguments[i].ref = 0
+      node.arguments[i].expr = .call-arguments[call-index][i]
    }
-   e.group-c = .expr-call-cgrp-c[call-idx]
-   loop i' = 0; e.group-c; i++ {
-      e.group-v[i] = .expr-call-cgrp-v[call-idx][i]
+   node.group-count = .call-group-counts[call-index]
+   loop i' = 0; node.group-count; i++ {
+      node.group-sizes[i] = .call-group-sizes[call-index][i]
    }
-   return e-idx
+   return expression-id
 }
 
 expr-pop-method(this'expr-i, func-name'id, angle'bool)'expr-i @process @real-name(cp1_act_expr_pop_method) {
-   call-idx' = .expr-call-c -= 1
-   carg-c' = .expr-call-carg-c[call-idx]
-   e'expr-method
-   quick-alloc-plus(e, 'carg['usz] * carg-c)
-   e-idx' = expr-push(e.base, #method)
-   e.this = this
-   e.func-name = func-name
-   e.carg-c = carg-c
-   e.angle = angle
-   loop i' = 0; carg-c; i++ {
-      e.carg-v[i].expr = .expr-call-carg-v[call-idx][i]
+   call-index' = .call-depth -= 1
+   argument-count' = .call-argument-counts[call-index]
+   node'expr-method
+   quick-alloc-plus(node, 'carg['usz] * argument-count)
+   expression-id' = expr-push(node.base, #method)
+   node.this = this
+   node.func-name = func-name
+   node.argument-count = argument-count
+   node.angle = angle
+   loop i' = 0; argument-count; i++ {
+      node.arguments[i].expr = .call-arguments[call-index][i]
    }
-   e.group-c = .expr-call-cgrp-c[call-idx]
-   loop i' = 0; e.group-c; i++ {
-      e.group-v[i] = .expr-call-cgrp-v[call-idx][i]
+   node.group-count = .call-group-counts[call-index]
+   loop i' = 0; node.group-count; i++ {
+      node.group-sizes[i] = .call-group-sizes[call-index][i]
    }
-   return e-idx
+   return expression-id
 }
 
 metacarg-next-group() @process @real-name(cp1_act_metacarg_next_group) {
@@ -182,283 +175,215 @@ metacarg-push(expr'expr-i) @process @real-name(cp1_act_metacarg_push) {
    carg-push(expr)
 }
 
-expr-pop-metafunc(at'at, func-name'id)'expr-i @process @real-name(cp1_act_expr_pop_metafunc) {
-   call-idx' = .expr-call-c -= 1
-   carg-c' = .expr-call-carg-c[call-idx]
-   e'expr-meta-func
-   quick-alloc-plus(e, 'carg['usz] * carg-c)
-   e-idx' = expr-push(e.base, #metafunc)
-   e.at = at
-   e.func-name = func-name
-   quick-alloc-arr(e.lvars, carg-c)
-   space' = .decl-func-ctx-space
-   lvar-name' = .id-blank
-   e.carg-c = carg-c
-   loop i' = 0; carg-c; i++ {
-      e.carg-v[i].ref = 0
-      e.carg-v[i].expr = .expr-call-carg-v[call-idx][i]
-      e2'expr-lvar
-      quick-alloc-one(e2)
-      e-idx2' = expr-push(e2.base, #lvar)
-      e2.lvar = space.lvar-new(lvar-name, .row, .col, false)
-      lvar' = e2.lvar.ptr()
-      .decl-var.name = lvar-name
-      decl-var-type(#nil)
-      lvar.decl.copy-from(.decl-var)
-      lvar.flags |= #set-expr
-      e.lvars[i] = e-idx2
-   }
-   e.group-c = .expr-call-cgrp-c[call-idx]
-   loop i' = 0; e.group-c; i++ {
-      e.group-v[i] = .expr-call-cgrp-v[call-idx][i]
-   }
-   if true {
-      e2'expr-lvar
-      quick-alloc-one(e2)
-      e-idx2' = expr-push(e2.base, #lvar)
-      e2.lvar = space.lvar-new(lvar-name, .row, .col, false)
-      lvar' = e2.lvar.ptr()
-      .decl-var.name = lvar-name
-      decl-var-type(#nil)
-      lvar.decl.copy-from(.decl-var)
-      lvar.flags |= #set-expr
-      e.lvar = e-idx2
-   }
-   return e-idx
+// Meta calls evaluate each input just once, even when formatting uses
+// the value for both a size calculation and the actual write.
+temporary-local()'expr-i {
+   node'expr-lvar
+   quick-alloc-one(node)
+   index' = expr-push(node.base, #lvar)
+   node.lvar = .current-block.lvar-new(.anonymous-name, .row, .col, false)
+   local' = node.lvar.ptr()
+   .decl-var.name = .anonymous-name
+   decl-var-type(#nil)
+   local.decl.copy-from(.decl-var)
+   local.flags |= #set-expr
+   return index
 }
 
+expr-pop-metafunc(at'at, func-name'id)'expr-i @process @real-name(cp1_act_expr_pop_metafunc) {
+   return pop-meta-call(#metafunc, at, #nil, func-name)
+}
 expr-pop-metamethod(this'expr-i, func-name'id)'expr-i @process @real-name(cp1_act_expr_pop_metamethod) {
-   call-idx' = .expr-call-c -= 1
-   carg-c' = .expr-call-carg-c[call-idx]
-   e'expr-meta-method
-   quick-alloc-plus(e, 'carg['usz] * carg-c)
-   e-idx' = expr-push(e.base, #metamethod)
-   e.this = this
-   e.func-name = func-name
-   quick-alloc-arr(e.lvars, carg-c)
-   space' = .decl-func-ctx-space
-   lvar-name' = .id-blank
-   e.carg-c = carg-c
-   loop i' = 0; carg-c; i++ {
-      e.carg-v[i].ref = 0
-      e.carg-v[i].expr = .expr-call-carg-v[call-idx][i]
-      e2'expr-lvar
-      quick-alloc-one(e2)
-      e-idx2' = expr-push(e2.base, #lvar)
-      e2.lvar = space.lvar-new(lvar-name, .row, .col, false)
-      lvar' = e2.lvar.ptr()
-      .decl-var.name = lvar-name
-      decl-var-type(#nil)
-      lvar.decl.copy-from(.decl-var)
-      lvar.flags |= #set-expr
-      e.lvars[i] = e-idx2
+   return pop-meta-call(#metamethod, #nil, this, func-name)
+}
+pop-meta-call(kind'expr-type, scope'at, receiver'expr-i, name'id)'expr-i {
+   index' = .call-depth -= 1
+   count' = .call-argument-counts[index]
+   call'meta-call
+   quick-alloc-plus(call, 'meta-argument['usz] * count)
+   expression-id' = expr-push(call.base, kind)
+   call.scope = scope
+   call.receiver = receiver
+   call.name = name
+   call.argument-count = count
+   loop i' = 0; count; i++ {
+      call.arguments[i].expr = .call-arguments[index][i]
+      call.arguments[i].temporary = temporary-local()
    }
-   e.group-c = .expr-call-cgrp-c[call-idx]
-   loop i' = 0; e.group-c; i++ {
-      e.group-v[i] = .expr-call-cgrp-v[call-idx][i]
+   call.group-count = .call-group-counts[index]
+   loop i' = 0; call.group-count; i++ {
+      call.group-sizes[i] = .call-group-sizes[index][i]
    }
-   if true {
-      e2'expr-lvar
-      quick-alloc-one(e2)
-      e-idx2' = expr-push(e2.base, #lvar)
-      e2.lvar = space.lvar-new(lvar-name, .row, .col, false)
-      lvar' = e2.lvar.ptr()
-      .decl-var.name = lvar-name
-      decl-var-type(#nil)
-      lvar.decl.copy-from(.decl-var)
-      lvar.flags |= #set-expr
-      e.lvar = e-idx2
-   }
-   return e-idx
+   call.context = temporary-local()
+   return expression-id
 }
 
 expr-fvar(expr'expr-i, member'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_fvar) {
-   if .decl-func-ctx-space == null {
+   if .current-block == null {
       'c1.stdout{.input-path '': row '': col ": Field access '." member "' requires a function body.\n"}
       reject()
    }
-   e'expr-fvar
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #fvar)
-   e.expr = expr
-   e.member = member
-   return e-idx
+   node'expr-fvar
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #fvar)
+   node.expr = expr
+   node.member = member
+   return expression-id
 }
 
 expr-gvar(at'at, name'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_gvar) {
-   if .decl-func-ctx-space == null {
+   if .current-block == null {
       'c1.stdout{.input-path '': row '': col ": Global variable '." name "' cannot be read outside a function body.\n"}
       reject()
    }
-   e'expr-gvar
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #gvar)
-   e.at = at
-   e.name = name
-   return e-idx
+   node'expr-gvar
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #gvar)
+   node.at = at
+   node.name = name
+   return expression-id
 }
 
-expr-index(left'expr-i, right-v'expr-i[], right-c'i32)'expr-i @process @real-name(cp1_act_expr_index) {
-   e-idx'
-   loop i' = right-c; right-c; {
-      e'expr-index
-      quick-alloc-one(e)
-      e-idx = expr-push(e.base, #index)
-      e.left = left
-      e.right = right-v[i -= 1]
+expr-index(left'expr-i, indices'expr-i[], index-count'i32)'expr-i @process @real-name(cp1_act_expr_index) {
+   expression-id'
+   loop i' = index-count; index-count; {
+      node'expr-index
+      quick-alloc-one(node)
+      expression-id = expr-push(node.base, #index)
+      node.left = left
+      node.right = indices[i -= 1]
    }
-   return e-idx
+   return expression-id
 }
 
 expr-int(value'i32, type'expr-int)'expr-i @process @real-name(cp1_act_expr_int) {
-   e'expr-int-data
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #int)
-   e.value.i32 = value
-   e.type = type
-   return e-idx
+   node'expr-int-data
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #int)
+   node.value.i32 = value
+   node.type = type
+   return expression-id
 }
 
 expr-int64(value'i64, type'expr-int)'expr-i @process @real-name(cp1_act_expr_int64) {
-   e'expr-int-data
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #int)
-   e.value.u64 = value
-   e.type = type
-   return e-idx
+   node'expr-int-data
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #int)
+   node.value.u64 = value
+   node.type = type
+   return expression-id
 }
 
 expr-f32(value'f32)'expr-i @process @real-name(cp1_act_expr_f32) {
-   e'expr-int-data
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #int)
-   e.value.f32 = value
-   e.type = #f32
-   return e-idx
+   node'expr-int-data
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #int)
+   node.value.f32 = value
+   node.type = #f32
+   return expression-id
 }
 
 expr-f64(value'f64)'expr-i @process @real-name(cp1_act_expr_f64) {
-   e'expr-int-data
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #int)
-   e.value.f64 = value
-   e.type = #f64
-   return e-idx
+   node'expr-int-data
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #int)
+   node.value.f64 = value
+   node.type = #f64
+   return expression-id
 }
 
 expr-lvar(name'id, decl'u8, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_lvar) {
-   if .decl-func-ctx-space == null {
+   if .current-block == null {
       'c1.stdout{.input-path '': row '': col ": Local variable '" name "' cannot be read outside a function body.\n"}
       reject()
    }
+   variable'expr-lvar
+   quick-alloc-one(variable)
+   index' = expr-push(variable.base, #lvar)
    if decl == 0 {
-      space' = .decl-func-ctx-space
-      loop {
-         v' = space.lvar-v
-         found' = 'lvar#nil
-         loop i' = 0; space.lvar-c; i++ {
-            lvar' = v[i]
-            if lvar.name() == name {
-               found = lvar
-               break
-            }
-         }
-         if found != #nil {
-            e'expr-lvar
-            quick-alloc-one(e)
-            e-idx' = expr-push(e.base, #lvar)
-            e.lvar = found
-            return e-idx
-         }
-         space = space.parent
-         if space == null { break }
+      variable.lvar = visible-local(name)
+      if variable.lvar == #nil {
+         'c1.stdout{.input-path '': row '': col ": Unknown local variable '" name "'. Declare it before this use in the same or an enclosing scope.\n"}
+         reject()
       }
-      'c1.stdout{.input-path '': row '': col ": Unknown local variable '" name "'. Declare it before this use in the same or an enclosing scope.\n"}
-      reject()
-      return #nil
    } else {
-      space' = .decl-func-ctx-space
-      e'expr-lvar
-      quick-alloc-one(e)
-      e-idx' = expr-push(e.base, #lvar)
-      e.lvar = space.lvar-new(name, row, col)
-      lvar' = e.lvar.ptr()
+      variable.lvar = .current-block.lvar-new(name, row, col)
+      local' = variable.lvar.ptr()
       .decl-var.name = name
       if decl == 1 {
-         lvar.flags |= #set-expr
-         e.decl = true
+         local.flags |= #set-expr
+         variable.decl = true
       }
-      lvar.decl.copy-from(.decl-var)
-      return e-idx
+      local.decl.copy-from(.decl-var)
    }
+   return index
 }
 
 expr-math(left'expr-i, right'expr-i, type'math)'expr-i @process @real-name(cp1_act_expr_math) {
-   e'expr-math
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #math)
-   e.left = left
-   e.right = right
-   e.type = type
-   return e-idx
+   node'expr-math
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #math)
+   node.left = left
+   node.right = right
+   node.type = type
+   return expression-id
 }
 
 expr-math-add(expr'expr-i, right'expr-i, op'math, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_math_add) {
-   e'expr-math = expr.ptr()
-   if (||, e.type != op, op == #lshift, op == #rshift) {
+   node'expr-math = expr.ptr()
+   if (||, node.type != op, op == #lshift, op == #rshift) {
       update-position(row, col)
       codec-error("Use parentheses when mixing arithmetic operators or chaining shifts")
    }
-   if e.item-c == 255 {
+   if node.item-count == 255 {
       update-position(row, col)
       codec-error("Expression chain exceeds 257 operands")
    }
-   i' = e.item-c++
-   if e.item-cap <= e.item-c {
-      old-cap' = e.item-cap
-      e.item-cap = 'u16(grow(e.item-c))
-      realloc(e.item-v, e.item-cap, old-cap)
+   i' = node.item-count++
+   if node.item-capacity <= node.item-count {
+      node.item-capacity = 'u16(grow(node.item-count))
+      resize-array(node.items, node.item-capacity)
    }
-   item' = e.item-v[i]
+   item' = node.items[i]
    item.expr = right
    return expr
 }
 
 expr-null()'expr-i @process @real-name(cp1_act_expr_null) {
-   e'expr-null
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #null)
-   return e-idx
+   node'expr-null
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #null)
+   return expression-id
 }
 
 expr-ref(expr'expr-i)'expr-i @process @real-name(cp1_act_expr_ref) {
-   e'expr-ref
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #ref)
-   e.expr = expr
-   return e-idx
+   node'expr-ref
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #ref)
+   node.expr = expr
+   return expression-id
 }
 
 expr-size-of-type(at'at)'expr-i @process @real-name(cp1_act_expr_size_of_type) {
-   e'expr-size-of-type
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #size-of-type)
-   e.type = at
-   return e-idx
+   node'expr-size-of-type
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #size-of-type)
+   node.type = at
+   return expression-id
 }
 
 expr-soa-field(expr'expr-i, group'id, field'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_soa_field) {
-   if .decl-func-ctx-space == null {
+   if .current-block == null {
       'c1.stdout{.input-path '': row '': col ": SOA field '" field "' cannot be read outside a function body.\n"}
       reject()
    }
-   e'expr-soa-field
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #soa-field)
-   e.expr = expr
-   e.group = group
-   e.field = field
-   return e-idx
+   node'expr-soa-field
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #soa-field)
+   node.expr = expr
+   node.group = group
+   node.field = field
+   return expression-id
 }
 
 expr-str(prev'expr-i, macro'bool)'expr-i @process @real-name(cp1_act_expr_str) {
@@ -471,28 +396,28 @@ expr-str(prev'expr-i, macro'bool)'expr-i @process @real-name(cp1_act_expr_str) {
    n.buf[len] = ''\0
    n.next = null
    if prev == #nil {
-      e'expr-str
-      quick-alloc-one(e)
-      e-idx' = expr-push(e.base, #str)
-      e.node-c = 1
-      e.first = n
-      e.last = n
-      return e-idx
+      node'expr-str
+      quick-alloc-one(node)
+      expression-id' = expr-push(node.base, #str)
+      node.chunk-count = 1
+      node.first = n
+      node.last = n
+      return expression-id
    } else {
-      e'expr-str = prev.ptr()
-      e.node-c++
-      e.last.next = n
-      e.last = n
+      node'expr-str = prev.ptr()
+      node.chunk-count++
+      node.last.next = n
+      node.last = n
       return prev
    }
 }
 
 expr-unary(expr'expr-i, type'unary)'expr-i @process @real-name(cp1_act_expr_unary) {
-   e'expr-unary
-   quick-alloc-one(e)
-   e-idx' = expr-push(e.base, #unary)
-   e.expr = expr
-   e.type = type
-   return e-idx
+   node'expr-unary
+   quick-alloc-one(node)
+   expression-id' = expr-push(node.base, #unary)
+   node.expr = expr
+   node.type = type
+   return expression-id
 }
 }

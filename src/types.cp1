@@ -3,24 +3,33 @@
 using 'cp1 {
 // A value can be converted to another integer width. A reference exposes
 // the original storage to the callee, so its width must agree.
-integer-bytes(t'at)'usz {
-   if (t < basic-type(#char)) || (t > basic-type(#usz)) { return 0 }
-   if t == basic-type(#char) { return 1 }
-   if t == basic-type(#cint) { return 'cint['usz] }
-   if t <= basic-type(#u8) { return 1 }
-   if t <= basic-type(#u16) { return 2 }
-   if t <= basic-type(#u32) { return 4 }
-   if t <= basic-type(#u64) { return 8 }
+integer-bytes(type'at)'usz {
+   if !integer-type(type) { return 0 }
+   if type == basic-type(#char) { return 1 }
+   if type == basic-type(#cint) { return 'cint['usz] }
+   if type <= basic-type(#u8) { return 1 }
+   if type <= basic-type(#u16) { return 2 }
+   if type <= basic-type(#u32) { return 4 }
+   if type <= basic-type(#u64) { return 8 }
    return 'usz['usz]
 }
 
-// Conversions for arithmetic and calls differ from those for comparison.
-// Check numeric pointer depth here while preserving generic ref comparisons.
-comparable(src'at, src-c'u8, des'at, des-c'u8)'bool {
-   if (&&, src >= basic-type(#char), src <= basic-type(#usz),
-           des >= basic-type(#char), des <= basic-type(#usz)) {
-      return src-c == des-c
-   }
-   return compatible(src, src-c, des, des-c)
+integer-type(type'at)'bool @inline {
+   return (type >= basic-type(#char)) && (type <= basic-type(#usz))
+}
+
+compatible(source'at, source-depth'u8, target'at, target-depth'u8)'bool {
+   if source == target { return true }
+   if integer-type(source) && integer-type(target) { return true }
+   if target == basic-type(#ref) { return source-depth > 0 }
+   if source == basic-type(#ref) { return target-depth > 0 }
+   return false
+}
+
+// Numeric comparisons require matching pointer depths. Calls also allow
+// conversions between integer types and generic references.
+comparable(source'at, source-depth'u8, target'at, target-depth'u8)'bool {
+   if integer-type(source) && integer-type(target) { return source-depth == target-depth }
+   return compatible(source, source-depth, target, target-depth)
 }
 }

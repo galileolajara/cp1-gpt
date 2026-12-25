@@ -66,6 +66,37 @@ class Programs(DiagnosticCases, unittest.TestCase):
         self.assertFalse((self.work/'cp1-tmp').exists())
         return (self.work/output).read_bytes()
 
+    def test_compiler_replacement(self):
+        # Run just the link rule in a private tree. The fake linker calls
+        # the installed compiler while its own output is still incomplete.
+        for name in ('bin', 'build', 'lib'):
+            (self.work/name).mkdir()
+        for obj in ('build/cli.o', 'lib/libcp1.a'):
+            (self.work/obj).touch()
+        installed = self.work/'bin/cp1-compile'
+        installed.write_text('#!/bin/sh\necho previous\n')
+        installed.chmod(0o755)
+        (self.work/'link.sh').write_text(r'''set -eu
+while test "$1" != -o; do shift; done
+target=$2
+test "$target" = bin/cp1-compile.tmp
+echo incomplete > "$target"
+test "$(bin/cp1-compile)" = previous
+if test -f fail-link; then exit 1; fi
+printf '#!/bin/sh\necho updated\n' > "$target"
+chmod +x "$target"
+''')
+        command = ('make', '-f', ROOT/'Makefile', '-B', '-o', 'build/cli.o',
+                   '-o', 'lib/libcp1.a', 'CC=sh link.sh', 'bin/cp1-compile')
+        failure = self.work/'fail-link'
+        failure.touch()
+        self.invoke(*command, helpers=True, status=2)
+        self.assertEqual(self.invoke(installed), 'previous\n')
+        failure.unlink()
+        self.invoke(*command, helpers=True)
+        self.assertEqual(self.invoke(installed), 'updated\n')
+        self.assertFalse((self.work/'bin/cp1-compile.tmp').exists())
+
     def test_self_hosted_passes(self):
         # Generate all passes again in a separate directory. This exercises the
         # full language on real source, including both parsers and the host.
@@ -443,6 +474,18 @@ class Programs(DiagnosticCases, unittest.TestCase):
         self.assertIn('extra.c:2:1:', log)
         self.assertIn("unexpected '@'", log)
 
+    def test_indented_source_boundaries(self):
+        lines = [
+            '', "main()'cint: // leading blank line",
+            '   text\' = "// :"', "   colon' = '':", '',
+            '   if text[3] == colon:', '      return 0', '   return 1',
+        ]
+        for newline in ('\n', '\r\n'):
+            with self.subTest(newline=newline):
+                # The final dedent needs to work without a trailing newline.
+                (self.work/'indent.cp1').write_bytes(newline.join(lines).encode())
+                self.compile('indent.cp1')
+
     def test_float_range(self):
         # Fixed decimal output used to truncate these small values to zero.
         source = self.work/'range.cp1'
@@ -471,6 +514,35 @@ class Programs(DiagnosticCases, unittest.TestCase):
                 log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'mix.cp1', status=1)
                 self.assertIn('mix.cp1:2:', log)
                 self.assertIn('Use parentheses', log)
+
+    def test_enum_operators(self):
+        shutil.copy(FIXTURES/'enum-operators.cp1', self.work)
+        self.compile('enum-operators.cp1')
+
+    def test_meta_method_evaluates_inputs_once(self):
+        shutil.copy(FIXTURES/'format-once.cp1', self.work)
+        self.compile('format-once.cp1')
+
+    def test_indexed_local_scope(self):
+        # Exercise bindings on both sides of the small-block threshold.
+        declarations = ''.join(f"   item{i}'i32 = {i}\n" for i in range(100))
+        prefix = "#item0 = 4\nitem0'i32\nmain()'cint {\n" + declarations
+        source = self.work/'scope.cp1'
+        source.write_text(prefix + '''   .item0 = #item0
+   if item99 == 99 {
+      nested'i32 = item0 + 7
+      if nested != 7 { return 1 }
+      if item10 != 10 { return 2 }
+   }
+   if .item0 != 4 { return 3 }
+   return item0
+}
+''')
+        self.compile('scope.cp1')
+        parameters = ', '.join(f"item{i}'i32" for i in range(20))
+        source.write_text("duplicate(" + parameters + ", item0'i32) { }\n")
+        log = self.invoke(BIN/'cp1-parse', 'scope.cp1', 'scope.cp1-b', status=1)
+        self.assertIn("Local variable 'item0' was first declared at 1:", log)
 
     def test_cp1_resolution(self):
         shutil.copy(FIXTURES/'overloads.cp1', self.work)
@@ -522,6 +594,44 @@ class Programs(DiagnosticCases, unittest.TestCase):
                 self.assertIn(reason, log)
         self.check_binding()
 
+    def test_cm1_compound_assignment(self):
+        (self.work/'twice.c').write_text('''
+struct Box { int value; };
+int total;
+int twice(int x) {
+   struct Box box;
+   int i = 0;
+   int a[2];
+   int *p = &a[0];
+   a[0] = x;
+   a[i++] += x;
+   if (i != 1 || a[0] != 2 * x) return -1;
+   *p -= x;
+   box.value = *p;
+   box.value *= 2;
+   total = box.value;
+   total += x;
+   return total - x;
+}
+''')
+        self.invoke(BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        self.check_binding()
+
+    def test_cm1_macro_redefinition(self):
+        definitions = ''.join(f'#define FACTOR{i} {i}\n' for i in range(1500))
+        (self.work/'twice.c').write_text(definitions + '''
+#undef FACTOR117
+#if defined(FACTOR117)
+#define VALUE 0
+#elif FACTOR1499 == 1499 && FACTOR0 == 0
+#define FACTOR117 2
+#define VALUE FACTOR117
+#endif
+int twice(int x) { return x * VALUE; }
+''')
+        self.invoke(BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        self.check_binding()
+
     def test_cm1_scopes_and_structs(self):
         # Fill well beyond the first few thousand fields. Check both an
         # early and a late record after copying their layouts to the VM.
@@ -561,6 +671,11 @@ int twice(int x) {
                                            "main()'cint { return get-69() - 69 }\n")
         self.compile('root.cp1', '-g', 'graph.d')
         self.assertEqual(len((self.work/'graph.d').read_text().split()), 72)
+        # Grow the parser's per-file import set and repeat every path.
+        imports = ''.join(f'require "unit-{i}.cp1"\n' for i in range(70))
+        (self.work/'root.cp1').write_text(imports * 2 + "main()'cint { return get-69() - 69 }\n")
+        self.compile('root.cp1', '-g', 'wide.d')
+        self.assertEqual(len((self.work/'wide.d').read_text().split()), 72)
 
     def test_large_index(self):
         # Force table growth and 2-byte identifier / declaration indices.

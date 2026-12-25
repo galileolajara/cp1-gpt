@@ -1,0 +1,295 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+struct 'token-data-i32[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'i32 @real-name,
+   id2'i32 @real-name,
+   id3'i32 @real-name,
+]
+struct 'token-data-f32[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f32'f32 @real-name,
+]
+struct 'token-data-f64[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f64'f64 @real-name,
+]
+struct 'token-data-u64[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'u64 @real-name(u64),
+]
+struct 'token-data-index[
+   v'cint[15] @real-name,
+   c'cint @real-name,
+]
+union 'token-data[
+   i32'token-data-i32. @real-name(basic),
+   f32'token-data-f32. @real-name,
+   f64'token-data-f64. @real-name,
+   u64'token-data-u64. @real-name,
+   index'token-data-index. @real-name,
+   pointer'ref @real-name,
+]
+include <stdlib.h> {
+   parse-single(str'char[], end'ref)'f32 @no-decl(strtof)
+   parse-double(str'char[], end'ref)'f64 @no-decl(strtod)
+}
+include <math.h> {
+   finite(value'f64)'bool @no-decl(isfinite)
+}
+struct 'lexer[
+   start'char[] @real-name,
+   cursor'char[] @real-name,
+   source'char[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   meta-start'char[] @real-name(meta_start),
+] {
+   init(lex'this, data'u8[]) {
+      lex.source = data
+      lex.meta-start = null
+      lex.start = data
+      lex.cursor = data
+   }
+   scan(lex'this)'token @real-name(cp1_lexer_scan)
+   length(lex'this)'usz {
+      begin'rdr.
+      end'rdr.
+      begin.ref = lex.start
+      end.ref = lex.cursor
+      return end.pos - begin.pos
+   }
+   // The scanner has already validated the digits. Check length before
+   // accumulating so an out-of-range value can never wrap into range.
+   based-integer(lex'this, radix'u32)'u32 {
+      digits' = lex.length() - 2
+      if (radix == 8) && (digits > 11) {
+         codec-error("Octal literal exceeds the 11-digit limit for a 32-bit value.")
+      }
+      if (radix == 16) && (digits > 8) {
+         codec-error("Hexadecimal literal exceeds the 8-digit limit for a 32-bit value.")
+      }
+      value' = 'u64(0)
+      loop i' = 2; digits; i++ {
+         character' = lex.start[i]
+         digit' = character - ''0
+         if character >= ''a { digit = (character - ''a) + 10 } elif character >= ''A { digit = (character - ''A) + 10 }
+         value = (value * 'u64(radix)) + digit
+      }
+      if value > 4294967295u {
+         codec-error("Octal literal exceeds the maximum unsigned 32-bit value (4294967295).")
+      }
+      return 'u32(value)
+   }
+   get-f32(lex'this)'f32 {
+      val' = parse-single(lex.start, null)
+      if !finite('f64(val)) { codec-error("Floating-point literal exceeds the f32 range") }
+      return val
+   }
+   get-f64(lex'this)'f64 {
+      val' = parse-double(lex.start, null)
+      if !finite(val) { codec-error("Floating-point literal exceeds the f64 range") }
+      return val
+   }
+   decimal(lex'this, suffix-size'u8)'u64 {
+      digits' = lex.length() - suffix-size
+      if suffix-size == 3 {
+         if digits > 20 { codec-error("Decimal literal exceeds the 20-digit limit for u64.") }
+         if (digits == 20) && ('c.memcmp(lex.start, "18446744073709551615", 20) > 0) {
+            codec-error("Integer exceeds the u64 maximum of 18446744073709551615.")
+         }
+      } elif digits > 10 {
+         codec-error("Decimal literal exceeds the 10-digit limit for a 32-bit value.")
+      }
+      value' = 'u64(0)
+      loop i' = 0; digits; i++ {
+         value = (value * 'u64(10)) + (lex.start[i] - ''0)
+      }
+      if suffix-size != 3 {
+         if value > 4294967295u { codec-error("Integer exceeds the u32 maximum of 4294967295.") }
+         if (suffix-size == 0) && (value > 2147483647) {
+            codec-error("Integer exceeds the i32 maximum of 2147483647. Use the 'u' suffix for an unsigned value.")
+         }
+      }
+      return value
+   }
+   get-id(lex'this, begin'usz, end'usz)'i32 {
+      length' = lex.length() - begin - end
+      if length > 255 {
+         'c1.stdout{.input-path '': .row '': .col ": Identifier is " length " bytes long. The limit is 255 bytes.\n"}
+         reject()
+      }
+      return id-add('u8(length), &lex.start[begin])
+   }
+   get-include(lex'this)'i32 {
+      length' = lex.length() - 8
+      if length > 255 {
+         'c1.stdout{.input-path '': .row '': .col ": Include path is " length " bytes long. The limit is 255 bytes.\n"}
+         reject()
+      }
+      return include-add(length, &lex.start[8])
+   }
+}
+last-token'token
+struct 'parser[] {
+   alloc()'parser
+   free(psr'this)
+   parse(psr'this, t'token, tok'token-data.) @real-name(cp1Parse)
+}
+last-row'u32 @extern
+last-col'u32 @extern
+row'u32 @extern
+col'u32 @extern
+
+// A semicolon before the body selects the three-part loop grammar. Skip
+// quoted delimiters without consuming the real lexer or crossing its sentinel.
+loop-token(text'char[])'token {
+   if (text[0] != '' ) && (text[0] != ''\n) { codec-error("Insert a space or newline after 'loop'.") }
+   cursor' = 0
+   loop text[cursor] != 0 {
+      ch' = text[cursor++]
+      if ch == ''{ { return #loop }
+      if ch == ''; { return #loop-with-semicolon }
+      escaped' = ch == ''"
+      close'char = 0
+      if escaped {
+         close = ''"
+      } elif ch == ''\' {
+         ch = text[cursor]
+         if ch == ''\' {
+            cursor++
+            if text[cursor] == ''\\ { cursor++ }
+            if text[cursor] != 0 { cursor++ }
+            continue
+         }
+         close = raw-terminator(ch)
+         if (||, ch == ''-, ch == ''=) {
+            if text[cursor + 1] == ''  { close = ''\n }
+         }
+         if close == 0 { continue }
+         cursor++
+      } else { continue }
+      loop text[cursor] != 0 {
+         ch = text[cursor++]
+         if ch == close { break }
+         if (&&, escaped, ch == ''\\, text[cursor] != 0) { cursor++ }
+      }
+   }
+   codec-error("Missing '{' to begin the loop body.")
+   return #end
+}
+// Reclassify context-sensitive tokens before a single Lemon dispatch.
+classify(lex'lexer, kind'token, payload'token-data)'token {
+   switch kind {
+      case #char1 {
+         r'rdr.
+         r.ref = lex.start
+         payload.i32.id = r.p1[2]
+      }
+      case #char2 {
+         r'rdr.
+         r.ref = lex.start
+         payload.i32.id = char-escape-value(r.p1[3])
+      }
+      case #space-at-no-decl-str, #space-at-real-name-str {
+         start' = 0
+         loop lex.start[start] != ''@ { start++ }
+         if kind == #space-at-no-decl-str { start += 9 } else { start += 11 }
+         payload.i32.id = lex.get-id(start, 1)
+      }
+      case #num-f32 {
+         payload.f32.f32 = lex.get-f32()
+      }
+      case #num-f64 {
+         payload.f64.f64 = lex.get-f64()
+      }
+      case #num-u32 {
+         payload.i32.id = lex.decimal(1)
+      }
+      case #num-u64 {
+         payload.u64.id = lex.decimal(3)
+      }
+      case #num-i32 {
+         payload.i32.id = lex.decimal(0)
+      }
+      case #num-oct {
+         payload.i32.id = lex.based-integer(8)
+      }
+      case #num-hex {
+         payload.i32.id = lex.based-integer(16)
+      }
+      case #import, #require {
+         r-begin'rdr.
+         r-begin.ref = .lex-part-1
+         r-end2'rdr.
+         r-end2.ref = lex.cursor
+         r-end2.pos--
+         len' = r-end2.pos - r-begin.pos
+         if len > 255 {
+            'c1.stdout{.input-path '': .row '': .col ": Path is " len " bytes long. Import and require paths are limited to 255 bytes.\n"}
+            reject()
+         }
+         payload.i32.id = 'base(include-add(len, r-begin.char))
+      }
+      case #include {
+         payload.i32.id = lex.get-include()
+      }
+      case #loop { kind = loop-token(lex.cursor) }
+      case #id {
+         payload.i32.id = lex.get-id(0, 0)
+         if lex.cursor[0] == ''( {
+            kind = #func-id
+         } elif lex.cursor[0] == ''< {
+            kind = #func-id-angle
+         } elif lex.cursor[0] == ''{ {
+            kind = #id-then-open-curly-brace
+         } elif .current-block == null {
+            kind = #id-new
+         } elif (.last-token != #dot) && (visible-local('id(payload.i32.id)) == #nil) {
+            kind = #id-new
+         }
+      }
+      case #soa-field {
+         // The scanner records the closing bracket between the two names.
+         start'rdr.
+         bracket'rdr.
+         start.ref = lex.start
+         bracket.ref = .lex-part-1
+         offset' = bracket.pos - start.pos
+         payload.i32.id = -1
+         if offset > 1 { payload.i32.id = lex.get-id(1, lex.length() - offset) }
+         payload.i32.id2 = lex.get-id(offset + 1, 0)
+      }
+      case #hash-id, #id-type { payload.i32.id = lex.get-id(1, 0) }
+      case #space {
+         ch' = lex.cursor[0]
+         if ch == ''{ {
+            kind = #space-then-open-curly-brace
+         } elif (||, .last-token == #string, .last-token == #string-macro) {
+            if ch == ''" {
+               kind = #space-then-string
+            } elif ch == ''\' {
+               ch = lex.cursor[1]
+               if (||,
+                  ch == ''",
+                  ch == ''<,
+                  ch == ''[,
+                  ch == ''{,
+                  ch == ''(,
+                  (&&, lex.cursor[2] == '' ,
+                     (||, ch == ''-, ch == ''=)
+                  )) {
+                  kind = #space-then-string
+               }
+            }
+         }
+      }
+   }
+   return kind
+}
+}

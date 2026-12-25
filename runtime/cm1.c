@@ -259,68 +259,108 @@ static bool cm1_reserve_frame(uint32_t count) {
    return true;
 }
 
-static void cm1_interpret(uint16_t func_idx, unsigned depth) {
-   if (depth > 256) { cm1_failure("CM1 call depth exceeds 256"); return; }
-   uint32_t old_lvar_pos = cm1_lvar_pos;
+// An operand follows a one-byte opcode, so its address can be unaligned.
+// Copy the native representation, then advance exactly one operand. This
+// also keeps negative branch displacements signed when moving the cursor.
+static inline uint16_t cm1_read_u16(const uint8_t **cursor) {
+   uint16_t value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
 
-   uint32_t* offset_v = (uint32_t*)cm1_bytecode;
+static inline uint32_t cm1_read_u32(const uint8_t **cursor) {
+   uint32_t value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
+
+static inline uint64_t cm1_read_u64(const uint8_t **cursor) {
+   uint64_t value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
+
+static inline int32_t cm1_read_i32(const uint8_t **cursor) {
+   int32_t value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
+
+static inline float cm1_read_float(const uint8_t **cursor) {
+   float value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
+
+static inline double cm1_read_double(const uint8_t **cursor) {
+   double value;
+   memcpy(&value, *cursor, sizeof value);
+   *cursor += sizeof value;
+   return value;
+}
+
+static void cm1_interpret(uint16_t function_index, unsigned depth) {
+   if (depth > 256) { cm1_failure("CM1 call depth exceeds 256"); return; }
+   uint32_t caller_base = cm1_lvar_pos;
+
+   uint32_t* function_offsets = (uint32_t*)cm1_bytecode;
 #ifndef CP1_TEMPLATE_VM
-   if (func_idx >= cm1_bytecode_size / sizeof(*offset_v) ||
-       (size_t)offset_v[func_idx] + 7 > cm1_bytecode_size) {
-      cm1_failure("Missing CM1 bytecode for function %u", func_idx);
+   if (function_index >= cm1_bytecode_size / sizeof(*function_offsets) ||
+       (size_t)function_offsets[function_index] + 7 > cm1_bytecode_size) {
+      cm1_failure("Missing CM1 bytecode for function %u", function_index);
       return;
    }
 #endif
-   uint8_t* bc = cm1_bytecode + offset_v[func_idx];
-   uint8_t arg_c = *(bc++);
-   if (arg_c > cm1_stack_pos) {
-      cm1_failure("Missing arguments for CM1 function %u", func_idx);
+   const uint8_t* cursor = cm1_bytecode + function_offsets[function_index];
+   uint8_t argument_count = *cursor++;
+   if (argument_count > cm1_stack_pos) {
+      cm1_failure("Missing arguments for CM1 function %u", function_index);
       return;
    }
-   cm1_lvar_pos = cm1_stack_pos - arg_c;
-   uint32_t old_stack_pos = cm1_lvar_pos; // Replace arguments with the return value when the call finishes
-   // printf("lvar_pos = %u, cm1_stack_pos = %u, arg_c = %u\n", cm1_lvar_pos, cm1_stack_pos, arg_c);
-   uint16_t lvar_c = *((cm1_unaligned_u16*)bc); // Allocate stack for local variables
-   bc += sizeof(uint16_t);
-   if (!cm1_reserve_frame(lvar_c + 1)) return;
-   cm1_stack_pos += lvar_c + 1; // +1 to leave a slot for POP_RETURN
-   // Do necessary copying of arguments passed as aggregates
-   // to avoid modifying the aggregate's memory that was passed by the caller
+   cm1_lvar_pos = cm1_stack_pos - argument_count;
+   // On return the result replaces the arguments, starting at this slot.
+   uint32_t result_slot = cm1_lvar_pos;
+
+   uint16_t local_count = cm1_read_u16(&cursor);
+   if (!cm1_reserve_frame(local_count + 1)) return;
+   cm1_stack_pos += local_count + 1; // +1 to leave a slot for POP_RETURN
+   // Aggregate parameters are passed by value. Redirect each argument
+   // to its private copy before executing any instructions.
    for (;;) {
-      uint8_t lvar_idx = *(bc++);
-      if (lvar_idx == 0xff) break;
-      uint64_t* old_ptr = (uint64_t*)cm1_stack_v[cm1_lvar_pos + lvar_idx].ptr;
+      uint8_t local_index = *cursor++;
+      if (local_index == 0xff) break;
+      uint64_t* old_ptr = (uint64_t*)cm1_stack_v[cm1_lvar_pos + local_index].ptr;
       uint64_t* new_ptr = (uint64_t*)&cm1_stack_v[cm1_stack_pos];
-      cm1_stack_v[cm1_lvar_pos + lvar_idx].ptr = new_ptr;
-      uint32_t size = *((cm1_unaligned_u32*)bc);
+      cm1_stack_v[cm1_lvar_pos + local_index].ptr = new_ptr;
+      uint32_t size = cm1_read_u32(&cursor);
       if (!cm1_reserve_frame(size)) return;
-      bc += sizeof(uint32_t);
-      for (uint32_t i = 0; i < size; i++) {
-         new_ptr[i] = old_ptr[i];
-      }
+      memcpy(new_ptr, old_ptr, size * sizeof *new_ptr);
       #ifdef CM1_DEBUG_STACK_ALLOC
-      printf("Allocated %u bytes for local variable at index %u\n", size << 3, lvar_idx);
+      printf("Allocated %u bytes for local variable at index %u\n", size << 3, local_index);
       #endif
       cm1_stack_pos += size;
    }
    // Allocate stack memory for aggregates and arrays
    for (;;) {
-      uint16_t lvar_idx = *((cm1_unaligned_u16*)bc);
-      bc += sizeof(uint16_t);
-      if (lvar_idx == 0xffff) break;
-      cm1_stack_v[cm1_lvar_pos + lvar_idx].ptr = &cm1_stack_v[cm1_stack_pos];
-      uint32_t size = *((cm1_unaligned_u32*)bc);
+      uint16_t local_index = cm1_read_u16(&cursor);
+      if (local_index == 0xffff) break;
+      cm1_stack_v[cm1_lvar_pos + local_index].ptr = &cm1_stack_v[cm1_stack_pos];
+      uint32_t size = cm1_read_u32(&cursor);
       if (!cm1_reserve_frame(size)) return;
-      bc += sizeof(uint32_t);
       #ifdef CM1_DEBUG_STACK_ALLOC
-      printf("Allocated %u bytes for local variable at index %u\n", size << 3, lvar_idx);
+      printf("Allocated %u bytes for local variable at index %u\n", size << 3, local_index);
       #endif
       cm1_stack_pos += size;
    }
    for (;;) {
       if (cm1_failed()) return;
       if (cm1_stack_pos > CM1_STACK_LIMIT - 2) { cm1_failure("CM1 stack exhausted"); return; }
-      uint8_t op = *(bc++);
+      uint8_t op = *cursor++;
       #ifdef CM1_DEBUG_STACK
       printf("op %u, stack:", op);
       for (uint32_t i = 0; i < cm1_stack_pos; i++) {
@@ -330,29 +370,26 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
       #endif
       switch (op) {
          case CM1_OP_RETURN: {
-            cm1_lvar_pos = old_lvar_pos;
-            cm1_stack_pos = old_stack_pos;
+            cm1_lvar_pos = caller_base;
+            cm1_stack_pos = result_slot;
             cm1_push_ptr(NULL);
             return;
          }
          case CM1_OP_POP_RETURN: {
             union cm1_stack_item value = cm1_stack_v[--cm1_stack_pos];
-            cm1_lvar_pos = old_lvar_pos;
-            cm1_stack_pos = old_stack_pos;
+            cm1_lvar_pos = caller_base;
+            cm1_stack_pos = result_slot;
             cm1_stack_v[cm1_stack_pos++] = value;
             return;
          }
          case CM1_OP_CALL_CM1: {
-            uint16_t func_idx2 = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            cm1_interpret(func_idx2, depth + 1);
+            uint16_t callee = cm1_read_u16(&cursor);
+            cm1_interpret(callee, depth + 1);
             break;
          }
          case CM1_OP_CALL_C: {
-            uint16_t func_idx2 = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            // printf("running a C function, func-idx #%u\n", func_idx2);
-            cm1_run_c(func_idx2);
+            uint16_t callee = cm1_read_u16(&cursor);
+            cm1_run_c(callee);
             break;
          }
          case CM1_OP_PUSH_ZERO: {
@@ -360,43 +397,32 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_PUSH_I32: {
-            int32_t val = *((int32_t*)bc);
-            bc += sizeof(int32_t);
-            // printf("pushing i32 to stack: %d\n", val);
-            cm1_push_i(val);
+            int32_t value = cm1_read_i32(&cursor);
+            cm1_push_i(value);
             break;
          }
          case CM1_OP_PUSH_U8: {
-            uint8_t val = *((uint8_t*)bc);
-            bc += sizeof(uint8_t);
-            // printf("pushing i32 to stack: %d\n", val);
-            cm1_push_u(val);
+            uint8_t value = *cursor++;
+            cm1_push_u(value);
             break;
          }
          case CM1_OP_PUSH_U16: {
-            uint16_t val = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            // printf("pushing i32 to stack: %d\n", val);
-            cm1_push_u(val);
+            uint16_t value = cm1_read_u16(&cursor);
+            cm1_push_u(value);
             break;
          }
          case CM1_OP_PUSH_U32: {
-            uint32_t val = *((cm1_unaligned_u32*)bc);
-            bc += sizeof(uint32_t);
-            // printf("pushing i32 to stack: %d\n", val);
-            cm1_push_u(val);
+            uint32_t value = cm1_read_u32(&cursor);
+            cm1_push_u(value);
             break;
          }
          case CM1_OP_PUSH_U64: {
-            uint64_t val = *((cm1_unaligned_u64*)bc);
-            bc += sizeof(uint64_t);
-            // printf("pushing i32 to stack: %d\n", val);
-            cm1_push_u(val);
+            uint64_t value = cm1_read_u64(&cursor);
+            cm1_push_u(value);
             break;
          }
          case CM1_OP_PUSH_STRING: {
-            uint32_t offset = *(const cm1_unaligned_u32*)bc;
-            bc += sizeof(uint32_t);
+            uint32_t offset = cm1_read_u32(&cursor);
             cm1_push_ptr(cm1_bytecode + offset);
             break;
          }
@@ -416,36 +442,32 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_GVAR_PUSH: {
-            uint32_t var_idx = *((cm1_unaligned_u32*)bc);
-            bc += sizeof(uint32_t);
-            cm1_push_ptr(cm1_gvar(var_idx));
+            uint32_t variable_index = cm1_read_u32(&cursor);
+            cm1_push_ptr(cm1_gvar(variable_index));
             break;
          }
          case CM1_OP_LVAR_PUSH: {
-            uint16_t var_idx = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
+            uint16_t variable_index = cm1_read_u16(&cursor);
             cm1_stack_v[cm1_stack_pos++] =
-               cm1_stack_v[cm1_lvar_pos + var_idx];
+               cm1_stack_v[cm1_lvar_pos + variable_index];
             break;
          }
          case CM1_OP_LVAR_SPILL: {
-            uint16_t var_idx = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            uint8_t size_mode = *(bc++);
+            uint16_t variable_index = cm1_read_u16(&cursor);
+            uint8_t size_mode = *cursor++;
             size_t size = size_mode & 0x7f;
             union cm1_stack_item old_value =
-               cm1_stack_v[cm1_lvar_pos + var_idx];
+               cm1_stack_v[cm1_lvar_pos + variable_index];
             uint8_t* storage = (uint8_t*)&cm1_stack_v[cm1_stack_pos++];
             memset(storage, 0, sizeof(union cm1_stack_item));
             if (size_mode & 0x80) memcpy(storage, &old_value, size);
-            cm1_stack_v[cm1_lvar_pos + var_idx].ptr = storage;
+            cm1_stack_v[cm1_lvar_pos + variable_index].ptr = storage;
             break;
          }
          case CM1_OP_LVAR_SET: {
-            uint16_t var_idx = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
+            uint16_t variable_index = cm1_read_u16(&cursor);
             union cm1_stack_item value = cm1_stack_v[--cm1_stack_pos];
-            cm1_stack_v[cm1_lvar_pos + var_idx] = value;
+            cm1_stack_v[cm1_lvar_pos + variable_index] = value;
             cm1_stack_v[cm1_stack_pos++] = value;
             break;
          }
@@ -456,21 +478,21 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_SET_MEM_PTR: {
-            void* val = cm1_pop_ptr();
+            void* value = cm1_pop_ptr();
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
-            *(void**)(addr + offset) = val;
-            cm1_push_ptr(val);
+            *(void**)(addr + offset) = value;
+            cm1_push_ptr(value);
             break;
          }
          case CM1_OP_INT_CONVERT: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             cm1_stack_v[cm1_stack_pos - 1].u64 =
                cm1_int_convert(cm1_stack_v[cm1_stack_pos - 1].u64, kind);
             break;
          }
          case CM1_OP_INT_BINARY: {
-            uint8_t op_kind = *(bc++);
+            uint8_t op_kind = *cursor++;
             uint8_t int_op = op_kind >> 4;
             uint8_t kind = op_kind & 15;
             uint64_t op2 = cm1_int_convert(cm1_pop_u64(), kind);
@@ -556,14 +578,14 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_PUSH_MEM_INT: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
             cm1_push_u(cm1_load_int(addr + offset, kind));
             break;
          }
          case CM1_OP_SET_MEM_INT: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             uint64_t value = cm1_pop_u64();
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
@@ -571,21 +593,20 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_LVAR_INC_DEC_INT: {
-            uint16_t var_idx = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            uint8_t mode_kind = *(bc++);
+            uint16_t variable_index = cm1_read_u16(&cursor);
+            uint8_t mode_kind = *cursor++;
             uint8_t mode = mode_kind >> 4;
             uint8_t kind = mode_kind & 15;
             uint64_t old_val = cm1_int_convert(
-               cm1_stack_v[cm1_lvar_pos + var_idx].u64, kind);
+               cm1_stack_v[cm1_lvar_pos + variable_index].u64, kind);
             uint64_t new_val = cm1_int_convert(
                (mode & 1) ? old_val + 1 : old_val - 1, kind);
-            cm1_stack_v[cm1_lvar_pos + var_idx].u64 = new_val;
+            cm1_stack_v[cm1_lvar_pos + variable_index].u64 = new_val;
             cm1_push_u((mode & 2) ? new_val : old_val);
             break;
          }
          case CM1_OP_MEM_INC_DEC_INT: {
-            uint8_t mode_kind = *(bc++);
+            uint8_t mode_kind = *cursor++;
             uint8_t mode = mode_kind >> 4;
             uint8_t kind = mode_kind & 15;
             ssize_t offset = cm1_pop_isz();
@@ -599,7 +620,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_MEM_INC_DEC_PTR: {
-            uint8_t mode = *(bc++);
+            uint8_t mode = *cursor++;
             size_t element_size = cm1_pop_usz();
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
@@ -627,14 +648,13 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_JUMP_IF_ZERO: {
-            int32_t offset = *((int32_t*)bc);
-            bc += sizeof(int32_t);
-            if (cm1_pop_i64() == 0) bc += offset;
+            int32_t offset = cm1_read_i32(&cursor);
+            if (cm1_pop_i64() == 0) cursor += offset;
             break;
          }
          case CM1_OP_JUMP: {
-            int32_t offset = *((int32_t*)bc);
-            bc += sizeof(int32_t) + offset;
+            int32_t offset = cm1_read_i32(&cursor);
+            cursor += offset;
             break;
          }
          case CM1_OP_DUP_PAIR: {
@@ -659,19 +679,17 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_PUSH_F32: {
-            float value = *(const cm1_unaligned_f32*)bc;
-            bc += sizeof(float);
+            float value = cm1_read_float(&cursor);
             cm1_push_f32(value);
             break;
          }
          case CM1_OP_PUSH_F64: {
-            double value = *(const cm1_unaligned_f64*)bc;
-            bc += sizeof(double);
+            double value = cm1_read_double(&cursor);
             cm1_push_f64(value);
             break;
          }
          case CM1_OP_NUM_CONVERT: {
-            uint8_t kinds = *(bc++);
+            uint8_t kinds = *cursor++;
             uint8_t src_kind = kinds >> 4;
             uint8_t des_kind = kinds & 15;
             cm1_stack_v[cm1_stack_pos - 1] = cm1_number_convert(
@@ -679,8 +697,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_FLOAT_BINARY: {
-            uint8_t op_result = *(bc++);
-            uint8_t operand_kinds = *(bc++);
+            uint8_t op_result = *cursor++;
+            uint8_t operand_kinds = *cursor++;
             uint8_t float_op = op_result >> 4;
             uint8_t result_kind = op_result & 15;
             uint8_t op1_kind = operand_kinds >> 4;
@@ -737,7 +755,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_PUSH_MEM_FLOAT: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
             if (kind == CM1_TYPE_F32) {
@@ -751,7 +769,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_SET_MEM_FLOAT: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             union cm1_stack_item value = cm1_stack_v[--cm1_stack_pos];
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
@@ -767,7 +785,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_FNEG: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             if (kind == CM1_TYPE_F32) {
                cm1_stack_v[cm1_stack_pos - 1].f32 =
                   -cm1_stack_v[cm1_stack_pos - 1].f32;
@@ -781,7 +799,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_FLOAT_TO_BOOL: {
-            uint8_t kind = *(bc++);
+            uint8_t kind = *cursor++;
             union cm1_stack_item value = cm1_stack_v[--cm1_stack_pos];
             if (kind == CM1_TYPE_F32) {
                cm1_push_i(value.f32 != 0.0f);
@@ -794,13 +812,12 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             break;
          }
          case CM1_OP_LVAR_INC_DEC_FLOAT: {
-            uint16_t var_idx = *((cm1_unaligned_u16*)bc);
-            bc += sizeof(uint16_t);
-            uint8_t mode_kind = *(bc++);
+            uint16_t variable_index = cm1_read_u16(&cursor);
+            uint8_t mode_kind = *cursor++;
             uint8_t mode = mode_kind >> 4;
             uint8_t kind = mode_kind & 15;
             union cm1_stack_item old_value =
-               cm1_stack_v[cm1_lvar_pos + var_idx];
+               cm1_stack_v[cm1_lvar_pos + variable_index];
             union cm1_stack_item new_value = old_value;
             if (kind == CM1_TYPE_F32) {
                new_value.f32 += (mode & 1) ? 1.0f : -1.0f;
@@ -810,13 +827,13 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                cm1_failure("invalid floating increment type: %u", kind);
                return;
             }
-            cm1_stack_v[cm1_lvar_pos + var_idx] = new_value;
+            cm1_stack_v[cm1_lvar_pos + variable_index] = new_value;
             cm1_stack_v[cm1_stack_pos++] =
                (mode & 2) ? new_value : old_value;
             break;
          }
          case CM1_OP_MEM_INC_DEC_FLOAT: {
-            uint8_t mode_kind = *(bc++);
+            uint8_t mode_kind = *cursor++;
             uint8_t mode = mode_kind >> 4;
             uint8_t kind = mode_kind & 15;
             ssize_t offset = cm1_pop_isz();

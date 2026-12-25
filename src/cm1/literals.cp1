@@ -1,0 +1,135 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+cm1-string-hex-value(c'char)'i32 {
+   if (&&, c >= ''0, c <= ''9) { return c - ''0 }
+   if (&&, c >= ''a, c <= ''f) { return (c - ''a) + 10 }
+   if (&&, c >= ''A, c <= ''F) { return (c - ''A) + 10 }
+   return -1
+}
+cm1-integer-literal-value(raw'char @const[], raw-len'u32, limit'u64,
+   signedness'char @const[], type-name'char @const[], location'line-info)'u64 {
+   if raw-len < 2 {
+      'c1.stdout{location ": Invalid " signedness " integer literal\n"}
+      reject()
+   }
+   base'u32 = 10
+   start'u32 = 0
+   if (&&, raw[0] == ''0, (||, raw[1] == ''x, raw[1] == ''X)) {
+      base = 16
+      start = 2
+   } elif raw[0] == ''0 {
+      base = 8
+      start = 1
+   }
+   value'u64 = 0
+   loop i' = start; i < raw-len; i++ {
+      digit-i32' = cm1-string-hex-value(raw[i])
+      if (||, digit-i32 < 0, 'u32(digit-i32) >= base) {
+         if (||, raw[i] == ''u, raw[i] == ''U,
+            raw[i] == ''l, raw[i] == ''L) {
+            break
+         }
+         'c1.stdout{location ": Invalid " signedness " integer literal\n"}
+         reject()
+      }
+      digit' = 'u64(digit-i32)
+      if value > ((limit - digit) / base) {
+         'c1.stdout{location ": " signedness " integer literal exceeds " type-name "\n"}
+         reject()
+      }
+      value = (value * base) + digit
+   }
+   return value
+}
+cm1-u32-literal-value(raw'char @const[], raw-len'u32, location'line-info)'u32 {
+   return 'u32(cm1-integer-literal-value(
+      raw, raw-len, 4294967295u64, "Unsigned", "uint32_t", location))
+}
+cm1-i64-literal-value(raw'char @const[], raw-len'u32, location'line-info)'u64 {
+   return cm1-integer-literal-value(
+      raw, raw-len, 9223372036854775807u64, "Signed", "int64_t", location)
+}
+cm1-u64-literal-value(raw'char @const[], raw-len'u32, location'line-info)'u64 {
+   return cm1-integer-literal-value(
+      raw, raw-len, 18446744073709551615u64, "Unsigned", "uint64_t", location)
+}
+cm1-char-literal-error(location'line-info, message'char @const[]) {
+   'c1.stdout{location ": " message "\n"}
+   reject()
+}
+cm1-char-literal-value(raw'char @const[], raw-len'u32, location'line-info)'i32 {
+   if (||, raw-len < 3, raw[0] != 'char(39), raw[raw-len - 1] != 'char(39)) {
+      cm1-char-literal-error(location, "Invalid character literal")
+   }
+   value'u32 = 0
+   character-count'u32 = 0
+   end' = raw-len - 1
+   loop i' = 1; i < end; {
+      c'u32 = 'u8(raw[i++])
+      if c == 92 {
+         if i == end {
+            cm1-char-literal-error(location, "Incomplete escape sequence in character literal")
+         }
+         escaped'u8 = 'u8(raw[i++])
+         if escaped == ''a {
+            c = 7
+         } elif escaped == ''b {
+            c = 8
+         } elif escaped == ''f {
+            c = 12
+         } elif escaped == ''n {
+            c = 10
+         } elif escaped == ''r {
+            c = 13
+         } elif escaped == ''t {
+            c = 9
+         } elif escaped == ''v {
+            c = 11
+         } elif (||, escaped == 34, escaped == 39, escaped == 63, escaped == 92) {
+            c = escaped
+         } elif (&&, escaped >= ''0, escaped <= ''7) {
+            c = escaped - ''0
+            digit-count' = 1
+            loop (&&, digit-count < 3, i < end) {
+               digit'u8 = 'u8(raw[i])
+               if (||, digit < ''0, digit > ''7) { break }
+               c = (c * 8) + (digit - ''0)
+               digit-count++
+               i++
+            }
+            if c > 255 {
+               cm1-char-literal-error(location, "Octal escape is too large for a character")
+            }
+         } elif escaped == ''x {
+            c = 0
+            digit-count' = 0
+            loop i < end {
+               digit' = cm1-string-hex-value(raw[i])
+               if digit < 0 { break }
+               if c > ((255 - digit) / 16) {
+                  cm1-char-literal-error(location, "Hexadecimal escape is too large for a character")
+               }
+               c = (c * 16) + digit
+               digit-count++
+               i++
+            }
+            if digit-count == 0 {
+               cm1-char-literal-error(location, "Hexadecimal escape requires at least one digit")
+            }
+         } else {
+            cm1-char-literal-error(location, "Unsupported escape sequence in character literal")
+         }
+      }
+      value = (value << 8) | c
+      character-count++
+   }
+   if character-count == 0 {
+      cm1-char-literal-error(location, "Empty character literal")
+   }
+   if (&&, character-count == 1, char-is-signed(), (value & 0x80) != 0) {
+      value |= 0xffffff00
+   }
+   return 'i32(value)
+}
+}

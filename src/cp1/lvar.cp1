@@ -2,26 +2,32 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'lvar[#nil = -1, #0]'i32 {
-   rd(l'this&, r'rdr) @inline {
-      l = 'lvar(r.n() - 1)
+   ptr(local-id'this)'lvar-data @inline {
+      return .current-function.locals[local-id]
    }
-   wr(l'this, w'wtr) @inline {
-      w.n('base(l) + 1)
+   name(local-id'this)'id @inline {
+      return local-id.ptr().decl.name
    }
-   process(l'this)'bool @inline {
-      lvar' = l.ptr()
+   rd(local-id'this&, reader'rdr) @inline {
+      local-id = 'lvar(reader.n() - 1)
+   }
+   wr(local-id'this, writer'wtr) @inline {
+      writer.n('base(local-id) + 1)
+   }
+   process(local-id'this)'bool @inline {
+      lvar' = local-id.ptr()
       if (lvar.flags & #processed) != #0 { return true }
       lvar.flags |= #processed
-      at-i' = lvar.decl.type
-      if at-i == #nil {
-         if lvar.decl.name == .id-blank {
-            // let it be, it is a compile-time generated variable that wasn't used
+      scope-id' = lvar.decl.type
+      if scope-id == #nil {
+         if lvar.decl.name == .anonymous-name {
+            // A single-pass meta call can leave its saved value unused.
             return true
          }
-         'c1.stdout{.ctx-func.file '': lvar.row '': lvar.col ": Cannot infer a type for local variable '" lvar.decl.name "'. Specify its type or give it an initial value.\n"}
+         'c1.stdout{.current-function.file '': lvar.row '': lvar.col ": Cannot infer a type for local variable '" lvar.decl.name "'. Specify its type or give it an initial value.\n"}
          return false
       }
-      return lvar.decl.process(.ctx-func.file, lvar.row, lvar.col, .ctx-func.at)
+      return lvar.decl.process(.current-function.file, lvar.row, lvar.col, .current-function.at)
    }
 }
 enum 'lvar-flags[
@@ -30,11 +36,11 @@ enum 'lvar-flags[
    #processed = 2,
    #all = 0xff,
 ]'u8 {
-   rd(f'this&, r'rdr) @inline {
-      f = 'lvar-flags(r.n1())
+   rd(flags'this&, reader'rdr) @inline {
+      flags = 'lvar-flags(reader.n1())
    }
-   wr(f'this, w'wtr) @inline {
-      w.n1('base(f))
+   wr(flags'this, writer'wtr) @inline {
+      writer.n1('base(flags))
    }
 }
 struct 'lvar-data[
@@ -45,38 +51,38 @@ struct 'lvar-data[
 ]
 using 'expr-i {
    write-lvar(expr'expr) @case.write() @inline {
-      e'expr-lvar = expr
-      e.lvar.ptr().decl.write-lvar(e.lvar)
+      node'expr-lvar = expr
+      node.lvar.ptr().decl.write-lvar(node.lvar)
    }
    type-lvar(expr'expr, at'at&) @case.type() @inline {
-      e'expr-lvar = expr
-      lvar' = e.lvar.ptr()
+      node'expr-lvar = expr
+      lvar' = node.lvar.ptr()
       at = lvar.decl.type
    }
-   value-lvar(e'this, ref'i8, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      expr'expr-lvar = e.ptr()
+   value-lvar(node'this, ref'i8, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      expr'expr-lvar = node.ptr()
       lvar' = expr.lvar.ptr()
-      v.set(ref, paren, lvar.decl.type, lvar.decl.type-info)
-      if v.ref == 1 {
-         v.paren = false
+      result.set(ref, paren, lvar.decl.type, lvar.decl.type-info)
+      if result.ref == 1 {
+         result.paren = false
       }
       ok = true
    }
-   wr-lvar(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-lvar = expr
-      e.lvar.wr(w)
-      w.b(e.decl)
+   wr-lvar(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-lvar = expr
+      node.lvar.wr(writer)
+      writer.b(node.decl)
    }
-   rd-lvar(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-lvar
-      quick-alloc-one(e)
-      e-idx.set(e.base, #lvar)
-      e.lvar.rd(r)
-      e.decl = r.b()
+   rd-lvar(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      node'expr-lvar
+      quick-alloc-one(node)
+      expression-id.set(node.base, #lvar)
+      node.lvar.rd(reader)
+      node.decl = reader.b()
    }
    process-lvar(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-lvar = expr
-      if !e.lvar.process() { return }
+      node'expr-lvar = expr
+      if !node.lvar.process() { return }
       ok = true
    }
 }

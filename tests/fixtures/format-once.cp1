@@ -1,0 +1,16 @@
+require "LibCp1/sprintf.cp1"
+calls'i32
+next()'i32 {
+   .calls++
+   return .calls
+}
+main()'cint {
+   buffer'char[64]
+   'libcp1.sprintf(buffer, writer?)
+   writer.f{"[" next() ", " next() "]"}
+   if .calls != 2 { return 1 }
+   if writer.len != 6 { return 2 }
+   if buffer[1] != ''1 { return 3 }
+   if buffer[4] != ''2 { return 4 }
+   return 0
+}

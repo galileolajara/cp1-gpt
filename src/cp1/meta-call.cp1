@@ -1,0 +1,158 @@
+'c1 = 'libcp1
+using 'cp1 {
+// The image stores a function scope or a method receiver followed by the
+// same argument groups. Both become one sequence of ordinary calls.
+using 'expr-i {
+   wr-metafunc(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      call'meta-call = expr
+      call.scope.wr(writer, header)
+      call.write-arguments(writer, header)
+   }
+   wr-metamethod(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      call'meta-call = expr
+      call.receiver.wr(writer, header)
+      call.write-arguments(writer, header)
+   }
+   rd-metafunc(index'expr-i, reader'rdr) @case.rd() @inline {
+      'at.rd(scope?, reader)
+      read-meta-call(index, reader, scope, #nil)
+   }
+   rd-metamethod(index'expr-i, reader'rdr) @case.rd() @inline {
+      'expr-i.rd(receiver?, reader)
+      read-meta-call(index, reader, #nil, receiver)
+   }
+   process-metafunc(expr'expr, ok'bool&) @case.process() @inline {
+      call'meta-call = expr
+      ok = call.lower()
+   }
+   write-metafunc(expr'expr) @case.write() @inline {
+      call'meta-call = expr
+      loop i' = 0; call.step-count; i++ {
+         if i > 0 { output{";\n"} }
+         call.steps[i].write()
+      }
+   }
+}
+read-meta-call(index'expr-i, reader'rdr, scope'at, receiver'expr-i) {
+   'id.rd(name?, reader)
+   group-count' = reader.n1()
+   sizes'u8[#expr-carg-group-limit]
+   loop i' = 0; group-count; i++ { sizes[i] = reader.n1() }
+   count' = reader.n1()
+   call'meta-call
+   quick-alloc-plus(call, 'meta-argument['usz] * count)
+   index.set(call.base, #metafunc)
+   call.scope = scope
+   call.receiver = receiver
+   call.name = name
+   call.group-count = group-count
+   loop i' = 0; group-count; i++ { call.group-sizes[i] = sizes[i] }
+   call.argument-count = count
+   loop i' = 0; count; i++ {
+      call.arguments[i].expr.rd(reader)
+      call.arguments[i].temporary.rd(reader)
+   }
+   call.context.rd(reader)
+}
+using 'meta-call {
+   write-arguments(call'this, writer'wtr, header'bool) {
+      call.name.wr(writer, header)
+      writer.n1(call.group-count)
+      loop i' = 0; call.group-count; i++ { writer.n1(call.group-sizes[i]) }
+      writer.n1(call.argument-count)
+      loop i' = 0; call.argument-count; i++ {
+         call.arguments[i].expr.wr(writer, header)
+         call.arguments[i].temporary.wr(writer, header)
+      }
+      call.context.wr(writer, header)
+   }
+
+   // Group zero opens the context. Each later group has one input, possibly
+   // followed by formatting options. A second pass consumes saved values.
+   lower(call'this)'bool {
+      first' = 'expr-i.alloc()
+      sizes'u8[1]
+      sizes[0] = 1
+      arguments'expr-i[1]
+      arguments[0] = call.context
+      if call.receiver == #nil {
+         'expr-i.set-func(first, call.scope, call.name, false, 1, sizes, 1, arguments)
+      } else {
+         'expr-i.set-method(first, call.receiver, call.name, false, 1, sizes, 1, arguments)
+      }
+      if !first.process() { return false }
+      function'decl-func
+      if call.receiver == #nil {
+         opener'expr-func = first.ptr()
+         function = opener.function-index.ptr()
+      } else {
+         opener'expr-method = first.ptr()
+         function = opener.function-index.ptr()
+      }
+      if (function.flags & #meta-method) == #0 {
+         'c1.stdout{"Function '" function.decl.name "' cannot be called with {...} without a @meta attribute. See the declaration at " function.file '': function.begin-row '': function.begin-col ''\n}
+         return false
+      }
+      // Allocate exactly the steps that will run, including each end hook.
+      second-pass' = function.meta-method-prefix2 != #nil
+      capacity' = 1 + 'u32(call.group-count)
+      if second-pass { capacity += call.group-count }
+      quick-alloc-arr(call.steps, capacity)
+      call.steps[call.step-count++] = first
+      offset' = 0
+      loop group' = 1; call.group-count - 1; group++ {
+         if !call.lower-group(function, group, offset, second-pass) { return false }
+         offset += call.group-sizes[group]
+      }
+      sizes[0] = 0
+      if !call.add-method(call.context, function.meta-method-end1, false, 1, sizes, 0, null) { return false }
+      if !second-pass { return true }
+      sizes[0] = 1
+      loop i' = 0; call.group-count - 1; i++ {
+         saved' = call.arguments[i].temporary
+         if !call.add-method(saved, function.meta-method-prefix2, false, 1, sizes, 1, arguments) { return false }
+      }
+      sizes[0] = 0
+      return call.add-method(call.context, function.meta-method-end2, false, 1, sizes, 0, null)
+   }
+   lower-group(call'this, function'decl-func, group'u8, offset'u8, save'bool)'bool {
+      input' = call.arguments[offset].expr
+      options' = call.group-sizes[group] - 1
+      arguments'expr-i[#cp1-carg-limit + 2]
+      arguments[0] = input
+      count' = 1
+      name' = function.meta-method-prefix1
+      typed' = input.ptr().type != #str
+      if typed {
+         resolved'value.
+         if !input.value(1, true, resolved) { return false }
+         if resolved.info.array-count > 0 { name = function.meta-method-arr1 }
+      } else {
+         // Literal bytes are already available, so pass their size directly.
+         name = function.meta-method-cstr1
+         string'expr-str = input.ptr()
+         length'expr-int-data
+         quick-alloc-one(length)
+         length.type = #u32
+         length.value.u32 = string.len()
+         arguments[count++] = expr-push(length.base, #int)
+      }
+      loop i' = 0; options; i++ { arguments[count++] = call.arguments[offset + i + 1].expr }
+      if save { arguments[count++] = call.arguments[group - 1].temporary }
+      sizes'u8[2]
+      if typed {
+         sizes[0] = 1
+         sizes[1] = count - 1
+         return call.add-method(call.context, name, true, 2, sizes, count, arguments)
+      }
+      sizes[0] = count
+      return call.add-method(call.context, name, false, 1, sizes, count, arguments)
+   }
+   add-method(call'this, receiver'expr-i, name'id, typed'bool, group-count'u8, sizes'u8[], count'u8, arguments'expr-i[])'bool {
+      step' = 'expr-i.alloc()
+      'expr-i.set-method(step, receiver, name, typed, group-count, sizes, count, arguments)
+      call.steps[call.step-count++] = step
+      return step.process()
+   }
+}
+}

@@ -1,0 +1,183 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+emit-var(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-var = node
+   variable-index' = expr.variable-index
+   if expr.global {
+      gvar' = .globals[variable-index]
+      bc-op(#gvar-push)
+      bc-n32(variable-index)
+      gvar-type' = gvar.resolved-type
+      stars' = gvar.resolved-depth
+      if gvar.dimension-count != 0 {
+         result-depth = stars + 'stars(1)
+         stack-depth = stars + 'stars(1)
+         return gvar-type
+      } elif stars == #0 {
+         if gvar-type.is-aggregate() {
+            result-depth = #0
+            stack-depth = #1
+            return gvar-type
+         } elif gvar-type.is-arithmetic() {
+            bc-zero()
+            bc-push-mem-arithmetic(gvar-type)
+            result-depth = #0
+            stack-depth = #0
+            return gvar-type
+         } else {
+            'c1.stdout{node ": Cannot read global variable '" gvar.name "' of type " gvar-type.kind ".\n"}
+            reject()
+         }
+      } else {
+         bc-zero()
+         bc-op(#push-mem-ptr)
+         result-depth = stars
+         stack-depth = stars
+         return gvar-type
+      }
+   } else {
+      lvar' = .locals[variable-index]
+      lvar-type' = lvar.resolved-type
+      if lvar.dimension-count != 0 {
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         result-depth = lvar.resolved-depth + 'stars(1)
+         stack-depth = lvar.resolved-depth + 'stars(1)
+         return lvar-type
+      } elif (&&, lvar.address-taken,
+         (||, lvar.resolved-depth != #0, !lvar-type.is-aggregate())) {
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         bc-zero()
+         if lvar.resolved-depth == #0 {
+            if lvar-type.is-arithmetic() {
+               bc-push-mem-arithmetic(lvar-type)
+               result-depth = #0
+               stack-depth = #0
+               return lvar-type
+            }
+         } else {
+            bc-op(#push-mem-ptr)
+            result-depth = lvar.resolved-depth
+            stack-depth = lvar.resolved-depth
+            return lvar-type
+         }
+         'c1.stdout{node ": Cannot load an address-taken local of type " lvar-type.kind " declared at " lvar.info ".\n"}
+         reject()
+      } elif lvar.resolved-depth == #0 {
+         if lvar-type.is-aggregate() {
+            bc-op(#lvar-push)
+            bc-n16(variable-index)
+            result-depth = #0
+            stack-depth = #1
+            return lvar-type
+         } elif lvar-type.is-arithmetic() {
+            bc-op(#lvar-push)
+            bc-n16(variable-index)
+            result-depth = #0
+            stack-depth = #0
+            return lvar-type
+         } else {
+            'c1.stdout{node ": Cannot read a local of type " lvar-type.kind " declared at " lvar.info ".\n"}
+            reject()
+         }
+      } else {
+         bc-op(#lvar-push)
+         bc-n16(variable-index)
+         result-depth = lvar.resolved-depth
+         stack-depth = lvar.resolved-depth
+         return lvar-type
+      }
+   }
+   return null
+}
+
+emit-field(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-field = node
+   type' = expr.obj.output(pointer-depth?, value-depth?)
+   check-member(node.info, type, pointer-depth, expr.field-name, expr.arrow)
+   fields' = type.fields
+   field-name' = expr.field-name
+   loop i' = 0; type.field-count; i++ {
+      field' = fields[i]
+      if field.name == field-name {
+         field-type' = field.resolved-type
+         bc-push-i32(field.offset)
+         expr.array-dim-start = field.array-dim-start
+         expr.dimension-count = field.dimension-count
+         expr.array-size = field.array-size
+         if field.dimension-count != 0 {
+            bc-op(#addr-add)
+            result-depth = field.resolved-depth + 'stars(1)
+            stack-depth = field.resolved-depth + 'stars(1)
+            return field-type
+         } elif field.resolved-depth == #0 {
+            if field-type.is-arithmetic() {
+               bc-push-mem-arithmetic(field-type)
+               result-depth = #0
+               stack-depth = #0
+               return field-type
+            }
+            switch field-type.kind {
+               case #struct {
+                  bc-op(#addr-add)
+                  result-depth = #0
+                  stack-depth = #1
+                  return field-type
+               }
+               case #union {
+                  bc-op(#addr-add)
+                  result-depth = #0
+                  stack-depth = #1
+                  return field-type
+               }
+               default {
+                  'c1.stdout{node ": Cannot read member '" field-name "' of type " field-type.kind ".\n"}
+                  reject()
+               }
+            }
+         } else {
+            bc-op(#push-mem-ptr)
+            result-depth = field.resolved-depth
+            stack-depth = field.resolved-depth
+            return field-type
+         }
+      }
+   }
+   unknown-member(node.info, type, field-name)
+   return null
+}
+
+emit-index(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-index = node
+   type' = expr-index-address(expr, pointer-depth?)
+   if expr.dimension-count != 0 {
+      result-depth = pointer-depth
+      stack-depth = pointer-depth
+      return type
+   }
+   if pointer-depth == #0 {
+      if type.is-arithmetic() {
+         bc-zero()
+         bc-push-mem-arithmetic(type)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      } elif type.is-aggregate() {
+         result-depth = #0
+         stack-depth = #1
+         return type
+      }
+   } else {
+      bc-zero()
+      bc-op(#push-mem-ptr)
+      result-depth = pointer-depth
+      stack-depth = pointer-depth
+      return type
+   }
+   'c1.stdout{node ": Array element type cannot be loaded\n"}
+   reject()
+   return null
+}
+}

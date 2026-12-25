@@ -2,47 +2,47 @@
 'c1 = 'libcp1
 using 'cp1 {
 using 'expr-i {
-   wr-size-of-type(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-size-of-type = expr
-      e.type.wr(w, header)
+   wr-size-of-type(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-size-of-type = expr
+      node.type.wr(writer, header)
    }
-   rd-size-of-type(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-size-of-type
-      quick-alloc-one(e)
-      e-idx.set(e.base, #size-of-type)
-      e.type.rd(r)
+   rd-size-of-type(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      node'expr-size-of-type
+      quick-alloc-one(node)
+      expression-id.set(node.base, #size-of-type)
+      node.type.rd(reader)
    }
    write-size-of-type(expr'expr) @case.write() @inline {
-      e'expr-size-of-type = expr
+      node'expr-size-of-type = expr
       output{"sizeof("}
-      e.type.write()
+      node.type.write()
       output{'')}
    }
    process-size-of-type(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-size-of-type = expr
-      e.type = at-validate(e.type, .ctx-func.at, .ctx-func.file, .ctx-begin-row, .ctx-begin-col)
-      if e.type == #nil {
+      node'expr-size-of-type = expr
+      node.type = at-validate(node.type, .current-function.at, .current-function.file, .statement-row, .statement-column)
+      if node.type == #nil {
          return
       }
-      at' = e.type.ptr()
-      if (&&, at.type != #basic, at.decl.structt == #nil) {
+      at' = node.type.ptr()
+      if (&&, at.type != #basic, at.decl.struct-id == #nil) {
          'c1.stdout{"Cannot compute the size of undefined type '" at.name.id "'. Import its definition first.\n"}
          return
       }
-      e.type.output(.ctx-func.file, .ctx-begin-row, .ctx-begin-col)
+      node.type.output(.current-function.file, .statement-row, .statement-column)
       ok = true
    }
    type-size-of-type(expr'expr, at'at&) @case.type() @inline {
       at = basic-type(#usz)
    }
-   value-size-of-type(le'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      v.type = basic-type(#usz)
-      v.info.init()
-      v.info.array-c = 0
-      v.info.ref-v[0] = ''\0
-      v.info.star-c = 0
-      v.ref = 1
-      v.paren = false
+   value-size-of-type(expression-id'this, ref'i32, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      result.type = basic-type(#usz)
+      result.info.init()
+      result.info.array-count = 0
+      result.info.references[0] = ''\0
+      result.info.pointer-count = 0
+      result.ref = 1
+      result.paren = false
       ok = true
    }
 }

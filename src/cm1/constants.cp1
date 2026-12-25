@@ -4,24 +4,24 @@ using 'cm1 {
    // Nested declarators temporarily share this stack. A declaration copies
    // its slice into the type table before releasing the mark.
    #dimension-limit = 256
-   dimension-v'u32[#dimension-limit]
-   dimension-c'u32
-   mark()'u32 @process @real-name(cm1_act_dimension_mark) { return .dimension-c }
+   pending-dimensions'u32[#dimension-limit]
+   pending-dimension-count'u32
+   mark()'u32 @process @real-name(cm1_act_dimension_mark) { return .pending-dimension-count }
    dimensions(start'u32)'u32[] @process @real-name(cm1_act_dimensions) {
-      return &.dimension-v[start]
+      return &.pending-dimensions[start]
    }
    release-dimensions(start'u32) @process @real-name(cm1_act_release_dimensions) {
-      .dimension-c = start
+      .pending-dimension-count = start
    }
    constant-error(where'line-info, message'char[]) {
       'c1.stdout{where ": " message ''\n}
       reject()
    }
-   push-dimension(n'i64, where'line-info) @process @real-name(cm1_act_push_dimension) {
-      if n <= 0 { constant-error(where, "Array length must be greater than zero") }
-      if 'u64(n) > 4294967295u64 { constant-error(where, "Array length exceeds 32 bits") }
-      if .dimension-c >= #dimension-limit { constant-error(where, "Too many array dimensions") }
-      .dimension-v[.dimension-c++] = n
+   push-dimension(length'i64, where'line-info) @process @real-name(cm1_act_push_dimension) {
+      if length <= 0 { constant-error(where, "Array length must be greater than zero") }
+      if 'u64(length) > 4294967295u64 { constant-error(where, "Array length exceeds 32 bits") }
+      if .pending-dimension-count >= #dimension-limit { constant-error(where, "Too many array dimensions") }
+      .pending-dimensions[.pending-dimension-count++] = length
    }
 
    // The arithmetic builtins detect signed overflow without first invoking

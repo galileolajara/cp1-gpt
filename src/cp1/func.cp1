@@ -2,14 +2,14 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'func[#nil = -1, #0, #1]'i32 {
-   wr(f'this, w'wtr) @inline {
-      w.n('base(f) + 1)
+   wr(function'this, writer'wtr) @inline {
+      writer.n('base(function) + 1)
    }
-   rd(f'this&, r'rdr) @inline {
-      f = 'func(r.n() - 1)
+   rd(function'this&, reader'rdr) @inline {
+      function = 'func(reader.n() - 1)
    }
-   ptr(f'this)'decl-func @inline {
-      return .func-v[f]
+   ptr(function'this)'decl-func @inline {
+      return .function-list[function]
    }
 }
 enum 'func-flags[
@@ -26,11 +26,11 @@ enum 'func-flags[
    #decl = 512,
    #meta-method = 1024,
    ]'u32 {
-   wr(e'this, w'wtr) @inline {
-      w.n('base(e))
+   wr(flags'this, writer'wtr) @inline {
+      writer.n('base(flags))
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'func-flags(r.n())
+   rd(flags'this&, reader'rdr) @inline {
+      flags = 'func-flags(reader.n())
    }
 }
 enum 'func-flags2[
@@ -38,15 +38,15 @@ enum 'func-flags2[
    #main = 1,
 ]'u32
 using 'decl-func {
-   write(f'this) {
-      if (f.flags & #real-name) != #0 {
-         output{f.real-name}
+   write(function'this) {
+      if (function.flags & #real-name) != #0 {
+         output{function.real-name}
       } else {
-         f.at.write-space()
-         output{"_F" f.decl.name.c-name()}
-         if f.angle {
-            loop i' = 0; f.group-v[0]; i++ {
-               type' = f.farg-v[i].decl.type.ptr()
+         function.at.write-space()
+         output{"_F" function.decl.name.c-name()}
+         if function.angle {
+            loop i' = 0; function.group-sizes[0]; i++ {
+               type' = function.parameters[i].decl.type.ptr()
                if type.type == #basic {
                   output{"_T" type.name.basic.cp1-name()}
                } else {
@@ -54,31 +54,31 @@ using 'decl-func {
                }
             }
          }
-         loop i' = 0; f.group-c; i++ {
-            output{''_ 'u32(f.group-v[i])}
+         loop i' = 0; function.group-count; i++ {
+            output{''_ 'u32(function.group-sizes[i])}
          }
       }
    }
-   lvars-rd(f'this, r'rdr) {
-      lvar-c' = 'lvar(r.n())
-      f.lvar-c = lvar-c
-      quick-alloc-arr(f.lvar-v, 'base(lvar-c))
-      loop i' = 0; f.lvar-c; i++ {
-         l' = f.lvar-v[i]
-         l.row = r.n()
-         l.col = r.n()
-         l.decl.rd(r)
-         l.flags.rd(r)
+   lvars-rd(function'this, reader'rdr) {
+      local-count' = 'lvar(reader.n())
+      function.local-count = local-count
+      quick-alloc-arr(function.locals, 'base(local-count))
+      loop i' = 0; function.local-count; i++ {
+         local' = function.locals[i]
+         local.row = reader.n()
+         local.col = reader.n()
+         local.decl.rd(reader)
+         local.flags.rd(reader)
       }
    }
-   lvars-wr(f'this, w'wtr, header'bool) {
-      w.n('base(f.lvar-c))
-      loop i' = 0; f.lvar-c; i++ {
-         l' = f.lvar-v[i]
-         w.n(l.row)
-         w.n(l.col)
-         l.decl.wr(w, header)
-         l.flags.wr(w)
+   lvars-wr(function'this, writer'wtr, header'bool) {
+      writer.n('base(function.local-count))
+      loop i' = 0; function.local-count; i++ {
+         local' = function.locals[i]
+         writer.n(local.row)
+         writer.n(local.col)
+         local.decl.wr(writer, header)
+         local.flags.wr(writer)
       }
    }
 }
@@ -87,25 +87,25 @@ struct 'farg[
    col'u32,
    decl'decl-var-data.,
    ] {
-   rd(f'this, r'rdr) {
-      f.row = r.n()
-      f.col = r.n()
-      f.decl.rd(r)
+   rd(parameter'this, reader'rdr) {
+      parameter.row = reader.n()
+      parameter.col = reader.n()
+      parameter.decl.rd(reader)
    }
-   wr(f'this, w'wtr, header'bool) {
-      w.n(f.row)
-      w.n(f.col)
-      f.decl.wr(w, header)
+   wr(parameter'this, writer'wtr, header'bool) {
+      writer.n(parameter.row)
+      writer.n(parameter.col)
+      parameter.decl.wr(writer, header)
    }
-   copy-from(f'this, src'farg) {
-      f.row = src.row
-      f.col = src.col
-      f.decl.copy-from(src.decl)
+   copy-from(parameter'this, source'farg) {
+      parameter.row = source.row
+      parameter.col = source.col
+      parameter.decl.copy-from(source.decl)
    }
 }
-func-c'func
-func-cap'func
-func-v'decl-func[]
+function-count'func
+function-capacity'func
+function-list'decl-func[]
 decl-func-name'id
 decl-func-row'u32
 decl-func-col'u32
@@ -116,27 +116,26 @@ decl-func-real-name'id
 decl-func-decl-str'char[]
 decl-func-decl-len'i32
 decl-func-case'id
-// #cp1-farg-limit = 1024
-decl-farg-v'farg.[]
-decl-farg-group-c'i8
-decl-farg-group-v'i8[#expr-carg-group-limit]
-decl-farg-c'i32
-decl-farg-cap'i32
-decl-func-this-idx'i8
-decl-func-this-group'i8
-decl-func-space'stmt-space
-decl-func-ctx-space'stmt-space
+pending-parameters'farg.[]
+pending-group-count'i8
+pending-group-sizes'i8[#expr-carg-group-limit]
+pending-parameter-count'i32
+pending-parameter-capacity'i32
+pending-receiver-index'i8
+pending-receiver-group'i8
+function-block'stmt-space
+current-block'stmt-space
 decl-func-meta-method-prefix1'id
 decl-func-meta-method-prefix2'id
 decl-func-meta-method-end'id
 #expr-call-nest-limit'i32 = 8
 #expr-carg-group-limit'i32 = 256
-expr-call-c'i8
+call-depth'i8
 #cp1-carg-limit'i32 = 64
-expr-call-carg-c'u8[#expr-call-nest-limit]
-expr-call-carg-v'expr-i[#expr-call-nest-limit][#cp1-carg-limit]
-expr-call-cgrp-c'u8[#expr-call-nest-limit]
-expr-call-cgrp-v'u8[#expr-call-nest-limit][#expr-carg-group-limit]
-id-blank'id
+call-argument-counts'u8[#expr-call-nest-limit]
+call-arguments'expr-i[#expr-call-nest-limit][#cp1-carg-limit]
+call-group-counts'u8[#expr-call-nest-limit]
+call-group-sizes'u8[#expr-call-nest-limit][#expr-carg-group-limit]
+anonymous-name'id
 
 }

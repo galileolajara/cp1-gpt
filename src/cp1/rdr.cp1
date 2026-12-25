@@ -11,26 +11,26 @@ union 'rdr[
    f4'f32[],
    f8'f64[],
    ] {
-   n1(r'this)'u8 @inline {
-      val' = r.p1[0]
-      r.pos++
-      return val
+   n1(reader'this)'u8 @inline {
+      byte' = reader.p1[0]
+      reader.pos++
+      return byte
    }
-   id(r'this)'id @inline {
-      return r.n()
+   id(reader'this)'id @inline {
+      return reader.n()
    }
-   tok(r'this)'token @inline {
-      return r.n1()
+   tok(reader'this)'token @inline {
+      return reader.n1()
    }
-   copy(r'this, data'ref, size'i32) @inline {
-      'c.memcpy(data, r.ref, size)
-      r.pos += size
+   copy(reader'this, data'ref, size'i32) @inline {
+      'c.memcpy(data, reader.ref, size)
+      reader.pos += size
    }
-   b(r'this)'bool @inline {
-      return r.n1() != 0
+   b(reader'this)'bool @inline {
+      return reader.n1() != 0
    }
-   set(r'this, ref'ref) @inline {
-      r.ref = ref
+   set(reader'this, ref'ref) @inline {
+      reader.ref = ref
    }
 }
 

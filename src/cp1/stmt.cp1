@@ -8,11 +8,11 @@ enum 'stmt-type[
    #switch, #case, #default, #case-end, #default-end, #switch-end,
    #nil = 255,
    ]'u8 {
-   wr(s'this, w'wtr) @inline {
-      w.n1('base(s))
+   wr(statement'this, writer'wtr) @inline {
+      writer.n1('base(statement))
    }
-   rd(s'this&, r'rdr) @inline {
-      s = 'stmt-type(r.n1())
+   rd(statement'this&, reader'rdr) @inline {
+      statement = 'stmt-type(reader.n1())
    }
    cp1-name(e'this)'char[] @cp1-name
 }
@@ -24,28 +24,28 @@ struct 'stmt[
    type'stmt-type,
    stmt-next'stmt,
    ] {
-   write(s'this) {
-      switch.write(s) s.type {
+   write(statement'this) {
+      switch.write(statement) statement.type {
          default {
-            'c1.stdout{"Cannot generate C for statement '" s.type.cp1-name() "'.\n"}
+            'c1.stdout{"Cannot generate C for statement '" statement.type.cp1-name() "'.\n"}
             reject()
          }
       }
    }
-   process(s'this)'bool {
+   process(statement'this)'bool {
       ok' = false
-      if s.begin-row != 0 { location(.ctx-func.file.path(), s.begin-row, s.begin-col) }
-      .ctx-begin-row = s.begin-row
-      .ctx-begin-col = s.begin-col
-      .ctx-end-row = s.end-row
-      .ctx-end-col = s.end-col
-      switch.process(s, ok) s.type {
+      if statement.begin-row != 0 { location(.current-function.file.path(), statement.begin-row, statement.begin-col) }
+      .statement-row = statement.begin-row
+      .statement-column = statement.begin-col
+      .statement-end-row = statement.end-row
+      .statement-end-column = statement.end-col
+      switch.process(statement, ok) statement.type {
          default {
-            'c1.stdout{"Unsupported statement '" s.type.cp1-name() "' in function '" .ctx-func.decl.name "'.\n"}
+            'c1.stdout{"Unsupported statement '" statement.type.cp1-name() "' in function '" .current-function.decl.name "'.\n"}
          }
       }
       if !ok && !reported() {
-         'c1.stdout{"Cannot check statement '" s.type.cp1-name() "' in function '" .ctx-func.decl.name "'.\n"}
+         'c1.stdout{"Cannot check statement '" statement.type.cp1-name() "' in function '" .current-function.decl.name "'.\n"}
       }
       return ok
    }
@@ -59,22 +59,22 @@ struct 'stmt-return[
    expr'expr-i,
    val'value.,
 ]
-stmt-push(s'stmt, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, type'stmt-type) {
-   s.begin-row = begin-row
-   s.begin-col = begin-col
-   s.end-row = end-row
-   s.end-col = end-col
-   s.type = type
-   func-stmt-add(s)
+stmt-push(statement'stmt, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, type'stmt-type) {
+   statement.begin-row = begin-row
+   statement.begin-col = begin-col
+   statement.end-row = end-row
+   statement.end-col = end-col
+   statement.type = type
+   func-stmt-add(statement)
 }
-func-stmt-add(s'stmt) {
-   s.stmt-next = null
-   if .decl-func-ctx-space.stmt-last == null {
-      .decl-func-ctx-space.stmt-first = s
-      .decl-func-ctx-space.stmt-last = s
+func-stmt-add(statement'stmt) {
+   statement.stmt-next = null
+   if .current-block.stmt-last == null {
+      .current-block.stmt-first = statement
+      .current-block.stmt-last = statement
    } else {
-      .decl-func-ctx-space.stmt-last.stmt-next = s
-      .decl-func-ctx-space.stmt-last = s
+      .current-block.stmt-last.stmt-next = statement
+      .current-block.stmt-last = statement
    }
 }
 

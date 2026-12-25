@@ -1,29 +1,29 @@
 'c1 = 'libcp1
 using 'cp1 {
 using 'stmt-space {
-   wr-return(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-return = stmt
-      s.expr.wr(w, header)
+   wr-return(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-return = stmt
+      statement.expr.wr(writer, header)
    }
-   rd-return(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-return
-      quick-alloc-one(s)
-      s.expr.rd(r)
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #return)
+   rd-return(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-return
+      quick-alloc-one(statement)
+      statement.expr.rd(reader)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #return)
    }
 }
 using 'stmt {
    write-return(stmt'stmt) @case.write() @inline {
-      s'stmt-return = stmt
-      if s.expr == #nil {
+      statement'stmt-return = stmt
+      if statement.expr == #nil {
          if .debug-func-prefix != null {
             output{.debug-func-prefix "_end();\n"}
          }
          output{"return;\n"}
       } else {
-         s.val.type.write-type-info(s.val.info, 0)
+         statement.val.type.write-type-info(statement.val.info, 0)
          output{" ret_" stmt.begin-row "_" stmt.begin-col " = "}
-         s.expr.write-value(s.val)
+         statement.expr.write-value(statement.val)
          output{";\n"}
          if .debug-func-prefix != null {
             output{.debug-func-prefix "_end();\n"}
@@ -32,22 +32,22 @@ using 'stmt {
       }
    }
    process-return(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-return = stmt
-      if .ctx-func.decl.type != #nil {
-         if s.expr != #nil {
-            s.expr.try-deduce(.ctx-func.decl.type)
-            if !s.expr.value(1 + .ctx-func.decl.type-info.ref-v[.ctx-func.decl.type-info.array-c], false, s.val) {
+      statement'stmt-return = stmt
+      if .current-function.decl.type != #nil {
+         if statement.expr != #nil {
+            statement.expr.try-deduce(.current-function.decl.type)
+            if !statement.expr.value(1 + .current-function.decl.type-info.references[.current-function.decl.type-info.array-count], false, statement.val) {
                return
             }
          } else {
-            'c1.stdbuf{"Function '" .ctx-func.decl.name "' must return a value of type "}
-            describe(.ctx-func.decl.type, .ctx-func.decl.type-info.star-c)
+            'c1.stdbuf{"Function '" .current-function.decl.name "' must return a value of type "}
+            describe(.current-function.decl.type, .current-function.decl.type-info.pointer-count)
             'c1.stdout{''\n}
             return
          }
       } else {
-         if s.expr != #nil {
-            'c1.stdout{"Function '" .ctx-func.decl.name "' has no return type. Use a bare 'return' or declare a return type.\n"}
+         if statement.expr != #nil {
+            'c1.stdout{"Function '" .current-function.decl.name "' has no return type. Use a bare 'return' or declare a return type.\n"}
             return
          }
       }

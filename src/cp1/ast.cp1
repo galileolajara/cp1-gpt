@@ -1,0 +1,426 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+// The parser retains source structure for serialization. Only the compiler
+// needs resolved types, file IDs and the expressions used for C emission.
+meta #build-ast {
+^  compile'bool
+   using 'cp1 {
+      struct 'struct-data[
+#  if .compile {
+         file'file,
+#  }
+         begin-row'u32,
+         begin-col'u32,
+         end-row'u32,
+         end-col'u32,
+         include'include,
+         at'at,
+         flags'struct-flags,
+         real-name'id,
+         aligned'u32,
+         field-count'u32,
+         fields'fvar-data.[1],
+      ]
+      struct 'stmt-if[
+         base'stmt.,
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+         is-overload'bool,
+         overload-type'at,
+#  }
+      ]
+      struct 'stmt-if-elif[
+         base'stmt.,
+         expr'expr-i,
+#  if .compile {
+         expr-else'expr-i,
+         val'value.,
+         is-overload'bool,
+#  }
+      ]
+      struct 'stmt-if-else[
+         base'stmt.,
+#  if .compile {
+         if-begin'stmt-if,
+         expr'expr-i,
+#  }
+      ]
+      struct 'stmt-if-end[
+         base'stmt.,
+#  if .compile {
+         if-begin'stmt-if,
+         expr'expr-i,
+#  }
+      ]
+      struct 'stmt-switch[
+         base'stmt.,
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+#  }
+         cases'expr-i,
+#  if .compile {
+         case-function-count'u32,
+         case-functions'stmt-switch-case-func.[],
+#  }
+      ]
+      struct 'stmt-case-item[
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'enum-data[
+#  if .compile {
+         file'file,
+#  }
+         begin-row'u32,
+         begin-col'u32,
+         end-row'u32,
+         end-col'u32,
+         include'include,
+         at'at,
+         base-type'at,
+         flags'enum-flags,
+         soa-field-gvar-at'at,
+         soa-field-gvar-id'id,
+         real-name'id,
+#  if .compile {
+         overloads'func['overload#count],
+#  }
+      ]
+      struct 'expr-compare[
+         base'expr.,
+         left'expr-i,
+         right'expr-i,
+         type'compare,
+#  if .compile {
+         left-value'value.,
+         right-value'value.,
+         is-overload'bool,
+#  }
+      ]
+      struct 'expr-assign[
+         base'expr.,
+         left'expr-i,
+         right'expr-i,
+         type'assign,
+#  if .compile {
+         left-value'value.,
+         right-value'value.,
+         is-overload'bool,
+#  }
+         is-stmt'bool,
+      ]
+      struct 'expr-lvar[
+         base'expr.,
+         lvar'lvar,
+         decl'bool,
+      ]
+      struct 'expr-index[
+         base'expr.,
+         left'expr-i,
+         right'expr-i,
+#  if .compile {
+         left-value'value.,
+         right-value'value.,
+#  }
+      ]
+      struct 'expr-math-item[
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'expr-math[
+         base'expr.,
+         left'expr-i,
+         right'expr-i,
+         type'math,
+#  if .compile {
+         left-value'value.,
+         right-value'value.,
+         is-overload'bool,
+#  }
+         item-count'u8,
+#  if !.compile {
+         item-capacity'u16,
+#  }
+         items'expr-math-item.[],
+      ]
+      struct 'expr-bools-item[
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'expr-bools[
+         base'expr.,
+         left'expr-i,
+         right'expr-i,
+         type'bools,
+#  if .compile {
+         left-value'value.,
+         right-value'value.,
+         is-overload'bool,
+#  }
+         item-count'u8,
+#  if !.compile {
+         item-capacity'u16,
+#  }
+         items'expr-bools-item.[],
+      ]
+      struct 'expr-fvar[
+         base'expr.,
+         expr'expr-i,
+         member'id,
+#  if .compile {
+         fvar'fvar,
+         val'value.,
+#  }
+      ]
+      struct 'expr-soa-field[
+         base'expr.,
+         expr'expr-i,
+         group'id,
+         field'id,
+#  if .compile {
+         expr2'expr-i,
+         val'value.,
+#  }
+      ]
+      struct 'expr-cvar[
+         base'expr.,
+         at'at,
+         name'id,
+#  if .compile {
+         cvar'cvar,
+         try'at,
+#  }
+      ]
+      struct 'expr-ref[
+         base'expr.,
+         expr'expr-i,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'expr-unary[
+         base'expr.,
+         expr'expr-i,
+         type'unary,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'expr-cast-fast[
+         base'expr.,
+         expr'expr-i,
+         type'at,
+#  if .compile {
+         val'value.,
+#  }
+      ]
+      struct 'expr-gvar[
+         base'expr.,
+#  if !.compile {
+         at'at,
+         name'id,
+#  }
+#  if .compile {
+         gvar'gvar,
+#  }
+      ]
+      struct 'decl-gvar[
+#  if .compile {
+         file'file,
+#  }
+         row'u32,
+         col'u32,
+         include'include,
+         at'at,
+         flags'gvar-flags,
+         decl'decl-var-data.,
+      ]
+      struct 'cvar-data[
+#  if .compile {
+         file'file,
+#  }
+         row'u32,
+         col'u32,
+         include'include,
+         at'at,
+         flags'cvar-flags,
+         decl'decl-var-data.,
+         expr-set'expr-i,
+         last-cvar'cvar,
+      ]
+      struct 'decl-var-data[
+         name'id,
+         type'at,
+         flags'var-flags,
+         real-name'id,
+         type-info'type-info.,
+         size-count'u8,
+         size-expressions'expr-i[],
+#  if .compile {
+         size-values'value.[],
+#  }
+      ]
+      struct 'carg[
+         ref'i8,
+         expr'expr-i,
+#  if .compile {
+         value'value.,
+#  }
+      ]
+      struct 'expr-func[
+         base'expr.,
+         at'at,
+         func-name'id,
+         angle'bool,
+#  if .compile {
+         function-index'func,
+#  }
+         group-count'u8,
+         group-sizes'u8[#expr-carg-group-limit],
+         argument-count'u8,
+         arguments'carg.[1],
+      ]
+      struct 'meta-argument[expr'expr-i, temporary'expr-i]
+      struct 'meta-call[
+         base'expr.,
+         scope'at,
+         receiver'expr-i,
+         name'id,
+         context'expr-i,
+         group-count'u8,
+         group-sizes'u8[#expr-carg-group-limit],
+         argument-count'u8,
+#  if .compile {
+         step-count'u16,
+         steps'expr-i[],
+#  }
+         arguments'meta-argument.[1],
+      ]
+      struct 'expr-method[
+         base'expr.,
+         this'expr-i,
+         func-name'id,
+         angle'bool,
+#  if .compile {
+         function-index'func,
+         this-value'value.,
+#  }
+         group-count'u8,
+         group-sizes'u8[#expr-carg-group-limit],
+         argument-count'u8,
+         arguments'carg.[1],
+      ]
+      struct 'decl-func[
+#  if .compile {
+         next-in-queue'func,
+         overload-next'func,
+         file'file,
+#  }
+         begin-row'u32,
+         begin-col'u32,
+         end-row'u32,
+         end-col'u32,
+         include'include,
+         at'at,
+         angle'bool,
+         flags'func-flags,
+         real-name'id,
+         meta-method-prefix1'id,
+         meta-method-prefix2'id,
+#  if .compile {
+         meta-method-arr1'id,
+         meta-method-cstr1'id,
+         meta-method-arr2'id,
+         meta-method-cstr2'id,
+         meta-method-end1'id,
+         meta-method-end2'id,
+         previous-operator'func,
+#  } else {
+         meta-method-end'id,
+#  }
+         decl-str'char[],
+         decl-len'i32,
+         overload'overload,
+         cas'id,
+         decl'decl-var-data.,
+#  if !.compile {
+         stmt-space'stmt-space,
+#  }
+#  if .compile {
+         stmt-space'stmt-space.,
+#  }
+#  if .compile {
+         local-count'lvar,
+         locals'lvar-data.[],
+         body-file-pos'u32,
+#  }
+#  if !.compile {
+         local-count'lvar,
+         local-capacity'lvar,
+         locals'lvar-data[],
+#  }
+         receiver-index'i8,
+         receiver-group'i8,
+         group-count'i8,
+         group-sizes'i8[#expr-carg-group-limit],
+         parameter-count'u8,
+         parameters'farg.[1],
+      ]
+      struct 'at-data[
+         type'name-type,
+         parent'at,
+         name'at-name.,
+#  if .compile {
+         function-count'i32,
+         function-capacity'i32,
+         function-list'func[],
+         global-count'i32,
+         global-capacity'i32,
+         globals'gvar[],
+         constant-count'i32,
+         constant-capacity'i32,
+         constants'cvar[],
+         decl'at-type.,
+         def'at-def,
+#  }
+      ]
+      struct 'template-code-data[
+         code'u8[],
+         code-len'u32,
+         code-crc32c'u32,
+         name'id,
+         at'at,
+         row'u32,
+         line-count'u32,
+         with-reflection'bool,
+         no-cache'bool,
+         js'bool,
+#  if .compile {
+         file'file,
+#  }
+      ]
+      struct 'template-inst-data[
+         arg'char[],
+         arg-len'u32,
+         arg-crc32c'u32,
+         name'id,
+         at'at,
+         row'u32,
+         col'u32,
+#  if .compile {
+         file'file,
+         require'bool,
+#  }
+      ]
+   }
+}
+}

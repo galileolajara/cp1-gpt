@@ -2,204 +2,141 @@
 'c1 = 'libcp1
 using 'cp1 {
 #switch-limit = 64
-switch-stack-v'stmt-switch[#switch-limit]
-switch-stack-c'u8
+switch-stack'stmt-switch[#switch-limit]
+switch-depth'u8
 using 'stmt-space {
-   wr-switch(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-switch = stmt
-      s.expr.wr(w, header)
-      s.cases.wr(w, header)
+   wr-switch(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-switch = stmt
+      statement.expr.wr(writer, header)
+      statement.cases.wr(writer, header)
    }
-   rd-switch(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-switch
-      quick-alloc-one(s)
-      s.expr.rd(r)
-      s.cases.rd(r)
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #switch)
+   rd-switch(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-switch
+      quick-alloc-one(statement)
+      statement.expr.rd(reader)
+      statement.cases.rd(reader)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #switch)
    }
-   wr-case(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-case = stmt
-      w.n(s.expr-c)
-      loop i' = 0; s.expr-c; i++ {
-         s.expr-v[i].expr.wr(w, header)
+   wr-case(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-case = stmt
+      writer.n(statement.expression-count)
+      loop i' = 0; statement.expression-count; i++ {
+         statement.expressions[i].expr.wr(writer, header)
       }
-      w.b(s.fall-through)
+      writer.b(statement.fall-through)
    }
-   rd-case(space'stmt-space, r'rdr) @case.rd() @inline {
-      expr-c' = r.n()
-      s'stmt-case
-      quick-alloc-plus(s, 'stmt-case-item['usz] * expr-c)
-      s.expr-c = expr-c
-      loop i' = 0; expr-c; i++ {
-         s.expr-v[i].expr.rd(r)
+   rd-case(space'stmt-space, reader'rdr) @case.rd() @inline {
+      expression-count' = reader.n()
+      statement'stmt-case
+      quick-alloc-plus(statement, 'stmt-case-item['usz] * expression-count)
+      statement.expression-count = expression-count
+      loop i' = 0; expression-count; i++ {
+         statement.expressions[i].expr.rd(reader)
       }
-      s.fall-through = r.b()
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #case)
+      statement.fall-through = reader.b()
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #case)
    }
-   wr-case-end(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
+   wr-case-end(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
    }
-   rd-case-end(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-case-end
-      quick-alloc-one(s)
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #case-end)
+   rd-case-end(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-case-end
+      quick-alloc-one(statement)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #case-end)
    }
-   wr-default(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-default = stmt
-      w.b(s.fall-through)
+   wr-default(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-default = stmt
+      writer.b(statement.fall-through)
    }
-   rd-default(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-default
-      quick-alloc-one(s)
-      s.fall-through = r.b()
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #default)
+   rd-default(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-default
+      quick-alloc-one(statement)
+      statement.fall-through = reader.b()
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #default)
    }
-   wr-default-end(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
+   wr-default-end(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
    }
-   rd-default-end(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-default-end
-      quick-alloc-one(s)
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #default-end)
+   rd-default-end(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-default-end
+      quick-alloc-one(statement)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #default-end)
    }
-   wr-switch-end(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
+   wr-switch-end(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
    }
-   rd-switch-end(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-switch-end
-      quick-alloc-one(s)
-      space.stmt-push(s.base, 0, 0, 0, 0, #switch-end)
+   rd-switch-end(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-switch-end
+      quick-alloc-one(statement)
+      space.stmt-push(statement.base, 0, 0, 0, 0, #switch-end)
    }
 }
 union 'case-stack[cas'stmt-case, defaul'stmt-default]
-case-stack-v'case-stack.[#switch-limit]
-case-stack-c'u8
+case-stack'case-stack.[#switch-limit]
+case-depth'u8
 using 'stmt {
    write-switch(stmt'stmt) @case.write() @inline {
-      s'stmt-switch = stmt
+      statement'stmt-switch = stmt
       output{"switch("}
-      s.expr.write-value(s.val)
+      statement.expr.write-value(statement.val)
       output{") {\n"}
-      if s.case-func-c > 0 {
-         e'expr = s.cases.ptr()
-         func'expr-func = e
-         v' = s.case-func-v
-         loop i' = 0; s.case-func-c; i++ {
+      if statement.case-function-count > 0 {
+         node'expr = statement.cases.ptr()
+         func'expr-func = node
+         handlers' = statement.case-functions
+         loop i' = 0; statement.case-function-count; i++ {
             output{"case "}
-            v[i].cvar.write()
+            handlers[i].cvar.write()
             output{":;\n"}
-            func.func-idx = v[i].func
-            'expr-i.write-func(e)
+            func.function-index = handlers[i].func
+            'expr-i.write-func(node)
             output{";\nbreak;\n"}
          }
       }
    }
    process-switch(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-switch = stmt
-      if .switch-stack-c >= #switch-limit {
+      statement'stmt-switch = stmt
+      if .switch-depth >= #switch-limit {
          'c1.stdout{"More than " #switch-limit " nested 'switch' statements. Split the inner cases into a function.\n"}
          return
       }
-      .switch-stack-v[.switch-stack-c++] = s
-      if !s.expr.value(1, false, s.val) {
+      .switch-stack[.switch-depth++] = statement
+      if !statement.expr.value(1, false, statement.val) {
          return
       }
-      if s.val.type == #nil {
+      if statement.val.type == #nil {
          'c1.stdout{"'switch' needs a value. The expression has no type.\n"}
          return
       }
-      if s.cases != #nil {
-         type' = s.val.type.ptr()
+      if statement.cases != #nil {
+         type' = statement.val.type.ptr()
          if type.def != #enum {
-            'c1.stdout{"A 'switch' with @case requires an enum, got " type-name(s.val.type) ".\n"}
+            'c1.stdout{"A 'switch' with @case requires an enum, got " type-name(statement.val.type) ".\n"}
             return
          }
-         e'expr-func = s.cases.ptr()
-         func-name' = e.func-name
-         f' = .ctx-func.at.ptr()
-         case-c' = 0
-         case-cap' = 0
-         case-v'func[] = null
-         loop i' = 0; f.func-c; i++ {
-            func-i' = f.func-v[i]
-            func' = func-i.ptr()
-            if (func.flags & #case) != #0 {
-               if func.cas == func-name {
-                  ci' = case-c++
-                  if case-cap <= case-c {
-                     old-cap' = case-cap
-                     grow(case-cap, case-c)
-                     realloc(case-v, case-cap, old-cap)
-                  }
-                  case-v[ci] = func-i
-               }
-            }
-         }
-         if case-c > 0 {
-            if !'expr-i.process-case-func(s.cases.ptr(), case-v[0]) { return }
-            func-name-str' = func-name.str()
-            func-name-len' = func-name.len()
-            s.case-func-c = case-c
-            quick-alloc-arr(s.case-func-v, case-c)
-            func-v' = s.case-func-v
-            loop i' = 0; case-c; i++ {
-               func-i' = case-v[i]
-               func' = func-i.ptr()
-               func-name2' = func.decl.name
-               cvar-name-str'char[] = &func-name2.str()[func-name-len + 1]
-               cvar-name-len' = func-name2.len() - (func-name-len + 1)
-               found-id' = 'id#nil
-               loop j' = 'id(0); .id-c; j++ {
-                  if (&&, j.len() == cvar-name-len, 'c.memcmp(j.str(), cvar-name-str, cvar-name-len) == 0) {
-                     found-id = j
-                     break
-                  }
-               }
-               if found-id == #nil {
-                  'c1.stdout{func.file '': func.begin-row '': func.begin-col ": Missing @case function for enum constant '#" cvar-name-str "'\n"}
-                  return
-               }
-               found-cvar' = 'cvar#nil
-               loop j' = 0; type.cvar-c; j++ {
-                  cvar-i' = type.cvar-v[j]
-                  cvar' = cvar-i.ptr()
-                  if cvar.decl.name == found-id {
-                     found-cvar = cvar-i
-                     break
-                  }
-               }
-               if found-cvar == #nil {
-                  'c1.stdout{func.file '': func.begin-row '': func.begin-col ": Missing @case function for enum constant '#" cvar-name-str "'\n"}
-                  return
-               }
-               if !found-cvar.process() { return }
-               func-i.process-later()
-               func-v[i].cvar = found-cvar
-               func-v[i].func = func-i
-            }
-            'c.free(case-v)
-         }
+         ok = bind-cases(statement)
+         return
       }
       ok = true
    }
    write-case(stmt'stmt) @case.write() @inline {
-      s'stmt-case = stmt
-      loop i' = 0; s.expr-c; i++ {
+      statement'stmt-case = stmt
+      loop i' = 0; statement.expression-count; i++ {
          output{"case "}
-         s.expr-v[i].expr.write-value(s.expr-v[i].val)
+         statement.expressions[i].expr.write-value(statement.expressions[i].val)
          output{":;\n"}
       }
-      .case-stack-v[.case-stack-c++].cas = s
+      .case-stack[.case-depth++].cas = statement
    }
    process-case(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-case = stmt
-      switc' = .switch-stack-v[.switch-stack-c - 1]
+      statement'stmt-case = stmt
+      switc' = .switch-stack[.switch-depth - 1]
       if switc.val.type != #nil {
          type-i' = switc.val.type
          type' = type-i.ptr()
          if type.def == #enum {
-            loop i' = 0; s.expr-c; i++ {
-               e-i' = s.expr-v[i].expr
-               e' = e-i.ptr()
-               if e.type == #cvar {
-                  e2'expr-cvar = e
+            loop i' = 0; statement.expression-count; i++ {
+               e-i' = statement.expressions[i].expr
+               node' = e-i.ptr()
+               if node.type == #cvar {
+                  e2'expr-cvar = node
                   if e2.at == #nil {
                      e2.try = type-i
                   }
@@ -207,53 +144,88 @@ using 'stmt {
             }
          }
       }
-      loop i' = 0; s.expr-c; i++ {
-         e-i' = s.expr-v[i].expr
-         if !e-i.value(1, true, s.expr-v[i].val) {
+      loop i' = 0; statement.expression-count; i++ {
+         e-i' = statement.expressions[i].expr
+         if !e-i.value(1, true, statement.expressions[i].val) {
             return
          }
       }
       ok = true
    }
    write-case-end(stmt'stmt) @case.write() @inline {
-      s'stmt-case-end = stmt
-      cas' = .case-stack-v[.case-stack-c -= 1].cas
+      statement'stmt-case-end = stmt
+      cas' = .case-stack[.case-depth -= 1].cas
       if !cas.fall-through {
          output{"break;\n"}
       }
    }
    process-case-end(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-case-end = stmt
+      statement'stmt-case-end = stmt
       ok = true
    }
    write-default(stmt'stmt) @case.write() @inline {
-      s'stmt-default = stmt
+      statement'stmt-default = stmt
       output{"default:;\n"}
-      .case-stack-v[.case-stack-c++].defaul = s
+      .case-stack[.case-depth++].defaul = statement
    }
    process-default(stmt'stmt, ok'bool&) @case.process() @inline {
       ok = true
    }
    write-default-end(stmt'stmt) @case.write() @inline {
-      s'stmt-default-end = stmt
-      defaul' = .case-stack-v[.case-stack-c -= 1].defaul
+      statement'stmt-default-end = stmt
+      defaul' = .case-stack[.case-depth -= 1].defaul
       if !defaul.fall-through {
          output{"break;\n"}
       }
    }
    process-default-end(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-default-end = stmt
+      statement'stmt-default-end = stmt
       ok = true
    }
    write-switch-end(stmt'stmt) @case.write() @inline {
-      s'stmt-switch-end = stmt
+      statement'stmt-switch-end = stmt
       output{"}\n"}
    }
    process-switch-end(stmt'stmt, ok'bool&) @case.process() @inline {
-      .switch-stack-c -= 1
-      s'stmt-switch-end = stmt
+      .switch-depth -= 1
+      statement'stmt-switch-end = stmt
       ok = true
    }
+}
+// A @case handler is named prefix-constant. The suffix already lives
+// in the image, so it can be interned without allocating a substring.
+// Keep the dispatch list in source order for deterministic C output.
+bind-cases(statement'stmt-switch)'bool {
+   call'expr-func = statement.cases.ptr()
+   scope' = .current-function.at.ptr()
+   prefix' = call.func-name
+   capacity' = 'u32(0)
+   loop i' = 0; scope.function-count; i++ {
+      function-id' = scope.function-list[i]
+      function' = function-id.ptr()
+      if ((function.flags & #case) == #0) || (function.cas != prefix) { continue }
+      if statement.case-function-count == 0 {
+         if !'expr-i.process-case-func(statement.cases.ptr(), function-id) { return false }
+      }
+      name' = function.decl.name
+      start' = prefix.len() + 1
+      suffix'char[] = &name.str()[start]
+      constant-name' = id-add(name.len() - start, suffix)
+      constant' = 'cvar(.constants-by-name.lookup(statement.val.type, constant-name, false, false))
+      if constant == #nil {
+         'c1.stdout{function.file '': function.begin-row '': function.begin-col ": Missing @case function for enum constant '#" suffix "'\n"}
+         return false
+      }
+      if !constant.process() || !function-id.process-later() { return false }
+      index' = statement.case-function-count++
+      if index == capacity {
+         capacity = grow(index + 1)
+         resize-array(statement.case-functions, capacity)
+      }
+      statement.case-functions[index].cvar = constant
+      statement.case-functions[index].func = function-id
+   }
+   return true
 }
 struct 'stmt-switch-case-func[
    cvar'cvar,
@@ -262,14 +234,14 @@ struct 'stmt-switch-case-func[
 struct 'stmt-switch-end[
    base'stmt.,
 ]
-switch-expr-c'u32
-switch-expr-cap'u32
-switch-expr-v'expr-i[]
+switch-expression-count'u32
+switch-expression-capacity'u32
+switch-expressions'expr-i[]
 struct 'stmt-case[
    base'stmt.,
    fall-through'bool,
-   expr-c'u32,
-   expr-v'stmt-case-item.[1],
+   expression-count'u32,
+   expressions'stmt-case-item.[1],
 ]
 struct 'stmt-case-end[
    base'stmt.,

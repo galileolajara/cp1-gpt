@@ -1,0 +1,196 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+string-bytes'u32
+cm1-string-count'u32
+string-offsets'u32[#string-limit]
+string-lengths'u32[#string-limit]
+// Store index + 1 in each bucket. Clear only buckets that were used
+// by the last job, including when a failed compilation is retried.
+#string-bucket-count = 65536
+string-head'u32[#string-bucket-count]
+string-next'u32[#string-limit]
+used-buckets'u16[#string-bucket-count]
+used-bucket-count'u32
+reset-strings() {
+   loop i' = 0; .used-bucket-count; i++ { .string-head[.used-buckets[i]] = 0 }
+   .used-bucket-count = 0
+   .cm1-string-count = 0
+   .string-bytes = 0
+}
+cm1-string-put(pos'u32&, value'u32, location'line-info) {
+   if pos >= (#cm1-string-byte-limit - 1) {
+      'c1.stdout{location ": String literal storage limit exceeded\n"}
+      reject()
+   }
+   .cm1-bytecode.str[pos++] = 'char(value)
+}
+
+// Decode directly into the unused end of the pool. On a hit the cursor
+// stays put and the next literal overwrites the temporary candidate.
+// Compare the full byte sequence because C strings can contain embedded NULs.
+cm1-string-intern-candidate(start'u32, pos'u32, location'line-info, out-len'u32&)'u32 {
+   length' = pos - start
+   out-len = length
+   candidate'char[] = &.cm1-bytecode.str[start]
+   bucket' = crc32c(0, candidate, length) & (#string-bucket-count - 1)
+   link' = .string-head[bucket]
+   loop link != 0 {
+      index' = link - 1
+      offset' = .string-offsets[index]
+      if (length == .string-lengths[index]) && ('c.memcmp(&.cm1-bytecode.str[offset], candidate, length) == 0) {
+         return offset
+      }
+      link = .string-next[index]
+   }
+   if .cm1-string-count == #string-limit {
+      'c1.stdout{location ": Too many unique string literals (limit " #string-limit ")\n"}
+      reject()
+   }
+   index' = .cm1-string-count++
+   if .string-head[bucket] == 0 { .used-buckets[.used-bucket-count++] = bucket }
+   .string-next[index] = .string-head[bucket]
+   .string-head[bucket] = index + 1
+   .string-offsets[index] = start
+   .string-lengths[index] = length
+   .cm1-bytecode.str[pos] = 0
+   .string-bytes = pos + 1
+   return start
+}
+cm1-string-intern-decoded(decoded'char @const[], len'u32, location'line-info, out-len'u32&)'u32 {
+   start' = .string-bytes
+   pos' = start
+   loop i' = 0; len; i++ {
+      cm1-string-put(pos, 'u8(decoded[i]), location)
+   }
+   return cm1-string-intern-candidate(start, pos, location, out-len)
+}
+cm1-string-intern-printf-text(decoded'char @const[], len'u32, location'line-info, out-len'u32&)'u32 {
+   start' = .string-bytes
+   pos' = start
+   loop i' = 0; i < len; i++ {
+      c'char = decoded[i]
+      if (&&, c == ''%, (i + 1) < len, decoded[i + 1] == ''%) { i++ }
+      cm1-string-put(pos, 'u8(c), location)
+   }
+   return cm1-string-intern-candidate(start, pos, location, out-len)
+}
+cm1-string-decode(raw'char @const[], raw-len'u32, location'line-info, pos'u32&) {
+   if (||, raw-len < 2, raw[0] != 'char(34), raw[raw-len - 1] != 'char(34)) {
+      'c1.stdout{location ": Invalid string literal\n"}
+      reject()
+   }
+   end' = raw-len - 1
+   loop i' = 1; i < end; {
+      c'u8 = 'u8(raw[i++])
+      if c != 92 {
+         cm1-string-put(pos, c, location)
+         continue
+      }
+      if i == end {
+         'c1.stdout{location ": Incomplete escape sequence in string literal\n"}
+         reject()
+      }
+      escaped'u8 = 'u8(raw[i++])
+      if escaped == ''a {
+         cm1-string-put(pos, 7, location)
+      } elif escaped == ''b {
+         cm1-string-put(pos, 8, location)
+      } elif escaped == ''f {
+         cm1-string-put(pos, 12, location)
+      } elif escaped == ''n {
+         cm1-string-put(pos, 10, location)
+      } elif escaped == ''r {
+         cm1-string-put(pos, 13, location)
+      } elif escaped == ''t {
+         cm1-string-put(pos, 9, location)
+      } elif escaped == ''v {
+         cm1-string-put(pos, 11, location)
+      } elif (||, escaped == 34, escaped == 39, escaped == 63, escaped == 92) {
+         cm1-string-put(pos, escaped, location)
+      } elif (&&, escaped >= ''0, escaped <= ''7) {
+         value'u32 = escaped - ''0
+         digit-count' = 1
+         loop (&&, digit-count < 3, i < end) {
+            digit'u8 = 'u8(raw[i])
+            if (||, digit < ''0, digit > ''7) { break }
+            value = (value * 8) + (digit - ''0)
+            digit-count++
+            i++
+         }
+         if value > 255 {
+            'c1.stdout{location ": Octal escape is too large for a byte\n"}
+            reject()
+         }
+         cm1-string-put(pos, value, location)
+      } elif escaped == ''x {
+         if i == end {
+            'c1.stdout{location ": Hexadecimal escape requires at least one digit\n"}
+            reject()
+         }
+         value'u32 = 0
+         digit-count' = 0
+         loop i < end {
+            digit' = cm1-string-hex-value(raw[i])
+            if digit < 0 { break }
+            if value > ((255 - digit) / 16) {
+               'c1.stdout{location ": Hexadecimal escape is too large for a byte\n"}
+               reject()
+            }
+            value = (value * 16) + digit
+            digit-count++
+            i++
+         }
+         if digit-count == 0 {
+            'c1.stdout{location ": Hexadecimal escape requires at least one digit\n"}
+            reject()
+         }
+         cm1-string-put(pos, value, location)
+      } elif (||, escaped == ''u, escaped == ''U) {
+         hex-digits' = 4
+         if escaped == ''U { hex-digits = 8 }
+         if hex-digits > (end - i) {
+            'c1.stdout{location ": Incomplete universal character escape\n"}
+            reject()
+         }
+         codepoint'u32 = 0
+         loop j' = 0; hex-digits; j++ {
+            digit' = cm1-string-hex-value(raw[i++])
+            if digit < 0 {
+               'c1.stdout{location ": Invalid universal character escape\n"}
+               reject()
+            }
+            codepoint = (codepoint * 16) + digit
+         }
+         if (||, codepoint > 0x10ffff, (&&, codepoint >= 0xd800, codepoint <= 0xdfff)) {
+            'c1.stdout{location ": Invalid Unicode code point in string literal\n"}
+            reject()
+         }
+         if codepoint <= 0x7f {
+            cm1-string-put(pos, codepoint, location)
+         } elif codepoint <= 0x7ff {
+            cm1-string-put(pos, 0xc0 | (codepoint >> 6), location)
+            cm1-string-put(pos, 0x80 | (codepoint & 0x3f), location)
+         } elif codepoint <= 0xffff {
+            cm1-string-put(pos, 0xe0 | (codepoint >> 12), location)
+            cm1-string-put(pos, 0x80 | ((codepoint >> 6) & 0x3f), location)
+            cm1-string-put(pos, 0x80 | (codepoint & 0x3f), location)
+         } else {
+            cm1-string-put(pos, 0xf0 | (codepoint >> 18), location)
+            cm1-string-put(pos, 0x80 | ((codepoint >> 12) & 0x3f), location)
+            cm1-string-put(pos, 0x80 | ((codepoint >> 6) & 0x3f), location)
+            cm1-string-put(pos, 0x80 | (codepoint & 0x3f), location)
+         }
+      } else {
+         'c1.stdout{location ": Unsupported escape sequence in string literal\n"}
+         reject()
+      }
+   }
+}
+cm1-string-intern(raw'char @const[], raw-len'u32, location'line-info, out-len'u32&)'u32 {
+   start' = .string-bytes
+   pos' = start
+   cm1-string-decode(raw, raw-len, location, pos)
+   return cm1-string-intern-candidate(start, pos, location, out-len)
+}
+}

@@ -1,0 +1,164 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+emit-inc-dec(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-inc-dec = node
+   destination' = expr.expr
+   mode'u8 = 0
+   if expr.increment {
+      mode = 1
+   }
+   if expr.prefix {
+      mode += 2
+   }
+   switch destination.type {
+      case #var {
+         destination-value'expr-var = destination
+         variable-index' = destination-value.variable-index
+         if destination-value.global {
+            gvar' = .globals[variable-index]
+            type' = gvar.resolved-type
+            if (||, gvar.dimension-count != 0, gvar.resolved-depth != #0, !type.is-arithmetic()) {
+               'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+               reject()
+            }
+            bc-op(#gvar-push)
+            bc-n32(variable-index)
+            bc-zero()
+            if type.is-integer() {
+               bc-op(#mem-inc-dec-int)
+            } else {
+               bc-op(#mem-inc-dec-float)
+            }
+            bc-inc-dec-arg(mode, type)
+            result-depth = #0
+            stack-depth = #0
+            return type
+         } else {
+            lvar' = .locals[variable-index]
+            type' = lvar.resolved-type
+            if lvar.dimension-count != 0 {
+               'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+               reject()
+            }
+            if lvar.address-taken {
+               bc-op(#lvar-push)
+               bc-n16(variable-index)
+               bc-zero()
+               if lvar.resolved-depth != #0 {
+                  element-size' = type-storage-size(
+                     type, lvar.resolved-depth - 'stars(1), node.info)
+                  bc-push-usz(element-size)
+                  bc-op(#mem-inc-dec-ptr)
+                  bc-n8(mode)
+                  result-depth = lvar.resolved-depth
+                  stack-depth = lvar.resolved-depth
+                  return type
+               }
+               if !type.is-arithmetic() {
+                  'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+                  reject()
+               }
+               if type.is-integer() {
+                  bc-op(#mem-inc-dec-int)
+               } else {
+                  bc-op(#mem-inc-dec-float)
+               }
+               bc-inc-dec-arg(mode, type)
+               result-depth = #0
+               stack-depth = #0
+               return type
+            }
+            if lvar.resolved-depth != #0 {
+               element-size' = type-storage-size(
+                  type, lvar.resolved-depth - 'stars(1), node.info)
+               if !expr.prefix {
+                  // Preserve the old pointer as the postfix result.
+                  bc-op(#lvar-push)
+                  bc-n16(variable-index)
+               }
+               bc-op(#lvar-push)
+               bc-n16(variable-index)
+               bc-push-usz(element-size)
+               if expr.increment {
+                  bc-op(#addr-add)
+               } else {
+                  bc-op(#addr-sub)
+               }
+               bc-op(#lvar-set)
+               bc-n16(variable-index)
+               if !expr.prefix { bc-op(#pop) }
+               result-depth = lvar.resolved-depth
+               stack-depth = lvar.resolved-depth
+               return type
+            }
+            if !type.is-arithmetic() {
+               'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+               reject()
+            }
+            if type.is-integer() {
+               bc-op(#lvar-inc-dec-int)
+            } else {
+               bc-op(#lvar-inc-dec-float)
+            }
+            bc-n16(variable-index)
+            bc-inc-dec-arg(mode, type)
+            result-depth = #0
+            stack-depth = #0
+            return type
+         }
+      }
+      case #field {
+         destination-value'expr-field = destination
+         obj-type' = destination-value.obj.output(object-depth?, object-stack-depth?)
+         check-member(destination.info, obj-type, object-depth, destination-value.field-name, destination-value.arrow)
+         fields' = obj-type.fields
+         field-name' = destination-value.field-name
+         loop i' = 0; obj-type.field-count; i++ {
+            field' = fields[i]
+            if field.name == field-name {
+               field-type' = field.resolved-type
+               if (||, field.dimension-count != 0, field.resolved-depth != #0, !field-type.is-arithmetic()) {
+                  'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+                  reject()
+               }
+               bc-push-i32(field.offset)
+               if field-type.is-integer() {
+                  bc-op(#mem-inc-dec-int)
+               } else {
+                  bc-op(#mem-inc-dec-float)
+               }
+               bc-inc-dec-arg(mode, field-type)
+               result-depth = #0
+               stack-depth = #0
+               return field-type
+            }
+         }
+         unknown-member(destination.info, obj-type, field-name)
+      }
+      case #index {
+         destination-value'expr-index = destination
+         type' = expr-index-address(destination-value, pointer-depth?)
+         if (||, pointer-depth != #0, !type.is-arithmetic()) {
+            'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+            reject()
+         }
+         bc-zero()
+         if type.is-integer() {
+            bc-op(#mem-inc-dec-int)
+         } else {
+            bc-op(#mem-inc-dec-float)
+         }
+         bc-inc-dec-arg(mode, type)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
+      default {
+         'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+         reject()
+      }
+   }
+   return null
+}
+}

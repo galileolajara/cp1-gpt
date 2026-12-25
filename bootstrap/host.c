@@ -1,4 +1,4 @@
-#define GP_BUILD_CRC32C 0x4f3d74bcu
+#define GP_BUILD_CRC32C 0x8359c80du
 #include "src/returns.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -83,7 +83,7 @@ struct _Tengine_Tspan _Tengine_Gbytecode;
 struct _Tengine_Tspan _Tengine_Gstrings;
 uint32_t _Tengine_Gdepth;
 uint32_t _Tengine_Gtemplate_key;
-uint8_t _Tengine_Ginc_c;
+uint8_t _Tengine_Ginclude_path_count;
 char* _Tengine_Gdeps;
 struct _Tengine_Tjob _Tengine_Gjobs[_Tengine_Cdepth_limit];
 size_t _Tengine_Gused;
@@ -96,7 +96,7 @@ size_t _Tengine_Gimage_limit;
 struct _Tengine_Tspan _Tengine_Gheader;
 struct _Tengine_Tspan _Tengine_Gbody;
 void* _Tengine_Gglobals[65536];
-uint32_t _Tengine_Gglobal_c;
+uint32_t _Tengine_Gglobal_count;
 _Tengine_Tbuiltin _Tengine_Gbindings[_Tengine_Tbuiltin_Ccount];
 size_t _Tengine_Gresult_len;
 char* _Tengine_Gresult;
@@ -171,7 +171,7 @@ char* gp_directory(bool _Lcm1_0);
 bool gp_backend(char** _Lpaths_0, uint16_t _Lcount_1, char** _Ldefines_2, uint16_t _Ldefs_3, bool _Lwatermark_4, bool _Lall_5, char* _Ldebug_6, char* _Lcomment_7, char* _Lkeyword_8, bool _Lnative_9);
 void _Tengine_Fsave_3(char* _Lpath_0, void* _Ldata_1, size_t _Lsize_2);
 char* _Tengine_Fclone_1(char* _Ls_0);
-void gp_cm1_build(char* _Lpath_0, bool _Lbytecode_1, char** _Lnames_2, uint32_t _Lcount_3, char** _Linc_4, uint8_t _Linc_c_5, char** _Ldefs_6, uint8_t _Ldef_c_7);
+void gp_cm1_build(char* _Lpath_0, bool _Lbytecode_1, char** _Lnames_2, uint32_t _Lcount_3, char** _Linc_4, uint8_t _Linclude_path_count_5, char** _Ldefs_6, uint8_t _Ldefine_count_7);
 void _Tengine_Fpublish_5(char* _Lpath_0, void* _Ldata_1, size_t _Lsize_2, void* _Lextra_3, size_t _Lextra_size_4);
 bool _Tengine_Fwrite_all_3(_Tposix_Tfd _Lfd_0, uint8_t* _Ldata_1, size_t _Llen_2);
 void _Tengine_Fio_error_2(char* _Laction_0, int _Lcode_1);
@@ -202,7 +202,7 @@ _Tengine_Gstrings._Mlen = _Lsize_3;
 void gp_dispatch(int _Ltool_0, int _Ln_1, char** _Largs_2) {
 _Tengine_Gdepth = 0;
 _Tengine_Gtemplate_key = _Tengine_Fbuild_crc32c_0();
-_Tengine_Ginc_c = 0;
+_Tengine_Ginclude_path_count = 0;
 _Tengine_Gdeps = NULL;
 _Tlibc_Fmemset_arr_2(_Tengine_Gjobs, _Tengine_Cdepth_limit);
 if(_Ltool_0 == 0) {
@@ -384,10 +384,10 @@ if(_Li_0 >= 65536) {
 GP_RETURN((void)0, gp_fail,"Template exceeds the limit of 65536 global variables");
 }
 _Tengine_Gglobals[_Li_0] = GP_VALUE((void)0, gp_alloc,_Lsize_1);
-_Tengine_Gglobal_c = (_Li_0 + 1);
+_Tengine_Gglobal_count = (_Li_0 + 1);
 }
 void* gp_cell(uint16_t _Li_0) {
-if(_Li_0 >= _Tengine_Gglobal_c) {
+if(_Li_0 >= _Tengine_Gglobal_count) {
 GP_RETURN(0, gp_fail,"Invalid CM1 global index");
 }
 void* ret_30_7 = _Tengine_Gglobals[_Li_0];
@@ -742,7 +742,7 @@ continue_1:;
 break_1:;
 GP_TRY((void)0, _Tengine_Fadd_include_1,gp_directory(true));
 gp_location(_Largs_1[0], 1, 1);
-GP_TRY((void)0, gp_cm1_build,_Largs_1[0], _Lmode_6, _Lnames_4, _Lcount_5, _Tengine_Gincludes, _Tengine_Ginc_c, _Ldefs_11, _Ldc_12);
+GP_TRY((void)0, gp_cm1_build,_Largs_1[0], _Lmode_6, _Lnames_4, _Lcount_5, _Tengine_Gincludes, _Tengine_Ginclude_path_count, _Ldefs_11, _Ldc_12);
 GP_TRY((void)0, _Tengine_Fsave_3,_Largs_1[2], _Tengine_Gc_code._Mdata, _Tengine_Gc_code._Mlen);
 GP_TRY((void)0, _Tengine_Fpublish_5,_Largs_1[3], _Tengine_Gbytecode._Mdata, _Tengine_Gbytecode._Mlen, _Tengine_Gstrings._Mdata, _Tengine_Gstrings._Mlen);
 }
@@ -826,7 +826,7 @@ _Lfd_3 = ((_Tposix_Tfd)(_Tposix_Fopen_2(_Lpath_0, O_RDONLY)));
 if(((_Lfd_3 == _Tposix_Tfd_Cnil) && _Lsearch_2)) {
 int32_t _Li_5;
 _Li_5 = ((int32_t)(0));
-for(int i = _Tengine_Ginc_c; i > 0; ) {
+for(int i = _Tengine_Ginclude_path_count; i > 0; ) {
 i --;
 char* _Ldir_6;
 size_t _Ln_7;
@@ -1198,10 +1198,10 @@ void _Tengine_Fadd_include_1(char* _Lpath_0) {
 if(_Lpath_0[0] == '\000') {
 GP_RETURN((void)0, gp_fail,"Missing directory after -I");
 }
-if(_Tengine_Ginc_c == _Tengine_Cinclude_limit) {
+if(_Tengine_Ginclude_path_count == _Tengine_Cinclude_limit) {
 GP_RETURN((void)0, gp_fail,"Include directory limit reached (64 including the standard library)");
 }
-_Tengine_Gincludes[_Tengine_Ginc_c++] = _Lpath_0;
+_Tengine_Gincludes[_Tengine_Ginclude_path_count++] = _Lpath_0;
 }
 void _Tengine_Fsave_3(char* _Lpath_0, void* _Ldata_1, size_t _Lsize_2) {
 GP_TRY((void)0, _Tengine_Fpublish_5,_Lpath_0, _Ldata_1, _Lsize_2, NULL, 0);
@@ -1290,7 +1290,7 @@ _Li_0++;
 }
 break_0:;
 _Tengine_Gdefinitions = NULL;
-_Tengine_Gglobal_c = 0;
+_Tengine_Gglobal_count = 0;
 _Tengine_Gresult_cap = 4096;
 _Tengine_Gresult = GP_VALUE((void)0, _Tengine_Freserve_1,_Tengine_Gresult_cap);
 _Tengine_Gresult_len = 0;

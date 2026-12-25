@@ -1,0 +1,27 @@
+enum 'op[#add, #sub, #mul, #div]'u8
+enum 'step[#zero, #one]'u8 {
+   from(number'i32)'step @overload-get { return 'step(number) }
+}
+enum 'score[#zero, #one]'u8 {
+   cp1-name(score'this)'char[] @cp1-name
+   exact(score'this, number'i32, op'op)'score @overload-math {
+      return 'score('i32(score) + number)
+   }
+   // Declared last, so the search encounters this conversion first.
+   converted(score'this, number'step, op'op)'score @overload-math {
+      return 'score(10)
+   }
+}
+enum 'counter[#zero, #one]'u8 {
+   converted(count'this, amount'step, op'op)'counter @overload-math {
+      return 'counter('i32(count) + 'i32(amount))
+   }
+}
+main()'cint {
+   value'score = #one
+   count'counter = #one
+   if 'i32(value + 2 + 3) != 6 { return 1 }
+   if 'i32(count + 2) != 3 { return 2 }
+   if value.cp1-name()[0] != ''o { return 3 }
+   return 0
+}

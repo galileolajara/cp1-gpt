@@ -1,183 +1,103 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'compare[#eq, #not-eq, #lt, #le, #gt, #ge]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   spelling(operator'this)'char[] {
+      switch operator {
+         case #eq { return "==" }
+         case #not-eq { return "!=" }
+         case #lt { return "<" }
+         case #le { return "<=" }
+         case #gt { return ">" }
+         case #ge { return ">=" }
+      }
+      return "?"
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'compare(r.n1())
+   symbol(operator'this)'id {
+      switch operator {
+         case #eq { return .id-eq }
+         case #not-eq { return .id-ne }
+         case #lt { return .id-lt }
+         case #le { return .id-le }
+         case #gt { return .id-gt }
+         case #ge { return .id-ge }
+      }
+      return #nil
+   }
+   wr(comparison'this, writer'wtr) @inline {
+      writer.n1('base(comparison))
+   }
+   rd(comparison'this&, reader'rdr) @inline {
+      comparison = 'compare(reader.n1())
    }
 }
 using 'expr-i {
-   wr-compare(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-compare = expr
-      e.left.wr(w, header)
-      e.right.wr(w, header)
-      e.type.wr(w)
+   wr-compare(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      comparison'expr-compare = expr
+      comparison.left.wr(writer, header)
+      comparison.right.wr(writer, header)
+      comparison.type.wr(writer)
    }
-   rd-compare(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      e'expr-compare
-      quick-alloc-one(e)
-      e-idx.set(e.base, #compare)
-      e.left.rd(r)
-      e.right.rd(r)
-      e.type.rd(r)
+   rd-compare(index'expr-i, reader'rdr) @case.rd() @inline {
+      comparison'expr-compare
+      quick-alloc-one(comparison)
+      index.set(comparison.base, #compare)
+      comparison.left.rd(reader)
+      comparison.right.rd(reader)
+      comparison.type.rd(reader)
    }
    write-compare(expr'expr) @case.write() @inline {
-      e'expr-compare = expr
-      e.left.write-value(e.left-val)
-      if e.is-overload { return }
-      switch e.type {
-         case #eq { output{" == "} }
-         case #not-eq { output{" != "} }
-         case #lt { output{" < "} }
-         case #le { output{" <= "} }
-         case #gt { output{" > "} }
-         case #ge { output{" >= "} }
-      }
-      e.right.write-value(e.right-val)
+      comparison'expr-compare = expr
+      comparison.left.write-value(comparison.left-value)
+      if comparison.is-overload { return }
+      output{" " comparison.type.spelling() " "}
+      comparison.right.write-value(comparison.right-value)
    }
-   value-compare(e'this, ref'i8, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      expr'expr-compare = e.ptr()
+   value-compare(comparison'this, ref'i8, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      expr'expr-compare = comparison.ptr()
       if expr.is-overload {
-         ok = expr.left.value(ref, paren, v)
+         ok = expr.left.value(ref, paren, result)
          return
       }
-      v.type = basic-type(#bool)
-      v.info.init()
-      v.info.array-c = 0
-      v.info.ref-v[0] = ''\0
-      v.info.star-c = 0
-      v.ref = 1
-      v.paren = paren
+      result.type = basic-type(#bool)
+      result.info.init()
+      result.info.array-count = 0
+      result.info.references[0] = ''\0
+      result.info.pointer-count = 0
+      result.ref = 1
+      result.paren = paren
       ok = true
    }
    type-compare(expr'expr, at'at&) @case.type() @inline {
-      e'expr-compare = expr
-      if e.is-overload {
-         at = e.left.type()
+      comparison'expr-compare = expr
+      if comparison.is-overload {
+         at = comparison.left.type()
          return
       }
       at = basic-type(#bool)
    }
    process-compare(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-compare = expr
-      left-type' = e.left.type()
+      comparison'expr-compare = expr
+      left-type' = comparison.left.type()
       if left-type == #nil {
          'c1.stdout{"The left operand of this comparison has no value. Check the return type of the expression.\n"}
          return
       }
-      left-type-ptr' = left-type.ptr()
-      e.right.try-deduce(left-type)
-      if left-type-ptr.def == #enum {
-         en' = left-type-ptr.decl.enumm.ptr()
-         f-idx' = en.overload-compare-last
-         if f-idx != #nil {
-            e-right-type' = e.right.type()
-            f' = f-idx.ptr()
-            loop {
-               if f.farg-v[1].decl.type == e-right-type {
-                  e-method' = 'expr-i.alloc()
-                  group-v'u8[1]
-                  group-v[0] = 2
-                  carg-v'expr-i[2]
-                  carg-v[0] = e.right
-                  e-cvar' = 'expr-i.alloc()
-                  id-op'
-                  switch e.type {
-                     case #eq { id-op = .id-eq }
-                     case #not-eq { id-op = .id-ne }
-                     case #gt { id-op = .id-gt }
-                     case #ge { id-op = .id-ge }
-                     case #lt { id-op = .id-lt }
-                     case #le { id-op = .id-le }
-                  }
-                  set-cvar(e-cvar, #nil, id-op)
-                  carg-v[1] = e-cvar
-                  set-method(e-method, e.left, f.decl.name, false, 1, group-v, 2, carg-v)
-                  e.left = e-method
-                  e.is-overload = true
-                  if !e.left.value(1, true, e.left-val) {
-                     return
-                  }
-                  ok = true
-                  return
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
-            f-idx = en.overload-compare-last
-            f = f-idx.ptr()
-            loop {
-               en2' = f.farg-v[1].decl.type.ptr().decl.enumm.ptr()
-               f2-idx' = en2.overload-get-last
-               if f2-idx != #nil {
-                  f2' = f2-idx.ptr()
-                  loop {
-                     if f2.farg-v[0].decl.type == e-right-type {
-                        e-func' = 'expr-i.alloc()
-                        group-v'u8[1]
-                        group-v[0] = 1
-                        carg-v'expr-i[1]
-                        carg-v[0] = e.right
-                        set-func(e-func, f2.at, f2.decl.name, false, 1, group-v, 1, carg-v)
-                        if true {
-                           e-method' = 'expr-i.alloc()
-                           group-v2'u8[1]
-                           group-v2[0] = 2
-                           carg-v2'expr-i[2]
-                           carg-v2[0] = e-func
-                           e-cvar' = 'expr-i.alloc()
-                           id-op'
-                           switch e.type {
-                              case #eq { id-op = .id-eq }
-                              case #not-eq { id-op = .id-ne }
-                              case #gt { id-op = .id-gt }
-                              case #ge { id-op = .id-ge }
-                              case #lt { id-op = .id-lt }
-                              case #le { id-op = .id-le }
-                           }
-                           set-cvar(e-cvar, #nil, id-op)
-                           carg-v2[1] = e-cvar
-                           set-method(e-method, e.left, f.decl.name, false, 1, group-v2, 2, carg-v2)
-                           e.left = e-method
-                           e.is-overload = true
-                        }
-                        if !e.left.value(1, true, e.left-val) {
-                           return
-                        }
-                        ok = true
-                        return
-                     }
-                     f2-idx = f2.list1-prev
-                     if f2-idx == #nil { break }
-                     f2 = f2-idx.ptr()
-                  }
-               }
-               f-idx = f.list1-prev
-               if f-idx == #nil { break }
-               f = f-idx.ptr()
-            }
-         }
-      }
-      if !e.left.value(1, true, e.left-val) {
+      comparison.right.try-deduce(left-type)
+      call' = binary-operator(#compare, left-type, comparison.left, comparison.right, comparison.type.symbol(), false)
+      if call != #nil {
+         comparison.left = call
+         comparison.is-overload = true
+         ok = call.value(1, true, comparison.left-value)
          return
       }
-      if !e.right.value(1, true, e.right-val) {
+      if !comparison.left.value(1, true, comparison.left-value) {
          return
       }
-      if !comparable(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), e.right-val.type, e.right-val.info.star-c + e.right-val.type.pointer()) {
-         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
-         switch e.type {
-            case #eq { 'c1.stdbuf{"=="} }
-            case #not-eq { 'c1.stdbuf{"!="} }
-            case #lt { 'c1.stdbuf{"<"} }
-            case #le { 'c1.stdbuf{"<="} }
-            case #gt { 'c1.stdbuf{">"} }
-            case #ge { 'c1.stdbuf{">="} }
-         }
-         operand-error(e.left-val, e.right-val)
+      if !comparison.right.value(1, true, comparison.right-value) {
+         return
+      }
+      if !comparable(comparison.left-value.type, comparison.left-value.info.pointer-count + comparison.left-value.type.pointer(), comparison.right-value.type, comparison.right-value.info.pointer-count + comparison.right-value.type.pointer()) {
+         operand-error(comparison.type.spelling(), comparison.left-value, comparison.right-value)
          return
       }
       ok = true

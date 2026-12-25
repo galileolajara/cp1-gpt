@@ -1,0 +1,183 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+// String expressions live outside cm1-data-mem so their bytecode operands can
+// be patched after the final string-pool position is known.
+#string-limit = 1024 * 1024
+struct 'expr-string[
+   base'expr.,
+   raw'char @const[],
+   raw-len'u32,
+   str-offset'u32,
+   str-len'u32,
+   bytecode-offset'u32[]
+]
+literal-expressions'expr-string.[#string-limit]
+literal-count'u32
+expr-discard-bytecode-depth'u32
+expr-string-alloc(location'line-info)'expr-string {
+   if .literal-count == #string-limit {
+      'c1.stdout{location ": Too many string literal expressions (limit " #string-limit ")\n"}
+      reject()
+   }
+   expr'expr-string = .literal-expressions[.literal-count++]
+   expr.base.info.copy-from(location)
+   expr.base.type = #string
+   expr.bytecode-offset = null
+   return expr
+}
+expr-string(raw'char @const[], raw-len'u32, location'line-info)'expr {
+   expr'expr-string = expr-string-alloc(location)
+   expr.raw = raw
+   expr.raw-len = raw-len
+   expr.str-offset = cm1-string-intern(raw, raw-len, location, expr.str-len)
+   return expr
+}
+expr-string-concat-begin(raw'char @const[], raw-len'u32, location'line-info)'u64 @process @real-name(cm1_act_expr_string_concat_begin) {
+   start' = .string-bytes
+   pos' = start
+   cm1-string-decode(raw, raw-len, location, pos)
+   return ('u64(start) << 32) | pos
+}
+expr-string-concat-append(state'u64, raw'char @const[], raw-len'u32,
+   location'line-info)'u64 @process @real-name(cm1_act_expr_string_concat_append) {
+   start' = 'u32(state >> 32)
+   pos' = 'u32(state)
+   cm1-string-decode(raw, raw-len, location, pos)
+   return ('u64(start) << 32) | pos
+}
+expr-string-concat-end(state'u64, location'line-info)'expr @process @real-name(cm1_act_expr_string_concat_end) {
+   start' = 'u32(state >> 32)
+   pos' = 'u32(state)
+   expr'expr-string = expr-string-alloc(location)
+   expr.raw = null
+   expr.raw-len = 0
+   expr.str-offset = cm1-string-intern-candidate(start, pos, location, expr.str-len)
+   return expr
+}
+expr-string-decoded(decoded'char @const[], len'u32, location'line-info)'expr {
+   expr'expr-string = expr-string-alloc(location)
+   expr.raw = null
+   expr.raw-len = 0
+   expr.str-offset = cm1-string-intern-decoded(decoded, len, location, expr.str-len)
+   return expr
+}
+expr-string-printf-text(decoded'char @const[], len'u32, location'line-info)'expr {
+   expr'expr-string = expr-string-alloc(location)
+   expr.raw = null
+   expr.raw-len = 0
+   expr.str-offset = cm1-string-intern-printf-text(decoded, len, location, expr.str-len)
+   return expr
+}
+expr-printf-helper-id(conversion'char, location'line-info)'id {
+   if (||, conversion == ''d, conversion == ''i) {
+      return id-get("cm1_printf_d", 12)
+   }
+   if conversion == ''u { return id-get("cm1_printf_u", 12) }
+   if conversion == ''o { return id-get("cm1_printf_o", 12) }
+   if (||, conversion == ''x, conversion == ''X) {
+      return id-get("cm1_printf_x", 12)
+   }
+   if (||, conversion == ''f, conversion == ''F,
+      conversion == ''e, conversion == ''E,
+      conversion == ''g, conversion == ''G,
+      conversion == ''a, conversion == ''A) {
+      return id-get("cm1_printf_f", 12)
+   }
+   if conversion == ''c { return id-get("cm1_printf_c", 12) }
+   if conversion == ''s { return id-get("cm1_printf_s", 12) }
+   if conversion == ''p { return id-get("cm1_printf_p", 12) }
+   'c1.stdout{location ": Unsupported printf conversion '%" conversion "'\n"}
+   reject()
+   return #nil
+}
+expr-printf(arguments'expr[], argument-count'u8, location'line-info)'expr {
+   if argument-count == 0 {
+      'c1.stdout{location ": printf requires a format string\n"}
+      reject()
+   }
+   format-base' = arguments[0]
+   if format-base.type != #string {
+      'c1.stdout{format-base ": printf format must be a string literal\n"}
+      reject()
+   }
+   format'expr-string = format-base
+   format-str'char @const[] = &.cm1-bytecode.str[format.str-offset]
+   format-len' = format.str-len
+   loop i' = 0; format-len; i++ {
+      if format-str[i] == ''\0 {
+         'c1.stdout{format-base ": Embedded null bytes are not supported in printf formats\n"}
+         reject()
+      }
+   }
+
+   current' = expr-call-fixed(id-get("cm1_printf_begin", 16), null, 0, location)
+   helper-arguments'expr[3]
+   argument-index' = 1
+   segment-begin' = 0
+   pos' = 0
+   loop pos < format-len {
+      if format-str[pos] != ''% {
+         pos++
+         continue
+      }
+      pos++
+      if (&&, pos < format-len, format-str[pos] == ''%) {
+         pos++
+         continue
+      }
+
+      loop pos < format-len {
+         c'char = format-str[pos]
+         if (||, c == ''-, c == ''+, c == '' , c == ''#, c == ''0, c == 39) {
+            pos++
+         } else { break }
+      }
+      if (&&, pos < format-len, format-str[pos] == ''*) {
+         'c1.stdout{format-base ": printf '*' width arguments are not supported\n"}
+         reject()
+      }
+      loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
+      if (&&, pos < format-len, format-str[pos] == ''.) {
+         pos++
+         if (&&, pos < format-len, format-str[pos] == ''*) {
+            'c1.stdout{format-base ": printf '*' precision arguments are not supported\n"}
+            reject()
+         }
+         loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
+      }
+      if (&&, pos < format-len, (||, format-str[pos] == ''h, format-str[pos] == ''l)) {
+         length-char'char = format-str[pos++]
+         if (&&, pos < format-len, format-str[pos] == length-char) { pos++ }
+      } elif (&&, pos < format-len,
+         (||, format-str[pos] == ''j, format-str[pos] == ''z,
+            format-str[pos] == ''t, format-str[pos] == ''L)) {
+         pos++
+      }
+      if pos == format-len {
+         'c1.stdout{format-base ": Incomplete printf conversion\n"}
+         reject()
+      }
+      conversion'char = format-str[pos++]
+      helper-id' = expr-printf-helper-id(conversion, format-base.info)
+      if argument-index == argument-count {
+         'c1.stdout{format-base ": Not enough printf arguments for the format string\n"}
+         reject()
+      }
+      helper-arguments[0] = current
+      helper-arguments[1] = expr-string-decoded(
+         &format-str[segment-begin], pos - segment-begin, format-base.info)
+      helper-arguments[2] = arguments[argument-index++]
+      current = expr-call-fixed(helper-id, helper-arguments, 3, location)
+      segment-begin = pos
+   }
+   if argument-index != argument-count {
+      'c1.stdout{format-base ": Too many printf arguments for the format string\n"}
+      reject()
+   }
+   helper-arguments[0] = current
+   helper-arguments[1] = expr-string-printf-text(
+      &format-str[segment-begin], format-len - segment-begin, format-base.info)
+   return expr-call-fixed(id-get("cm1_printf_end", 14), helper-arguments, 2, location)
+}
+}

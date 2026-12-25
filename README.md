@@ -62,6 +62,9 @@ temporary compiler. [prepare.py](prepare.py) runs the bundled Lemon generator
 and the installed re2c, then runs that compiler on the local CP1 sources. The
 resulting executables and library come from the newly generated code.
 All ordinary build products go under `build/`, `bin/` and `lib/`.
+During a rebuild, the linker writes `bin/cp1-compile.tmp`. A successful link
+renames it to `bin/cp1-compile` in the same directory. Other projects can
+keep invoking the previous compiler while the link runs or if it fails.
 
 * `make self-test` recompiles the sources with the compiler just built, then
   runs the suite against the rebuilt tools.
@@ -200,20 +203,26 @@ int main(void) {
   `@process` and `@real-name`. Generation checks the callbacks against the
   grammar. It extracts the actual token and lexer layouts from CP1 output,
   so there is only one definition of their field types and order.
-* [src/parser.cp1](src/parser.cp1) and the `parse-*.cp1` files in
-  [src/cp1/](src/cp1/) build the CP1 syntax tree and serialized images.
-  The same directory contains type analysis, overload resolution, statement
-  and expression checking, reflection, template generation and C emission.
-* [src/compiler.cp1](src/compiler.cp1) drives semantic analysis.
-  [resolve.cp1](src/cp1/resolve.cp1) follows imports and expands templates in
-  batches. It indexes overloads by scope and name, keeping declaration order
-  for reflection. [index.cp1](src/index.cp1) compares template arguments by
-  content even when two checksums coincide.
-* [src/cm1.cp1](src/cm1.cp1) and [src/cm1/](src/cm1/) handle CM1 parsing,
-  constants, type layout, symbol binding, block scopes and bytecode generation.
-  Name slots reset when an identifier is reused. The C preprocessor and the
-  [CM1 interpreter](runtime/cm1.c) live here in the checkout. Standalone CM1
-  emits a copy of the interpreter with its C binding.
+* [src/parser.cp1](src/parser.cp1) drives the CP1 parser.
+  [preprocess.cp1](src/cp1/preprocess.cp1) handles indentation and comments.
+  [parse-locals.cp1](src/cp1/parse-locals.cp1) scans small blocks directly
+  and indexes names in larger ones. [ast.cp1](src/cp1/ast.cp1) defines the
+  syntax tree shared by the parser and compiler.
+* [parse-images.cp1](src/cp1/parse-images.cp1) writes the body and interface
+  formats. Its counterpart, [compile-images.cp1](src/cp1/compile-images.cp1),
+  reads declarations first. [compile-analysis.cp1](src/cp1/compile-analysis.cp1)
+  loads function bodies as they become reachable.
+* [src/compiler.cp1](src/compiler.cp1) coordinates compilation.
+  [resolve.cp1](src/cp1/resolve.cp1) follows imports, expands templates and
+  indexes declarations by scope and name while preserving reflection order.
+  [operators.cp1](src/cp1/operators.cp1) tries exact overloads before
+  conversions. [compile-emit.cp1](src/cp1/compile-emit.cp1) writes the C output.
+* [src/cm1.cp1](src/cm1.cp1) drives the [C preprocessor](src/cm1/cm1_preprocess.c),
+  [parser](src/cm1/parser.cp1), [type checker](src/cm1/types.cp1) and
+  [bytecode emitter](src/cm1/emit.cp1). [assignment.cp1](src/cm1/assignment.cp1)
+  evaluates a compound assignment's destination once. Standalone CM1
+  includes the [interpreter](runtime/cm1.c) in each generated
+  [C binding](src/cm1/binding.cp1).
 * [src/returns.py](src/returns.py) follows direct calls across the generated
   compiler modules. It inserts ordinary returns after `fail` and `reject`,
   and checks the job's failure flag before using a fallible call's result.
@@ -268,8 +277,13 @@ own code is outside the tool coverage totals.
 make -B -j4 CFLAGS='-O1 -g -fsanitize=address -fno-omit-frame-pointer' test
 make -B -j4 test
 python3 tests/benchmark.py
+python3 tests/benchmark.py --stress
 ```
 
 The benchmark measures startup and compilation of the 64-template fixture in
 fresh directories. It discards one warm-up and reports the median of eight
-runs. Pass `--baseline /path/to/compiler` for an optional alternating comparison.
+runs. Add `--stress` to measure 6,000 CP1 constants and locals, 3,000 methods,
+and 12,000 expansions of 1,800 CM1 macros. Pass `--baseline /path/to/cp1-compile`
+to alternate runs between builds. The CM1 comparison uses the `cm1` executable
+next to the baseline compiler when available. The benchmark builds and runs
+each warm-up program outside the timed samples.

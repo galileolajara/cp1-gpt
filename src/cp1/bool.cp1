@@ -1,21 +1,21 @@
 using 'cp1 {
 using 'expr-i {
-   wr-bool(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-bool = expr
-      w.b(e.value)
+   wr-bool(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-bool = expr
+      writer.b(node.value)
    }
-   rd-bool(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      set-bool(e-idx, r.b())
+   rd-bool(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      set-bool(expression-id, reader.b())
    }
-   set-bool(e-idx'expr-i, val'bool) {
-      e'expr-bool
-      quick-alloc-one(e)
-      e-idx.set(e.base, #bool)
-      e.value = val
+   set-bool(expression-id'expr-i, val'bool) {
+      node'expr-bool
+      quick-alloc-one(node)
+      expression-id.set(node.base, #bool)
+      node.value = val
    }
    write-bool(expr'expr) @case.write() @inline {
-      e'expr-bool = expr
-      if e.value {
+      node'expr-bool = expr
+      if node.value {
          output{"true"}
       } else {
          output{"false"}
@@ -27,14 +27,14 @@ using 'expr-i {
    type-bool(expr'expr, at'at&) @case.type() @inline {
       at = basic-type(#bool)
    }
-   value-bool(le'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      v.type = basic-type(#bool)
-      v.info.init()
-      v.info.array-c = 0
-      v.info.ref-v[0] = ''\0
-      v.info.star-c = 0
-      v.ref = 1
-      v.paren = false
+   value-bool(expression-id'this, ref'i32, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      result.type = basic-type(#bool)
+      result.info.init()
+      result.info.array-count = 0
+      result.info.references[0] = ''\0
+      result.info.pointer-count = 0
+      result.ref = 1
+      result.paren = false
       ok = true
    }
 }

@@ -2,71 +2,55 @@
 'c1 = 'libcp1
 using 'cp1 {
 using 'stmt-space {
-   wr-expr(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
-      s'stmt-expr = stmt
-      s.expr.wr(w, header)
+   wr-expr(stmt'stmt, writer'wtr, header'bool) @case.wr() @inline {
+      statement'stmt-expr = stmt
+      statement.expr.wr(writer, header)
    }
-   rd-expr(space'stmt-space, r'rdr) @case.rd() @inline {
-      s'stmt-expr
-      quick-alloc-one(s)
-      s.expr.rd(r)
-      e' = s.expr.ptr()
-      if e.type == #assign {
-         assign'expr-assign = e
+   rd-expr(space'stmt-space, reader'rdr) @case.rd() @inline {
+      statement'stmt-expr
+      quick-alloc-one(statement)
+      statement.expr.rd(reader)
+      node' = statement.expr.ptr()
+      if node.type == #assign {
+         assign'expr-assign = node
          assign.is-stmt = true
       }
-      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #expr)
+      space.stmt-push(statement.base, .statement-row, .statement-column, .statement-end-row, .statement-end-column, #expr)
    }
 }
 using 'stmt {
    write-expr(stmt'stmt) @case.write() @inline {
-      s'stmt-expr = stmt
-      expr' = s.expr.ptr()
+      statement'stmt-expr = stmt
+      expr' = statement.expr.ptr()
       if expr.type == #str {
-         e'expr-str = expr
-         n' = e.first
+         string'expr-str = expr
+         chunk' = string.first
          loop {
-            output{n.buf, n.len}
-            n = n.next
-            if n == null { break }
+            output{chunk.buf, chunk.len}
+            chunk = chunk.next
+            if chunk == null { break }
          }
          output{''\n}
          return
       }
-      s.expr.write()
+      statement.expr.write()
       output{";\n"}
    }
    process-expr(stmt'stmt, ok'bool&) @case.process() @inline {
-      s'stmt-expr = stmt
-      s-expr' = s.expr
-      if !s-expr.process() {
-         return
-      }
-      type' = s-expr.ptr().type
-      if (type == #method) || (type == #func) {
-         left-type' = s-expr.type()
-         if left-type != #nil {
-            left-type-ptr' = left-type.ptr()
-            if left-type-ptr.def == #enum {
-               en' = left-type-ptr.decl.enumm.ptr()
-               f-idx' = en.overload-statement
-               if f-idx != #nil {
-                  f' = f-idx.ptr()
-                  e-method' = 'expr-i.alloc()
-                  group-v'u8[1]
-                  group-v[0] = 0
-                  'expr-i.set-method(e-method, s.expr, f.decl.name, false, 1, group-v, 0, null)
-                  s.expr = e-method
-                  if !s.expr.process() {
-                     return
-                  }
-                  ok = true
-                  return
-               }
-            }
-         }
-      }
+      statement'stmt-expr = stmt
+      if !statement.expr.process() { return }
       ok = true
+      kind' = statement.expr.ptr().type
+      if (kind != #method) && (kind != #func) { return }
+      hook' = operator-list(statement.expr.type(), #statement)
+      if hook == #nil { return }
+      // A statement hook consumes the return value of the original call.
+      wrapper' = 'expr-i.alloc()
+      sizes'u8[1]
+      sizes[0] = 0
+      'expr-i.set-method(wrapper, statement.expr, hook.ptr().decl.name, false, 1, sizes, 0, null)
+      statement.expr = wrapper
+      ok = wrapper.process()
    }
 }
 enum 'expr-type[
@@ -74,27 +58,27 @@ enum 'expr-type[
    #func, #metafunc, #method, #metamethod, #fvar, #soa-field, #int, #cvar, #str, #index, #unary,
    #compare, #bool, #null, #cast-fast, #ref, #char, #size-of-type,
    ]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   wr(kind'this, writer'wtr) @inline {
+      writer.n1('base(kind))
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'expr-type(r.n1())
+   rd(kind'this&, reader'rdr) @inline {
+      kind = 'expr-type(reader.n1())
    }
    cp1-name(e'this)'char[] @cp1-name
 }
 #debug-rd-wr'bool = true
 enum 'expr-i[#nil = -1, #0, #1]'i32 {
-   set(e'this, expr'expr, type'expr-type) @inline {
-      .expr-v[e] = expr
+   set(index'this, expr'expr, type'expr-type) @inline {
+      .expressions[index] = expr
       expr.type = type
    }
-   ptr(e'this)'expr @inline {
-      return .expr-v[e]
+   ptr(index'this)'expr @inline {
+      return .expressions[index]
    }
-   write-value(e'this, v'value)'bool {
-      expr' = e.ptr()
-      ref' = v.ref
-      if v.paren {
+   write-value(index'this, value'value)'bool {
+      expr' = index.ptr()
+      ref' = value.ref
+      if value.paren {
          if ref <= 0 {
             output{"(&", 2}
          } else {
@@ -109,31 +93,31 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       }
 
       if expr.type == #cast-fast {
-         e2'expr-cast-fast = expr
-         e2.write-value(v)
+         cast'expr-cast-fast = expr
+         cast.write-value(value)
       } else {
-         e.write()
+         index.write()
       }
 
-      if v.paren {
+      if value.paren {
          output{")", 1}
       }
       return true
    }
-   value(e'this, ref'i32, paren'bool, v'value)'bool {
-      if !e.process() { return false }
-      expr' = e.ptr()
+   value(index'this, ref'i32, paren'bool, value'value)'bool {
+      if !index.process() { return false }
+      expr' = index.ptr()
       ok' = false
-      switch.value(e, ref, paren, v, ok) expr.type {
+      switch.value(index, ref, paren, value, ok) expr.type {
          default {
             'c1.stdout{"A value is required here. Cannot use expression '" expr.type.cp1-name() "'.\n"}
          }
       }
       return ok
    }
-   type(e'this)'at {
-      if !e.process() { return #nil }
-      expr' = e.ptr()
+   type(index'this)'at {
+      if !index.process() { return #nil }
+      expr' = index.ptr()
       at' = 'at#nil
       switch.type(expr, at) expr.type {
          default {
@@ -142,21 +126,21 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       }
       return at
    }
-   try-deduce(e-idx'this, at'at) {
-      expr' = e-idx.ptr()
+   try-deduce(expression-id'this, at'at) {
+      expr' = expression-id.ptr()
       switch.try-deduce(expr, at) expr.type {
       }
    }
-   wr(e'this, w'wtr, header'bool) {
+   wr(index'this, writer'wtr, header'bool) {
       if #debug-rd-wr {
-         w.n1(255)
+         writer.n1(255)
       }
-      if e == #nil {
-         'expr-type#nil.wr(w)
+      if index == #nil {
+         'expr-type#nil.wr(writer)
       } else {
-         expr' = e.ptr()
-         expr.type.wr(w)
-         switch.wr(expr, w, header) expr.type {
+         expr' = index.ptr()
+         expr.type.wr(writer)
+         switch.wr(expr, writer, header) expr.type {
             default {
                'c1.stdout{"Cannot encode expression '" expr.type.cp1-name() "'.\n"}
                reject()
@@ -164,33 +148,32 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          }
       }
       if #debug-rd-wr {
-         w.n1(255)
+         writer.n1(255)
       }
    }
    alloc()'expr-i {
-      e-idx' = 'expr-i(.expr-c++)
-      if .expr-cap <= .expr-c {
-         old-cap' = .expr-cap
-         grow(.expr-cap, .expr-c)
-         realloc(.expr-v, .expr-cap, old-cap)
+      expression-id' = 'expr-i(.expression-count++)
+      if .expression-capacity <= .expression-count {
+         grow(.expression-capacity, .expression-count)
+         resize-array(.expressions, .expression-capacity)
       }
-      return e-idx
+      return expression-id
    }
-   rd(e'this&, r'rdr) {
+   rd(index'this&, reader'rdr) {
       if #debug-rd-wr {
-         if r.n1() != 255 {
+         if reader.n1() != 255 {
             'c1.stdout{"Invalid expression start in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
             reject()
          }
       }
-      'expr-type.rd(type?, r)
+      'expr-type.rd(type?, reader)
       if type == #nil {
-         e = #nil
+         index = #nil
       } else {
-         e-idx' = alloc()
-         e = e-idx
-         switch.rd(e-idx, r) type {
+         expression-id' = alloc()
+         index = expression-id
+         switch.rd(expression-id, reader) type {
             default {
                'c1.stdout{"Unknown expression kind '" type.cp1-name() "' in the parser output. Check the cp1-parse version.\n"}
                reject()
@@ -198,23 +181,23 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          }
       }
       if #debug-rd-wr {
-         if r.n1() != 255 {
+         if reader.n1() != 255 {
             'c1.stdout{"Invalid expression end in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
             reject()
          }
       }
    }
-   process(e'this)'bool {
-      if e == #nil {
+   process(index'this)'bool {
+      if index == #nil {
          'c1.stdout{"Expected an expression, but the parser supplied none.\n"}
          reject()
          return false
       }
-      expr' = e.ptr()
+      expr' = index.ptr()
       if expr.state == #done { return true }
       if expr.state == #visiting {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Circular expression dependency\n"}
+         'c1.stdout{.current-function.file '': .statement-row '': .statement-column ": Circular expression dependency\n"}
          reject()
       }
       expr.state = #visiting
@@ -235,8 +218,8 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       expr.state = #done
       return true
    }
-   write(e'this) {
-      expr' = e.ptr()
+   write(index'this) {
+      expr' = index.ptr()
       switch.write(expr) expr.type {
          default {
             'c1.stdout{"Cannot generate C for expression '" expr.type.cp1-name() "'.\n"}
@@ -248,16 +231,7 @@ enum 'expr-state[#fresh, #visiting, #done]'u8
 struct 'expr[
    type'expr-type,
    state'expr-state,
-   ] {
-   write(e'this, out'c'file) {
-      switch e.type {
-         case #call {
-            e2'expr-call = e
-            e2.write(out)
-         }
-      }
-   }
-}
+]
 enum 'basic-type-id[
    #root, #relative,
    #ref, #bool, #char, #cint,
@@ -268,11 +242,11 @@ enum 'basic-type-id[
    #isz, #usz,
    #f32, #f64,
    #count]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   wr(kind'this, writer'wtr) @inline {
+      writer.n1('base(kind))
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'basic-type-id(r.n1())
+   rd(kind'this&, reader'rdr) @inline {
+      kind = 'basic-type-id(reader.n1())
    }
    cp1-name(e'this)'char[] @cp1-name
 }
@@ -295,36 +269,23 @@ struct 'expr-str-node[
 ]
 struct 'expr-str[
    base'expr.,
-   node-c'i32,
+   chunk-count'i32,
    first'expr-str-node,
    last'expr-str-node,
 ] {
-   len(s'this)'u32 {
-      len' = 'u32(0)
-      n' = s.first
-      loop {
-         len += n.len
-         n = n.next
-         if n == null {
-            break
-         }
-      }
-      return len
+   len(string'this)'u32 {
+      length' = 'u32(0)
+      loop chunk' = string.first; chunk != null; chunk = chunk.next { length += chunk.len }
+      return length
    }
 }
-expr-c'i32
-expr-cap'i32
-expr-v'expr[]
-expr-push(e'expr, type'expr-type)'expr-i {
-   e.type = type
-   e-idx' = .expr-c++
-   if .expr-cap <= .expr-c {
-      old-cap' = .expr-cap
-      grow(.expr-cap, .expr-c)
-      realloc(.expr-v, .expr-cap, old-cap)
-   }
-   .expr-v[e-idx] = e
-   return e-idx
+expression-count'i32
+expression-capacity'i32
+expressions'expr[]
+expr-push(node'expr, kind'expr-type)'expr-i {
+   index' = 'expr-i.alloc()
+   index.set(node, kind)
+   return index
 }
 union 'expr-int-value[
    i32'i32,

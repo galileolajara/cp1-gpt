@@ -7,6 +7,7 @@ using 'cm1 {
       type' = new-type()
       type.name = id-get(name, len)
       type.kind = kind
+      .builtin-by-kind[kind] = type
    }
 
    meta-bind(index'u16, builtin'u32) @real-name(cp1_meta_bind)
@@ -22,16 +23,16 @@ using 'cm1 {
       id-get("_FR_2"#)
       id-get("_FD_4"#)
       id-get("_FD_is_4"#)
-      .cfg-func-list = .id-c
+      .configured-name-count = .identifier-count
 
       setup-types()
       parse(path)
 
-      loop i' = 0; .gvar-c; i++ {
-         g' = .gvar-v[i]
-         size' = g.array-size
-         if g.array-dim-c == 0 {
-            size = type-storage-size(g.type-final, g.stars-final, g.info)
+      loop i' = 0; .global-count; i++ {
+         global' = .globals[i]
+         size' = global.array-size
+         if global.dimension-count == 0 {
+            size = type-storage-size(global.resolved-type, global.resolved-depth, global.info)
          }
          meta-global(i, size)
       }
@@ -39,28 +40,28 @@ using 'cm1 {
       // The VM reads offsets relative to the table immediately before the code.
       start'rdr. = ?
       start.ref = .cm1-bytecode.buf
-      start.pos -= .func-bc-idx * 4
+      start.pos -= .bytecode-function-count * 4
       entry' = -1
       main-id' = id-get("main"#)
-      loop i' = 0; .func-c; i++ {
-         f' = .func-v[i]
-         name' = f.name
-         if !f.cm1 {
-            if name >= .cfg-func-list {
-               'c1.stdout{f.info ": Unsupported meta function '" name "'\n"}
+      loop i' = 0; .function-count; i++ {
+         function' = .function-list[i]
+         name' = function.name
+         if !function.cm1 {
+            if name >= .configured-name-count {
+               'c1.stdout{function.info ": Unsupported meta function '" name "'\n"}
                reject()
             }
-            meta-bind(f.func-idx, 'u32(name))
+            meta-bind(function.function-index, 'u32(name))
             continue
          }
-         if f.code == null {
-            'c1.stdout{f.info ": Missing definition of '" name "'\n"}
+         if function.code == null {
+            'c1.stdout{function.info ": Missing definition of '" name "'\n"}
             reject()
          }
-         if name == main-id { entry = f.func-idx }
+         if name == main-id { entry = function.function-index }
          code'rdr. = ?
-         code.ref = f.code
-         start.p4[f.func-idx] = code.pos - start.pos
+         code.ref = function.code
+         start.p4[function.function-index] = code.pos - start.pos
       }
       if entry == -1 {
          'c1.stdout{path ": Missing meta entry point\n"}
@@ -69,12 +70,7 @@ using 'cm1 {
       // The string pool already follows the bytecode buffer in CM1 memory.
       strings'rdr. = ?
       strings.ref = .cm1-bytecode.str
-      loop i' = 0; .expr-str-c; i++ {
-         expr' = .expr-str-v[i]
-         if expr.bytecode-offset != null {
-            expr.bytecode-offset[0] = (strings.pos - start.pos) + expr.str-offset
-         }
-      }
+      relocate-strings(strings.pos - start.pos)
       meta-run(start.ref, entry)
    }
 }

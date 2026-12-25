@@ -7,10 +7,10 @@ using 'cm1 {
 slots'u32[#slot-count]
 used-slot'u32[#id-limit]
 reset-ids() {
-   loop i' = 0; 'base(.id-c); i++ {
+   loop i' = 0; 'base(.identifier-count); i++ {
       .slots[.used-slot[i]] = 0
    }
-   .id-c = 'id(0)
+   .identifier-count = 'id(0)
 }
 id-get(ptr'char @const[], lensz'usz)'id {
    if lensz > 255 {
@@ -27,11 +27,11 @@ id-get(ptr'char @const[], lensz'usz)'id {
       }
       slot = (slot + 1) & (#slot-count - 1)
    }
-   if 'base(.id-c) == #id-limit {
+   if 'base(.identifier-count) == #id-limit {
       'c1.stdout{"Too many identifiers in one translation unit (limit " #id-limit ")\n"}
       reject()
    }
-   id' = .id-c++
+   id' = .identifier-count++
    // An ID can be recycled by the next invocation, even after a failed
    // parse inside a nested scope. Drop every binding before publishing it.
    .func-slot[id] = 0
@@ -44,7 +44,7 @@ id-get(ptr'char @const[], lensz'usz)'id {
    id[]len = len
    id[]ptr = ptr
    .used-slot[id] = slot
-   .slots[slot] = 'base(.id-c)
+   .slots[slot] = 'base(.identifier-count)
    return id
 }
 }

@@ -2,460 +2,192 @@ require "LibCp1/fmtsz.cp1"
 'c1 = 'libcp1
 'c = 'libc
 using 'cp1 {
-   parse-string(in-path'char @const[], r'rdr, w'wtr, ending'char, in-data'ref) {
-      w.p1[0] = ''\'
-      w.p1[1] = r.p1[1]
-      w.pos += 2
-      r.pos += 2
-      loop {
-         c' = r.p1[0]
-         if c == ''\n {
-            get-row-col(row?, col?, r.ref, in-data)
-            'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-            reject()
-         }
-         w.p1[0] = c
-         w.pos++
-         r.pos++
-         if c == ending {
-            return
-         }
-      }
+// Preserve line numbers while stripping comments and expanding the optional
+// indentation syntax. Append a dedent to the preceding line so the next token
+// still has its original source position.
+#indent-limit = 256
+struct 'source-lines[
+   data'u8[], length'usz, capacity'usz,
+   indents'u32[#indent-limit], depth'u32, previous-marker'bool,
+] {
+   reserve(lines'this, extra'usz) {
+      if extra <= (lines.capacity - lines.length) { return }
+      loop extra > (lines.capacity - lines.length) { lines.capacity *= 2 }
+      'c.realloc-arr(lines.data, lines.capacity)
    }
-   parse-string(in-path'char @const[], r'rdr, ending'char, in-data'ref)'cint {
-      start'rdr.
-      start.pos = r.pos
-      r.pos += 2
-      loop {
-         c' = r.p1[0]
-         if c == ''\n {
-            get-row-col(row?, col?, r.ref, in-data)
-            'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-            reject()
-         }
-         r.pos++
-         if c == ending {
-            return r.pos - start.pos
-         }
-      }
-      return 0 // code won't reach this but we want to make tcc happy
-   }
-   get-row-col(out-row'u32&, out-col'u32&, end'ref, begin'ref) {
-      row' = 1
-      col' = 1
-      r'rdr.
-      r.ref = begin
-      r-end'rdr.
-      r-end.ref = end
-      loop r.pos < r-end.pos {
-         if r.p1[0] == ''\n {
-            row++
-            col = 1
-         } else {
-            col++
-         }
-         r.pos++
-      }
-      out-row = row
-      if r.p1[0] == ''\n {
-         out-col = col - 1
+   dedent(lines'this, indent'u32) {
+      if lines.previous-marker || (lines.depth == 0) { return }
+      level' = lines.indents[lines.depth - 1]
+      if indent > level { return }
+      lines.length--
+      start' = lines.length
+      loop (start > 0) && (lines.data[start - 1] == '' ) { start-- }
+      lines.reserve(level + (lines.depth * 2) + 1)
+      if (start == 0) || (lines.data[start - 1] == ''\n) {
+         lines.length = start
+         'c.memset(&lines.data[start], 32, level)
+         lines.length += level
       } else {
-         out-col = col
+         lines.data[lines.length++] = 'char(32)
       }
+      lines.data[lines.length++] = ''}
+      lines.depth--
+      loop (lines.depth > 0) && (lines.indents[lines.depth - 1] >= indent) {
+         lines.data[lines.length++] = 'char(32)
+         lines.data[lines.length++] = ''}
+         lines.depth--
+      }
+      lines.data[lines.length++] = ''\n
    }
-   preprocess(in-path'char @const[], in-data'u8[], in-out-size'usz&)'u8[] {
-      in-size' = in-out-size
-      if (in-size == 0) || (in-data[in-size - 1] != ''\n) {
-         in-data[in-size++] = ''\n
+   append(lines'this, text'u8[], length'u32, row'u32) {
+      indent' = 'u32(0)
+      loop (indent < length) && (text[indent] == '' ) { indent++ }
+      marker' = (&&, (indent + 1) < length, text[indent] == ''#, text[indent + 1] == '' )
+      opens' = false
+      if marker {
+         // Template control lines are copied literally. Their indentation
+         // starts after the marker and is significant only for dedenting.
+         indent += 2
+         loop (indent < length) && (text[indent] == '' ) { indent++ }
+         lines.dedent(indent)
+      } else {
+         last' = scan-line(text, indent, length, row)
+         if last != 0 {
+            lines.dedent(indent)
+            opens = text[last - 1] == '':
+            if opens { length = last - 1 }
+         }
       }
-      r-end'rdr.
-      r-end.ref = in-data
-      r-end.pos += in-size
-      r'rdr.
-      r.ref = in-data
-      new-data' = 'c.malloc((in-size << 1) + 4) // 2x because basic syntax mode adds { and }
-      w'wtr.
-      w.ref = new-data
-      // Ignore texts outside the top-level curly braces
-      basic-mode-indent-c' = 0
-      basic-mode-indent-v'u16[256]
-      basic-mode-row-begin' = 0
-      last-first-char'rdr.
-      last-first-char.ref = " "
-      row' = 0
-      loop {
-         row++
-         start-line'rdr.
-         start-line.pos = r.pos
-         loop {
-            if r.p1[0] == ''\n {
-               break
-            }
-            r.pos++
+      lines.reserve(length + 3)
+      'c.memcpy(&lines.data[lines.length], text, length)
+      lines.length += length
+      if opens {
+         if lines.depth == #indent-limit {
+            text-error(row, indent + 1, "Indentation exceeds the 256-block limit")
          }
-         next-line'rdr.
-         next-line.pos = r.pos + 1
-         if r.p1[-1] == ''\r {
-            r.pos--
-         }
-         line'rdr.
-         line.pos = start-line.pos
-         col' = 0
-         last-char' = -1
-         loop r.pos - start-line.pos {
-            if start-line.p1[col] == ''  {
-            } else { break }
-            col++
-         }
-         indent' = col
-         line.pos += col
-         first-char'rdr.
-         first-char.pos = line.pos
-         if (first-char.p1[0] == ''#) && (first-char.p1[1] == '' ) {
-            if basic-mode-indent-c != 0 {
-               line.ref = first-char.ref
-               line.pos += 2
-               loop r.pos - line.pos {
-                  if line.p1[0] == ''  {
-                  } else { break }
-                  line.p1++
-               }
-               indent = line.pos - start-line.pos
-               if (basic-mode-indent-v[basic-mode-indent-c - 1] >= indent) && (||, last-first-char.p1[0] != ''#, last-first-char.p1[1] != '' ) {
-                  // Currently in basic syntax mode
-                  w.pos-- // undo the previous new line
-                  empty' = true // is the previous line empty?
-                  w2'rdr.
-                  w2.pos = w.pos
-                  loop {
-                     if w2.p1[-1] == ''\n {
-                        break
-                     } elif w2.p1[-1] == ''  {
-                     } else {
-                        empty = false
-                        break
-                     }
-                     w2.pos--
-                  }
-                  if empty {
-                     w.pos = w2.pos
-                     loop basic-mode-indent-v[basic-mode-indent-c - 1] {
-                        w.p1[0] = 'char(32)
-                        w.pos++
-                     }
-                  } else {
-                     w.p1[0] = 'char(32)
-                     w.pos++
-                  }
-                  w.p1[0] = ''}
-                  w.pos++
-                  basic-mode-indent-c--
-                  loop (basic-mode-indent-c != 0) && (basic-mode-indent-v[basic-mode-indent-c - 1] >= indent) {
-                     w.p1[0] = 'char(32)
-                     w.pos++
-                     w.p1[0] = ''}
-                     w.pos++
-                     basic-mode-indent-c--
-                  }
-                  w.p1[0] = ''\n
-                  w.pos++
-               }
-            }
-            line.pos = start-line.pos
-            loop r.pos - line.pos {
-               w.p1[0] = line.p1[0]
-               w.pos++
-               line.pos++
-            }
-         } else {
-            loop line.pos < r.pos {
-               if line.p1[0] == ''\t {
-                  'c1.stdout{in-path '': row '': col ": Tabs are not allowed in CP1 source. Replace the tab with spaces.\n"}
-                  reject()
-               } elif (line.p1[0] == ''/) && (line.p1[1] == ''/) {
-                  if line.p1[2] != ''  {
-                     'c1.stdout{in-path '': row '': col ": There must be a space after the '//' comment\n"}
-                     reject()
-                  }
-                  if col == 0 {
-                  } elif line.p1[-1] != ''  {
-                     'c1.stdout{in-path '': row '': col ": There must be a space before the '//' comment\n"}
-                     reject()
-                  } else {
-                     col -= 1 // -1 to also remove the space
-                  }
-                  "goto proceed;"
-                  break
-               } elif line.p1[0] == ''" { // C-string
-                  line.pos++
-                  col++
-                  loop {
-                     if line.p1[0] == ''\n {
-                        'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-                        reject()
-                     } elif line.p1[0] == ''" {
-                        last-char = col
-                        line.pos++
-                        col++
-                        break
-                     } elif line.p1[0] == ''\\ {
-                        switch line.p1[1] {
-                           case ''0 { }
-                           case ''\\ { }
-                           case ''" { }
-                           case ''\' { }
-                           case ''a { }
-                           case ''b { }
-                           case ''f { }
-                           case ''n { }
-                           case ''r { }
-                           case ''t { }
-                           case ''v { }
-                           case ''$ { }
-                           default {
-                              if line.p1[1] == ''\n {
-                                 'c1.stdout{in-path '': row '': col ": Encountered invalid escape sequence in the string: '\\(newline)'\n"}
-                              } else {
-                                 'c1.stdout{in-path '': row '': col ": Encountered invalid escape sequence in the string: '\\" line.char[1] "'\n"}
-                              }
-                              reject()
-                           }
-                        }
-                        line.pos += 2
-                        col += 2
-                     } else {
-                        line.pos++
-                        col++
-                     }
-                  }
-               } elif line.p1[0] == ''  {
-                  line.pos++
-                  col++
-               } elif line.p1[0] == ''\' {
-                  if line.p1[1] == ''\' {
-                     // char
-                     c' = line.p1[2]
-                     if c == ''\\ {
-                        if line.p1[3] == ''" {
-                           'c1.stdout{in-path '': row '': col ": char ''\\\" is invalid, please use ''\" instead\n"}
-                           reject()
-                        }
-                        line.pos += 4
-                        col += 4
-                     } else {
-                        switch c {
-                           case ''\' {
-                              'c1.stdout{in-path '': row '': col ": char ''' is invalid, please use ''\\' instead\n"}
-                              reject()
-                           }
-                           case ''\a {
-                              'c1.stdout{in-path '': row '': col ": char ''(\\a) is invalid, please use ''\\a instead\n"}
-                              reject()
-                           }
-                           case ''\b {
-                              'c1.stdout{in-path '': row '': col ": char ''(\\b) is invalid, please use ''\\b instead\n"}
-                              reject()
-                           }
-                           case ''\f {
-                              'c1.stdout{in-path '': row '': col ": char ''(\\f) is invalid, please use ''\\f instead\n"}
-                              reject()
-                           }
-                           case ''\n {
-                              'c1.stdout{in-path '': row '': col ": char ''(new line) is invalid, please use ''\\n instead\n"}
-                              reject()
-                           }
-                           case ''\r {
-                              'c1.stdout{in-path '': row '': col ": char ''(\\r) is invalid, please use ''\\r instead\n"}
-                              reject()
-                           }
-                           case ''\t {
-                              'c1.stdout{in-path '': row '': col ": char ''(tab) is invalid, please use ''\\t instead\n"}
-                              reject()
-                           }
-                           case ''\v {
-                              'c1.stdout{in-path '': row '': col ": char ''(\\v) is invalid, please use ''\\v instead\n"}
-                              reject()
-                           }
-                        }
-                        line.pos += 3
-                        col += 3
-                     }
-                  } elif (&&, (||, line.p1[1] == ''-, line.p1[1] == ''=), line.p1[2] == '' ) {
-                     // string
-                     line.pos += 2
-                     col += 2 // -1 to exclude new line
-                     loop {
-                        c' = line.p1[0]
-                        if c == ''\n {
-                           break
-                        }
-                        line.pos++
-                        col++
-                     }
-                     if false {
-                        // Codes to check if syntax highlighting for strings are working
-                        "#if 0"
-                           if true {
-                              '"hello"
-                              '<hello>
-                              '[hello]
-                              '{hello}
-                              '(hello)
-                           }
-                        "#endif"
-                     }
-                  } elif line.p1[1] == ''" {
-                     col += parse-string(in-path, line, ''", in-data)
-                  } elif line.p1[1] == ''< {
-                     col += parse-string(in-path, line, ''>, in-data)
-                  } elif line.p1[1] == ''[ {
-                     col += parse-string(in-path, line, ''], in-data)
-                  } elif line.p1[1] == ''{ {
-                     col += parse-string(in-path, line, ''}, in-data)
-                  } elif line.p1[1] == ''( {
-                     col += parse-string(in-path, line, ''), in-data)
-                  } else {
-                     line.pos++
-                     col++
-                  }
-                  last-char = -col
-               } else {
-                  last-char = col
-                  line.pos++
-                  col++
-               }
-            }
+         lines.indents[lines.depth++] = indent
+         lines.data[lines.length++] = 'char(32)
+         lines.data[lines.length++] = ''{
+      }
+      lines.data[lines.length++] = ''\n
+      lines.previous-marker = marker
+   }
+}
 
-            if line.pos != r.pos {
-               'c1.stdout{in-path '': row '': col ": Cannot determine the end of this source line. Check for unmatched quotes and invalid escapes.\n"}
+raw-terminator(open'char)'char {
+   if open == ''" { return ''" }
+   if open == ''< { return ''> }
+   if open == ''[ { return ''] }
+   if open == ''{ { return ''} }
+   if open == ''( { return '') }
+   return 0
+}
+
+quoted-end(text'u8[], start'u32, length'u32, row'u32, close'char, escaped'bool)'u32 {
+   cursor' = start
+   loop cursor < length {
+      ch' = text[cursor++]
+      if ch == close { return cursor }
+      if escaped && (ch == ''\\) {
+         if cursor == length { text-error(row, cursor, "Encountered invalid escape sequence in the string: '\\(newline)'") }
+         switch text[cursor] {
+            case ''0, ''\\, ''", ''\', ''a, ''b, ''f, ''n, ''r, ''t, ''v, ''$ { cursor++ }
+            default {
+               'c1.stdout{.input-path '': row '': cursor ": Encountered invalid escape sequence in the string: '\\" 'char(text[cursor]) "'\n"}
                reject()
             }
-            "proceed:"
-            if last-char < -1 {
-               last-char = 1 - last-char
-               start-line.p1[last-char] = 'char(32)
-            }
-
-            if last-char != -1 {
-               if (basic-mode-indent-c != 0) && (basic-mode-indent-v[basic-mode-indent-c - 1] >= indent) && (||, last-first-char.p1[0] != ''#, last-first-char.p1[1] != '' ) {
-                  // Currently in basic syntax mode
-                  w.pos-- // undo the previous new line
-                  empty' = true // is the previous line empty?
-                  w2'rdr.
-                  w2.pos = w.pos
-                  loop {
-                     if w2.p1[-1] == ''\n {
-                        break
-                     } elif w2.p1[-1] == ''  {
-                     } else {
-                        empty = false
-                        break
-                     }
-                     w2.pos--
-                  }
-                  if empty {
-                     w.pos = w2.pos
-                     loop basic-mode-indent-v[basic-mode-indent-c - 1] {
-                        w.p1[0] = 'char(32)
-                        w.pos++
-                     }
-                  } else {
-                     w.p1[0] = 'char(32)
-                     w.pos++
-                  }
-                  w.p1[0] = ''}
-                  w.pos++
-                  basic-mode-indent-c--
-                  loop (basic-mode-indent-c != 0) && (basic-mode-indent-v[basic-mode-indent-c - 1] >= indent) {
-                     w.p1[0] = 'char(32)
-                     w.pos++
-                     w.p1[0] = ''}
-                     w.pos++
-                     basic-mode-indent-c--
-                  }
-                  w.p1[0] = ''\n
-                  w.pos++
-               }
-            }
-            if (last-char != -1) && (start-line.p1[last-char] == '':) {
-               line.pos = start-line.pos
-               loop last-char {
-                  w.p1[0] = line.p1[0]
-                  w.pos++
-                  line.pos++
-               }
-               w.p1[0] = 'char(32)
-               w.pos++
-               w.p1[0] = ''{
-               w.pos++
-               if basic-mode-indent-c == 0 {
-                  basic-mode-row-begin = row
-               }
-               basic-mode-indent-v[basic-mode-indent-c++] = indent
-            } elif basic-mode-indent-c == 0 {
-               line.pos = start-line.pos
-               loop col {
-                  w.p1[0] = line.p1[0]
-                  w.pos++
-                  line.pos++
-               }
-            } else {
-               line.pos = start-line.pos
-               loop col {
-                  w.p1[0] = line.p1[0]
-                  w.pos++
-                  line.pos++
-               }
-            }
          }
-         w.p1[0] = ''\n
-         w.pos++
-         if next-line.pos == r-end.pos { break }
-         r.pos = next-line.pos
-         last-first-char.ref = first-char.ref
       }
-      if (basic-mode-indent-c != 0) && (||, last-first-char.p1[0] != ''#, last-first-char.p1[1] != '' ) {
-         // Currently in basic syntax mode
-         w.pos-- // undo the previous new line
-         empty' = true // is the previous line empty?
-         w2'rdr.
-         w2.pos = w.pos
-         loop {
-            if w2.p1[-1] == ''\n {
-               break
-            } elif w2.p1[-1] == ''  {
-            } else {
-               empty = false
-               break
-            }
-            w2.pos--
-         }
-         if empty {
-            w.pos = w2.pos
-            loop basic-mode-indent-v[basic-mode-indent-c - 1] {
-               w.p1[0] = 'char(32)
-               w.pos++
-            }
-         } else {
-            w.p1[0] = 'char(32)
-            w.pos++
-         }
-         w.p1[0] = ''}
-         w.pos++
-         loop basic-mode-indent-c - 1 {
-            w.p1[0] = 'char(32)
-            w.pos++
-            w.p1[0] = ''}
-            w.pos++
-         }
-         w.p1[0] = ''\n
-         w.pos++
-      }
-      w.p1[0] = ''\0
-      // "puts(_Lnew_data_6);"
-      w-begin'wtr.
-      w-begin.ref = new-data
-      in-out-size = w.pos - w-begin.pos
-      return new-data
    }
+   text-error(row, length, "Unterminated string")
+   return length
+}
+character-end(text'u8[], start'u32, length'u32, row'u32)'u32 {
+   if (start + 2) >= length { text-error(row, start + 1, "Missing character, please use an escaped character such as ''\\n") }
+   ch' = text[start + 2]
+   if ch == ''\\ {
+      if (start + 3) >= length { text-error(row, start + 1, "Incomplete character escape") }
+      if text[start + 3] == ''" { text-error(row, start + 1, "char ''\\\" is invalid, please use ''\" instead") }
+      return start + 4
+   }
+   switch ch {
+      case ''\' { text-error(row, start + 1, "char ''' is invalid, please use ''\\' instead") }
+      case ''\a, ''\b, ''\f, ''\n, ''\r, ''\t, ''\v {
+         text-error(row, start + 1, "Invalid control character, please use a character escape")
+      }
+   }
+   return start + 3
+}
+
+// Return the position just after the last token. A colon within a quoted
+// literal or a character is data, even if it ends the line.
+scan-line(text'u8[], indent'u32, length'u32&, row'u32)'u32 {
+   cursor' = indent
+   last' = 'u32(0)
+   loop cursor < length {
+      ch' = text[cursor]
+      if ch == ''  {
+         cursor++
+         continue
+      }
+      if ch == ''\t { text-error(row, cursor + 1, "Tabs are not allowed in CP1 source. Replace the tab with spaces.") }
+      if (&&, ch == ''/, (cursor + 1) < length, text[cursor + 1] == ''/) {
+         if ((cursor + 2) >= length) || (text[cursor + 2] != '' ) {
+            text-error(row, cursor + 1, "There must be a space after the '//' comment")
+         }
+         length = cursor
+         if cursor != 0 {
+            if text[cursor - 1] != ''  { text-error(row, cursor + 1, "There must be a space before the '//' comment") }
+            length--
+         }
+         break
+      }
+      if ch == ''" {
+         cursor = quoted-end(text, cursor + 1, length, row, ''", true)
+      } elif (ch == ''\') && ((cursor + 1) < length) {
+         next' = text[cursor + 1]
+         close' = raw-terminator(next)
+         if next == ''\' {
+            cursor = character-end(text, cursor, length, row)
+         } elif close != 0 {
+            cursor = quoted-end(text, cursor + 2, length, row, close, false)
+         } elif (&&, (||, next == ''-, next == ''=), (cursor + 2) < length, text[cursor + 2] == '' ) {
+            return cursor + 1
+         } else {
+            cursor++
+         }
+         last = cursor
+         if text[last - 1] == '': { last-- }
+         continue
+      } else {
+         cursor++
+      }
+      last = cursor
+   }
+   return last
+}
+
+preprocess(source'u8[], size'usz&)'u8[] {
+   lines'source-lines.
+   lines.capacity = size + 64
+   'c.malloc-arr(lines.data, lines.capacity)
+   begin' = 'usz(0)
+   row' = 'u32(1)
+   loop {
+      end' = begin
+      loop (end < size) && (source[end] != ''\n) { end++ }
+      length' = 'u32(end - begin)
+      if (length > 0) && (source[end - 1] == ''\r) { length-- }
+      lines.append(&source[begin], length, row)
+      begin = end + 1
+      if begin >= size { break }
+      row++
+   }
+   lines.dedent(0)
+   // Leave room for re2c lookahead after the sentinel.
+   lines.reserve(64)
+   'c.memset(&lines.data[lines.length], 0, 64)
+   size = lines.length
+   return lines.data
+}
 }

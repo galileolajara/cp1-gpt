@@ -2,30 +2,26 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'enum[#nil = -1, #0, #1]'i32 {
-   wr(f'this, w'wtr) @inline {
-      w.n(f + #1)
+   wr(enum-id'this, writer'wtr) @inline {
+      writer.n(enum-id + #1)
    }
-   rd(f'this&, r'rdr) @inline {
-      f = 'func(r.n() - #1)
+   rd(enum-id'this&, reader'rdr) @inline {
+      enum-id = 'enum(reader.n() - 1)
    }
-   ptr(f'this)'enum-data @inline {
-      return .enum-v[f]
+   ptr(enum-id'this)'enum-data @inline {
+      return .enums[enum-id]
    }
-   output(e-i'this) {
-      num' = 'u32(e-i)
-      n3' = num >> 3
-      n17' = 1 << (num & 7)
-      if (.enum-is-outputted[n3] & n17) != 0 { return }
-      .enum-is-outputted[n3] |= n17
-      e' = e-i.ptr()
+   output(enum-id'this) {
+      if !mark-first(.seen-enums, 'u32(enum-id)) { return }
+      enumeration' = enum-id.ptr()
 
-      e.base-type.output(e.file, e.begin-row, e.begin-col)
+      enumeration.base-type.output(enumeration.file, enumeration.begin-row, enumeration.begin-col)
 
-      if e.include != #nil {
-         e.include.output()
+      if enumeration.include != #nil {
+         enumeration.include.output()
       }
 
-         .enum-outputted-v[.enum-outputted-c++] = e-i
+      .emitted-enums[.emitted-enum-count++] = enum-id
    }
 }
 enum 'enum-flags[
@@ -33,21 +29,17 @@ enum 'enum-flags[
    #real-name = 1,
    #no-decl = 2,
    #soa-field = 4,
-   // #overload-get = 8,
-   // #overload-set = 16,
-   // #overload-math = 32,
-   // #overload-compare = 64,
    ]'u8 {
-   wr(e'this, w'wtr) @inline {
-      w.n1('base(e))
+   wr(flags'this, writer'wtr) @inline {
+      writer.n1('base(flags))
    }
-   rd(e'this&, r'rdr) @inline {
-      e = 'enum-flags(r.n1())
+   rd(flags'this&, reader'rdr) @inline {
+      flags = 'enum-flags(reader.n1())
    }
 }
-enum-c'enum
-enum-cap'enum
-enum-v'enum-data[]
+enum-count'enum
+enum-capacity'enum
+enums'enum-data[]
 decl-enum-row'u32
 decl-enum-col'u32
 decl-enum-at'at

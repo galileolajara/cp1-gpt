@@ -5,7 +5,7 @@ using 'cp1 {
 // are copied before the next token can reuse the decoding buffer.
 text-buffer'char[]
 text-limit'u32
-template-code-line-c'u32
+template-line-count'u32
 text-error(row'u32, col'u32, message'char[]) {
    update-position(row, col)
    codec-error(message)
@@ -100,7 +100,7 @@ scan-block(lex'lexer, js'bool) @process @real-name(cp1_act_scan_block) {
    }
    code' = lex.start
    if code[1] != ''\n { text-error(row, lex.col, "A meta opening brace must be followed by a newline") }
-   .template-code-line-c = 0
+   .template-line-count = 0
    .string-buf = .text-buffer
    .string-len = 0
    baseline' = -1
@@ -140,7 +140,7 @@ scan-block(lex'lexer, js'bool) @process @real-name(cp1_act_scan_block) {
          }
          template-line(&line[baseline], len - baseline, 0, js, row)
       }
-      .template-code-line-c++
+      .template-line-count++
    }
 }
 }

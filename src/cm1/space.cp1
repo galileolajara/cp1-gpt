@@ -3,35 +3,35 @@
 using 'cm1 {
 struct 'space[first'stmt, last'stmt, mark'u16] {
    output(space'this) {
-      .space-stack-v[.space-stack-c++] = space
+      .space-stack[.space-depth++] = space
       first-if'stmt-if = null
       stmt-base' = space.first
       loop stmt-base != null {
          switch stmt-base.type {
             case #expr {
                stmt'stmt-expr = stmt-base
-               stmt.expr.output(stars-c?, stars-bc?)
+               stmt.expr.output(pointer-depth?, value-depth?)
                bc-op(#pop)
             }
             case #return {
                stmt'stmt-return = stmt-base
                if stmt.expr == null {
-                  if (&&, .func.type-final.kind == #void, .func.stars-final == #0) {
+                  if (&&, .func.resolved-type.kind == #void, .func.resolved-depth == #0) {
                      bc-op(#return)
                   } else {
                      'c1.stdbuf{stmt-base.info ": Function '" .func.name "' must return a value of type "}
-                     describe(.func.type-final, .func.stars-final)
+                     describe(.func.resolved-type, .func.resolved-depth)
                      'c1.stdout{''\n}
                      reject()
                   }
                } else {
-                  if (&&, .func.type-final.kind == #void, .func.stars-final == #0) {
+                  if (&&, .func.resolved-type.kind == #void, .func.resolved-depth == #0) {
                      'c1.stdout{stmt-base.info ": Function '" .func.name "' returns void. Remove the value after 'return'.\n"}
                      reject()
                   } else {
-                     type' = stmt.expr.output(stars-c?, stars-bc?)
-                     convert-value(type, stars-c, expr-is-zero(stmt.expr),
-                        .func.type-final, .func.stars-final, stmt-base.info, .func, -1)
+                     type' = stmt.expr.output(pointer-depth?, value-depth?)
+                     convert-value(type, pointer-depth, expr-is-zero(stmt.expr),
+                        .func.resolved-type, .func.resolved-depth, stmt-base.info, .func, -1)
                      bc-op(#pop-return)
                   }
                }
@@ -108,12 +108,12 @@ struct 'space[first'stmt, last'stmt, mark'u16] {
          }
          stmt-base = stmt-base.next
       }
-      .space-stack-c--
+      .space-depth--
    }
 }
 bc-jump-begin(op'op)'u32[] {
    bc-op(op)
-   ptr' = .cm1-bytecode-wtr.p4
+   ptr' = .code-cursor.p4
    bc-n32(0)
    return ptr
 }
@@ -124,7 +124,7 @@ bc-jump-set(ptr'u32[], target'usz) {
    ptr[0] = 'u32(target - r.pos)
 }
 bc-jump-end(ptr'u32[]) {
-   bc-jump-set(ptr, .cm1-bytecode-wtr.pos)
+   bc-jump-set(ptr, .code-cursor.pos)
 }
 bc-jump-to(op'op, target'usz) {
    ptr' = bc-jump-begin(op)
@@ -134,43 +134,43 @@ bc-jump-to(op'op, target'usz) {
 #goto-jump-limit = 1024 * 16
 struct 'named-label-entry[name'id, info'line-info., bytecode-pos'usz]
 struct 'goto-jump-entry[name'id, info'line-info., jump-ptr'u32[]]
-named-label-v'named-label-entry.[#named-label-limit]
-named-label-c'u32
-goto-jump-v'goto-jump-entry.[#goto-jump-limit]
-goto-jump-c'u32
+labels'named-label-entry.[#named-label-limit]
+label-count'u32
+pending-gotos'goto-jump-entry.[#goto-jump-limit]
+goto-count'u32
 stmt-named-label-output(stmt'stmt-named-label) {
-   loop i' = 0; .named-label-c; i++ {
-      label' = .named-label-v[i]
+   loop i' = 0; .label-count; i++ {
+      label' = .labels[i]
       if label.name == stmt.name {
          'c1.stdout{stmt.base.info ": Label '" stmt.name "' was already defined at " label.info "\n"}
          reject()
       }
    }
-   if .named-label-c == #named-label-limit {
+   if .label-count == #named-label-limit {
       'c1.stdout{stmt.base.info ": Too many labels in function (limit " #named-label-limit ")\n"}
       reject()
    }
-   label' = .named-label-v[.named-label-c++]
+   label' = .labels[.label-count++]
    label.name = stmt.name
    label.info.copy-from(stmt.base.info)
-   label.bytecode-pos = .cm1-bytecode-wtr.pos
+   label.bytecode-pos = .code-cursor.pos
 }
 stmt-goto-output(stmt'stmt-goto) {
-   if .goto-jump-c == #goto-jump-limit {
+   if .goto-count == #goto-jump-limit {
       'c1.stdout{stmt.base.info ": Too many goto statements in function (limit " #goto-jump-limit ")\n"}
       reject()
    }
-   jump' = .goto-jump-v[.goto-jump-c++]
+   jump' = .pending-gotos[.goto-count++]
    jump.name = stmt.name
    jump.info.copy-from(stmt.base.info)
    jump.jump-ptr = bc-jump-begin(#jump)
 }
 stmt-goto-resolve() {
-   loop i' = 0; .goto-jump-c; i++ {
-      jump' = .goto-jump-v[i]
+   loop i' = 0; .goto-count; i++ {
+      jump' = .pending-gotos[i]
       found'bool = false
-      loop j' = 0; .named-label-c; j++ {
-         label' = .named-label-v[j]
+      loop j' = 0; .label-count; j++ {
+         label' = .labels[j]
          if label.name == jump.name {
             bc-jump-set(jump.jump-ptr, label.bytecode-pos)
             found = true
@@ -182,78 +182,78 @@ stmt-goto-resolve() {
          reject()
       }
    }
-   .named-label-c = 0
-   .goto-jump-c = 0
+   .label-count = 0
+   .goto-count = 0
 }
 #control-stack-limit = 128
 #control-jump-limit = 1024 * 16
 enum 'control-kind[#loop, #switch]'u8
 struct 'control-frame[kind'control-kind, break-start'u32, continue-start'u32]
-control-stack-v'control-frame.[#control-stack-limit]
-control-stack-c'u8
-break-jump-v'u32[#control-jump-limit][]
-break-jump-c'u32
-continue-jump-v'u32[#control-jump-limit][]
-continue-jump-c'u32
-switch-stack-v'stmt-switch[#control-stack-limit]
-switch-stack-c'u8
-control-output-push(kind'control-kind, li'line-info) {
-   if .control-stack-c >= #control-stack-limit {
-      'c1.stdout{li ": More than " #control-stack-limit " nested loops and switches in this function\n"}
+control-stack'control-frame.[#control-stack-limit]
+control-depth'u8
+pending-breaks'u32[#control-jump-limit][]
+break-count'u32
+pending-continues'u32[#control-jump-limit][]
+continue-count'u32
+switch-stack'stmt-switch[#control-stack-limit]
+switch-depth'u8
+control-output-push(kind'control-kind, location'line-info) {
+   if .control-depth >= #control-stack-limit {
+      'c1.stdout{location ": More than " #control-stack-limit " nested loops and switches in this function\n"}
       reject()
    }
-   frame' = .control-stack-v[.control-stack-c++]
+   frame' = .control-stack[.control-depth++]
    frame.kind = kind
-   frame.break-start = .break-jump-c
-   frame.continue-start = .continue-jump-c
+   frame.break-start = .break-count
+   frame.continue-start = .continue-count
 }
-control-output-break(li'line-info) {
-   if .control-stack-c == 0 {
-      'c1.stdout{li ": 'break' statement is not inside a loop or switch\n"}
+control-output-break(location'line-info) {
+   if .control-depth == 0 {
+      'c1.stdout{location ": 'break' statement is not inside a loop or switch\n"}
       reject()
    }
-   if .break-jump-c == #control-jump-limit {
-      'c1.stdout{li ": More than " #control-jump-limit " 'break' statements awaiting a jump target in this function\n"}
+   if .break-count == #control-jump-limit {
+      'c1.stdout{location ": More than " #control-jump-limit " 'break' statements awaiting a jump target in this function\n"}
       reject()
    }
-   .break-jump-v[.break-jump-c++] = bc-jump-begin(#jump)
+   .pending-breaks[.break-count++] = bc-jump-begin(#jump)
 }
-control-output-continue(li'line-info) {
-   i' = .control-stack-c
+control-output-continue(location'line-info) {
+   i' = .control-depth
    loop i > 0 {
       i--
-      if .control-stack-v[i].kind == #loop {
-         if .continue-jump-c == #control-jump-limit {
-            'c1.stdout{li ": More than " #control-jump-limit " 'continue' statements awaiting a jump target in this function\n"}
+      if .control-stack[i].kind == #loop {
+         if .continue-count == #control-jump-limit {
+            'c1.stdout{location ": More than " #control-jump-limit " 'continue' statements awaiting a jump target in this function\n"}
             reject()
          }
-         .continue-jump-v[.continue-jump-c++] = bc-jump-begin(#jump)
+         .pending-continues[.continue-count++] = bc-jump-begin(#jump)
          return
       }
    }
-   'c1.stdout{li ": 'continue' statement is not inside a loop\n"}
+   'c1.stdout{location ": 'continue' statement is not inside a loop\n"}
    reject()
 }
 control-output-pop(break-target'usz, continue-target'usz, has-continue'bool) {
-   frame' = .control-stack-v[.control-stack-c - 1]
-   loop i' = frame.break-start; .break-jump-c - frame.break-start; i++ {
-      bc-jump-set(.break-jump-v[i], break-target)
+   frame' = .control-stack[.control-depth - 1]
+   loop i' = frame.break-start; .break-count - frame.break-start; i++ {
+      bc-jump-set(.pending-breaks[i], break-target)
    }
-   .break-jump-c = frame.break-start
+   .break-count = frame.break-start
    if has-continue {
-      loop i' = frame.continue-start; .continue-jump-c - frame.continue-start; i++ {
-         bc-jump-set(.continue-jump-v[i], continue-target)
+      loop i' = frame.continue-start; .continue-count - frame.continue-start; i++ {
+         bc-jump-set(.pending-continues[i], continue-target)
       }
-      .continue-jump-c = frame.continue-start
+      .continue-count = frame.continue-start
    }
-   .control-stack-c--
+   .control-depth--
 }
 stmt-if-output(stmt'stmt-if) {
-   type' = stmt.expr.output(stars-c?, stars-bc?)
-   if (&&, stars-c == #0, !type.is-arithmetic()) {
-      requires-type(stmt.expr.info, "If condition requires a number or pointer", type, stars-c)
+   type' = stmt.expr.output(pointer-depth?, value-depth?)
+   if (&&, pointer-depth == #0, !type.is-arithmetic()) {
+      requires-type(stmt.expr.info, "If condition requires a number or pointer", type, pointer-depth)
    }
-   bc-scalar-to-bool(type, stars-c)
+   bc-scalar-to-bool(type, pointer-depth)
    next-jump-ptr' = bc-jump-begin(#jump-if-zero)
    stmt.space.output()
    if stmt.next != null {
@@ -274,60 +274,60 @@ stmt-if-patch-end(stmt'stmt-if) {
    }
 }
 stmt-loop-condition-output(expr'expr) {
-   type' = expr.output(stars-c?, stars-bc?)
-   if (&&, stars-c == #0, !type.is-arithmetic()) {
-      requires-type(expr.info, "Loop condition requires a number or pointer", type, stars-c)
+   type' = expr.output(pointer-depth?, value-depth?)
+   if (&&, pointer-depth == #0, !type.is-arithmetic()) {
+      requires-type(expr.info, "Loop condition requires a number or pointer", type, pointer-depth)
    }
-   bc-scalar-to-bool(type, stars-c)
+   bc-scalar-to-bool(type, pointer-depth)
 }
 stmt-while-output(stmt'stmt-loop) {
    control-output-push(#loop, stmt.base.info)
-   loop-pos' = .cm1-bytecode-wtr.pos
+   loop-pos' = .code-cursor.pos
    stmt-loop-condition-output(stmt.expr)
    end-jump-ptr' = bc-jump-begin(#jump-if-zero)
    stmt.space.output()
    bc-jump-to(#jump, loop-pos)
    bc-jump-end(end-jump-ptr)
-   control-output-pop(.cm1-bytecode-wtr.pos, loop-pos, true)
+   control-output-pop(.code-cursor.pos, loop-pos, true)
 }
 stmt-do-while-output(stmt'stmt-loop) {
    control-output-push(#loop, stmt.base.info)
-   loop-pos' = .cm1-bytecode-wtr.pos
+   loop-pos' = .code-cursor.pos
    stmt.space.output()
-   continue-pos' = .cm1-bytecode-wtr.pos
+   continue-pos' = .code-cursor.pos
    stmt-loop-condition-output(stmt.expr)
    end-jump-ptr' = bc-jump-begin(#jump-if-zero)
    bc-jump-to(#jump, loop-pos)
    bc-jump-end(end-jump-ptr)
-   control-output-pop(.cm1-bytecode-wtr.pos, continue-pos, true)
+   control-output-pop(.code-cursor.pos, continue-pos, true)
 }
 stmt-for-output(stmt'stmt-loop) {
    control-output-push(#loop, stmt.base.info)
-   condition-pos' = .cm1-bytecode-wtr.pos
+   condition-pos' = .code-cursor.pos
    end-jump-ptr'u32[] = null
    if stmt.expr != null {
       stmt-loop-condition-output(stmt.expr)
       end-jump-ptr = bc-jump-begin(#jump-if-zero)
    }
    stmt.space.output()
-   continue-pos' = .cm1-bytecode-wtr.pos
+   continue-pos' = .code-cursor.pos
    if stmt.post != null {
-      stmt.post.output(stars-c?, stars-bc?)
+      stmt.post.output(pointer-depth?, value-depth?)
       bc-op(#pop)
    }
    bc-jump-to(#jump, condition-pos)
    if end-jump-ptr != null {
       bc-jump-end(end-jump-ptr)
    }
-   control-output-pop(.cm1-bytecode-wtr.pos, continue-pos, true)
+   control-output-pop(.code-cursor.pos, continue-pos, true)
 }
 stmt-label-output(stmt'stmt-label) {
-   if .switch-stack-c == 0 {
+   if .switch-depth == 0 {
       'c1.stdout{stmt.base.info ": Label '" stmt.base.type "' requires an enclosing switch statement\n"}
       reject()
    }
-   switch-stmt' = .switch-stack-v[.switch-stack-c - 1]
-   stmt.bytecode-pos = .cm1-bytecode-wtr.pos
+   switch-stmt' = .switch-stack[.switch-depth - 1]
+   stmt.bytecode-pos = .code-cursor.pos
    if switch-stmt.first-label == null {
       switch-stmt.first-label = stmt
    } else {
@@ -343,9 +343,9 @@ stmt-label-output(stmt'stmt-label) {
    }
 }
 stmt-switch-output(stmt'stmt-switch) {
-   type' = stmt.expr.output(stars-c?, stars-bc?)
-   if (||, stars-c != #0, !type.is-integer()) {
-      requires-type(stmt.base.info, "Switch expression requires an integer", type, stars-c)
+   type' = stmt.expr.output(pointer-depth?, value-depth?)
+   if (||, pointer-depth != #0, !type.is-integer()) {
+      requires-type(stmt.base.info, "Switch expression requires an integer", type, pointer-depth)
    }
    type = type.integer-promote()
    bc-int-convert(type)
@@ -354,17 +354,17 @@ stmt-switch-output(stmt'stmt-switch) {
    stmt.last-label = null
    stmt.default-label = null
    control-output-push(#switch, stmt.base.info)
-   .switch-stack-v[.switch-stack-c++] = stmt
+   .switch-stack[.switch-depth++] = stmt
    stmt.space.output()
-   .switch-stack-c--
+   .switch-depth--
    body-end-jump-ptr' = bc-jump-begin(#jump)
    bc-jump-end(dispatch-jump-ptr)
    label' = stmt.first-label
    loop label != null {
       if label.base.type == #case {
-         case-type' = label.expr.output(case-stars-c?, case-stars-bc?)
-         if (||, case-stars-c != #0, !case-type.is-integer()) {
-            requires-type(label.base.info, "Case expression requires an integer", case-type, case-stars-c)
+         case-type' = label.expr.output(case-depth?, case-stack-depth?)
+         if (||, case-depth != #0, !case-type.is-integer()) {
+            requires-type(label.base.info, "Case expression requires an integer", case-type, case-depth)
          }
          bc-int-convert(type)
          bc-op(#dup-pair)
@@ -382,117 +382,117 @@ stmt-switch-output(stmt'stmt-switch) {
    if stmt.default-label != null {
       bc-jump-to(#jump, stmt.default-label.bytecode-pos)
    }
-   end-pos' = .cm1-bytecode-wtr.pos
+   end-pos' = .code-cursor.pos
    bc-jump-set(body-end-jump-ptr, end-pos)
    control-output-pop(end-pos, 0, false)
 }
 #space-limit = 1024
-space-v'space.[#space-limit]
-space-c'u16
+blocks'space.[#space-limit]
+block-count'u16
 #space-stack-limit = 128
-space-stack-v'space[#space-stack-limit]
-space-stack-c'u8
+space-stack'space[#space-stack-limit]
+space-depth'u8
 space-begin()'space @process @real-name(cm1_act_space_begin) {
-   if (||, .space-c >= #space-limit, .space-stack-c >= #space-stack-limit) {
+   if (||, .block-count >= #space-limit, .space-depth >= #space-stack-limit) {
       'c1.stdout{"Function exceeds " #space-limit " blocks or " #space-stack-limit " nested scopes\n"}
       reject()
    }
-   space' = .space-v[.space-c++]
-   space.mark = .binding-c
-   .space-stack-v[.space-stack-c++] = space
-   if .space-c == 1 {
-      loop i' = 0; .func-arg-c; i++ {
-         arg' = .func-decl-arg-v[.func-arg-start + i]
+   space' = .blocks[.block-count++]
+   space.mark = .binding-count
+   .space-stack[.space-depth++] = space
+   if .block-count == 1 {
+      loop i' = 0; .parameter-count-pending; i++ {
+         arg' = .parameters[.first-parameter + i]
          index' = bind-local(arg.name, arg.info)
-         local' = .lvar-v[index]
+         local' = .locals[index]
          local.info.copy-from(arg.info)
-         local.type-src = arg.type-src
-         local.type-final = arg.type-final
-         local.stars-src = arg.stars-src
-         local.stars-final = arg.stars-final
+         local.declared-type = arg.declared-type
+         local.resolved-type = arg.resolved-type
+         local.declared-depth = arg.declared-depth
+         local.resolved-depth = arg.resolved-depth
       }
    }
    return space
 }
 // Local indices are 16 bits. Bytecode reserves 0xffff as an end marker.
 #lvar-limit = 65535
-struct 'lvar[info'line-info., type-src'type, type-final'type, stars-src'stars, stars-final'stars, array-dim-start'u32, array-dim-c'u32, array-size'u32, address-taken'bool]
-lvar-v'lvar.[#lvar-limit]
-lvar-c'u16
+struct 'lvar[info'line-info., declared-type'type, resolved-type'type, declared-depth'stars, resolved-depth'stars, array-dim-start'u32, dimension-count'u32, array-size'u32, address-taken'bool]
+locals'lvar.[#lvar-limit]
+local-count'u16
 struct 'binding[name'id, index'u16, previous'u16]
 bindings'binding.[#lvar-limit]
-binding-c'u16
+binding-count'u16
 local-slot'u16[#id-limit]
-new-local(li'line-info)'u16 {
-   if .lvar-c >= #lvar-limit {
-      'c1.stdout{li ": Too many local variables in this function (limit " #lvar-limit ")\n"}
+new-local(location'line-info)'u16 {
+   if .local-count >= #lvar-limit {
+      'c1.stdout{location ": Too many local variables in this function (limit " #lvar-limit ")\n"}
       reject()
    }
-   return .lvar-c++
+   return .local-count++
 }
-bind-local(name'id, li'line-info)'u16 {
+bind-local(name'id, location'line-info)'u16 {
    prior' = .local-slot[name]
-   space' = .space-stack-v[.space-stack-c - 1]
+   space' = .space-stack[.space-depth - 1]
    if prior > space.mark {
       first' = .bindings[prior - 1]
-      'c1.stdout{li ": Variable '" name "' was already declared at " .lvar-v[first.index].info ''\n}
+      'c1.stdout{location ": Variable '" name "' was already declared at " .locals[first.index].info ''\n}
       reject()
    }
-   index' = new-local(li)
-   entry' = .bindings[.binding-c++]
+   index' = new-local(location)
+   entry' = .bindings[.binding-count++]
    entry.name = name
    entry.index = index
    entry.previous = prior
-   .local-slot[name] = .binding-c
+   .local-slot[name] = .binding-count
    return index
 }
-space-lvar-anonymous(type'type, stars'stars, li'line-info)'u16 {
-   var-idx' = new-local(li)
-   lvar' = .lvar-v[var-idx]
-   lvar.info.copy-from(li)
-   lvar.type-src = type
-   lvar.stars-src = stars
-   lvar.type-final = type.final-type(stars, lvar.stars-final)
-   if (&&, lvar.type-final.is-aggregate(), lvar.stars-final == #0,
-      lvar.type-final.field-v == null) {
-      'c1.stdout{li ": Struct or union '" type.name "' was used but it was never defined.\n"}
+space-lvar-anonymous(type'type, stars'stars, location'line-info)'u16 {
+   variable-index' = new-local(location)
+   lvar' = .locals[variable-index]
+   lvar.info.copy-from(location)
+   lvar.declared-type = type
+   lvar.declared-depth = stars
+   lvar.resolved-type = type.final-type(stars, lvar.resolved-depth)
+   if (&&, lvar.resolved-type.is-aggregate(), lvar.resolved-depth == #0,
+      lvar.resolved-type.fields == null) {
+      'c1.stdout{location ": Struct or union '" type.name "' was used but it was never defined.\n"}
       reject()
    }
-   return var-idx
+   return variable-index
 }
-space-lvar(type'type, stars'stars, name'id, array-dims'u32[], array-dim-c'u32, src'expr, li'line-info) {
-   index' = bind-local(name, li)
-   lvar' = .lvar-v[index]
-   lvar.info.copy-from(li)
-   lvar.type-src = type
-   lvar.stars-src = stars
-   lvar.type-final = type.final-type(stars, lvar.stars-final)
-   lvar.array-dim-c = array-dim-c
-   if (&&, lvar.type-final.is-aggregate(), lvar.stars-final == #0, lvar.type-final.field-v == null) {
-      'c1.stdout{li ": Struct or union '" type.name "' was used but it was never defined.\n"}
+space-lvar(type'type, stars'stars, name'id, array-dims'u32[], dimension-count'u32, source-value'expr, location'line-info) {
+   index' = bind-local(name, location)
+   lvar' = .locals[index]
+   lvar.info.copy-from(location)
+   lvar.declared-type = type
+   lvar.declared-depth = stars
+   lvar.resolved-type = type.final-type(stars, lvar.resolved-depth)
+   lvar.dimension-count = dimension-count
+   if (&&, lvar.resolved-type.is-aggregate(), lvar.resolved-depth == #0, lvar.resolved-type.fields == null) {
+      'c1.stdout{location ": Struct or union '" type.name "' was used but it was never defined.\n"}
       reject()
    }
-   if array-dim-c != 0 {
-      array-decl(lvar.type-final, lvar.stars-final, array-dims, array-dim-c, li, lvar.array-dim-start, lvar.array-size)
+   if dimension-count != 0 {
+      array-decl(lvar.resolved-type, lvar.resolved-depth, array-dims, dimension-count, location, lvar.array-dim-start, lvar.array-size)
    }
-   if src == expr-from-num(1) {
-      stmt-expr(expr-assign(expr-var(name, li), #set, null))
-   } elif src != null {
-      stmt-expr(expr-assign(expr-var(name, li), #set, src))
+   if source-value == expr-from-num(1) {
+      stmt-expr(expr-assign(expr-var(name, location), #set, null))
+   } elif source-value != null {
+      stmt-expr(expr-assign(expr-var(name, location), #set, source-value))
    }
 }
 space-end() @process @real-name(cm1_act_space_end) {
-   .space-stack-c--
-   space' = .space-stack-v[.space-stack-c]
+   .space-depth--
+   space' = .space-stack[.space-depth]
    // Restore outer bindings in reverse declaration order.
-   loop .binding-c > space.mark {
-      .binding-c--
-      entry' = .bindings[.binding-c]
+   loop .binding-count > space.mark {
+      .binding-count--
+      entry' = .bindings[.binding-count]
       .local-slot[entry.name] = entry.previous
    }
 }
 space-add(s'stmt) {
-   space' = .space-stack-v[.space-stack-c - 1]
+   space' = .space-stack[.space-depth - 1]
    if space.first == null {
       space.first = s
       space.last = s

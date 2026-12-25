@@ -6,7 +6,7 @@ decl-at-begin-enum(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_a
    .decl-enum-col = col
    .build-at = .decl-at
    decl-at-add(name, #struct-enum, row, col)
-   .decl-at-v[.decl-at-c++] = .decl-at
+   .namespace-stack[.namespace-depth++] = .decl-at
    .decl-at = .build-at
    .decl-enum-at = .build-at
    .decl-enum-flags = #0
@@ -33,94 +33,86 @@ enum-attr-real-name(id'id) @process @real-name(cp1_act_enum_attr_real_name) {
 }
 
 decl-enum-end(base-type'at, row'u32, col'u32) @process @real-name(cp1_act_decl_enum_end) {
-   s-idx' = .enum-c++
-   if .enum-cap <= .enum-c {
-      old-cap' = .enum-cap
-      .enum-cap = 'enum(grow('base(.enum-c)))
-      realloc(.enum-v, 'base(.enum-cap), 'base(old-cap))
+   enum-id' = .enum-count++
+   if .enum-capacity <= .enum-count {
+      .enum-capacity = 'enum(grow('base(.enum-count)))
+      resize-array(.enums, 'base(.enum-capacity))
    }
-   s'enum-data
-   quick-alloc-one(s)
-   .enum-v[s-idx] = s
-   s.begin-row = .decl-enum-row
-   s.begin-col = .decl-enum-col
-   s.end-row = row
-   s.end-col = col
-   s.include = .decl-include
-   s.at = .decl-enum-at
-   s.base-type = base-type
+   enumeration'enum-data
+   quick-alloc-one(enumeration)
+   .enums[enum-id] = enumeration
+   enumeration.begin-row = .decl-enum-row
+   enumeration.begin-col = .decl-enum-col
+   enumeration.end-row = row
+   enumeration.end-col = col
+   enumeration.include = .decl-include
+   enumeration.at = .decl-enum-at
+   enumeration.base-type = base-type
    .decl-at = .decl-enum-at
-   s.flags = .decl-enum-flags
-   s.soa-field-gvar-at = .decl-enum-soa-field-gvar-at
-   s.soa-field-gvar-id = .decl-enum-soa-field-gvar-id
-   s.real-name = .decl-enum-real-name
+   enumeration.flags = .decl-enum-flags
+   enumeration.soa-field-gvar-at = .decl-enum-soa-field-gvar-at
+   enumeration.soa-field-gvar-id = .decl-enum-soa-field-gvar-id
+   enumeration.real-name = .decl-enum-real-name
    .decl-enum-last-cvar = #nil
 }
 
-enum-add-cvar(name'id, row'u32, col'u32) @process @real-name(cp1_act_enum_add_cvar) {
-   c-idx' = .cvar-c++
-   .last-cvar = c-idx
-   if .cvar-cap <= .cvar-c {
-      old-cap' = .cvar-cap
-      .cvar-cap = 'cvar(grow('base(.cvar-c)))
-      realloc(.cvar-v, 'base(.cvar-cap), 'base(old-cap))
+new-constant(row'u32, col'u32)'cvar-data {
+   index' = .constant-count++
+   .last-cvar = index
+   if .constant-capacity <= .constant-count {
+      .constant-capacity = 'cvar(grow('base(.constant-count)))
+      resize-array(.constants, 'base(.constant-capacity))
    }
-   c' = c-idx.ptr()
-   c.row = row
-   c.col = col
-   c.include = .decl-include
-   c.at = .decl-at
-   c.decl.name = name
-   c.decl.type = .decl-enum-at
-   c.decl.type-info.init()
-   c.flags = #as-enum
-   c.last-cvar = .decl-enum-last-cvar
-   .decl-enum-last-cvar = c-idx
+   constant' = index.ptr()
+   constant.row = row
+   constant.col = col
+   constant.include = .decl-include
+   constant.at = .decl-at
+   return constant
+}
+
+enum-add-cvar(name'id, row'u32, col'u32) @process @real-name(cp1_act_enum_add_cvar) {
+   constant' = new-constant(row, col)
+   constant.decl.name = name
+   constant.decl.type = .decl-enum-at
+   constant.decl.type-info.init()
+   constant.flags = #as-enum
+   constant.last-cvar = .decl-enum-last-cvar
+   .decl-enum-last-cvar = .last-cvar
 }
 
 decl-add-cvar(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_add_cvar) {
-   c-idx' = .cvar-c++
-   .last-cvar = c-idx
-   if .cvar-cap <= .cvar-c {
-      old-cap' = .cvar-cap
-      .cvar-cap = 'cvar(grow('base(.cvar-c)))
-      realloc(.cvar-v, 'base(.cvar-cap), 'base(old-cap))
-   }
-   c' = c-idx.ptr()
-   c.row = row
-   c.col = col
-   c.include = .decl-include
-   c.at = .decl-at
+   constant' = new-constant(row, col)
    .decl-var.name = name
-   c.decl.copy-from(.decl-var)
-   c.flags = #0
+   constant.decl.copy-from(.decl-var)
+   constant.flags = #0
 }
 
 enum-set-cvar-expr(set'expr-i) @process @real-name(cp1_act_enum_set_cvar_expr) {
-   c' = .last-cvar.ptr()
-   c.flags |= #set-expr
-   c.expr-set = set
+   constant' = .last-cvar.ptr()
+   constant.flags |= #set-expr
+   constant.expr-set = set
 }
 
 cvar-attr-real-name(name'id) @process @real-name(cp1_act_cvar_attr_real_name) {
-   c' = .last-cvar.ptr()
-   c.decl.flags |= #real-name
-   c.decl.real-name = name
+   constant' = .last-cvar.ptr()
+   constant.decl.flags |= #real-name
+   constant.decl.real-name = name
 }
 
 cvar-attr-no-decl() @process @real-name(cp1_act_cvar_attr_no_decl) {
-   c' = .last-cvar.ptr()
-   c.decl.flags |= #no-decl
+   constant' = .last-cvar.ptr()
+   constant.decl.flags |= #no-decl
 }
 
 cvar-attr-no-name() @process @real-name(cp1_act_cvar_attr_no_name) {
-   c' = .last-cvar.ptr()
-   c.flags |= #no-name
+   constant' = .last-cvar.ptr()
+   constant.flags |= #no-name
 }
 
 cvar-attr-dont-count() @process @real-name(cp1_act_cvar_attr_dont_count) {
-   c' = .last-cvar.ptr()
-   c.flags |= #dont-count
+   constant' = .last-cvar.ptr()
+   constant.flags |= #dont-count
 }
 
 decl-func-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_func_begin) {
@@ -130,11 +122,11 @@ decl-func-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_func
    .decl-func-flags = #0
    .decl-func-overload = #nil
    .decl-func-flags2 = #0
-   .decl-farg-c = 0
-   .decl-farg-group-c = 1
-   .decl-farg-group-v[0] = 0
-   .decl-func-this-idx = -1
-   .decl-func-this-group = -1
+   .pending-parameter-count = 0
+   .pending-group-count = 1
+   .pending-group-sizes[0] = 0
+   .pending-receiver-index = -1
+   .pending-receiver-group = -1
    .decl-func-real-name = #nil
    .decl-func-case = #nil
    .decl-func-decl-str = null
@@ -142,126 +134,121 @@ decl-func-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_func
    .decl-func-meta-method-prefix1 = #nil
    .decl-func-meta-method-prefix2 = #nil
    .decl-func-meta-method-end = #nil
-   quick-alloc-one(.decl-func-space)
-   .decl-func-ctx-space = .decl-func-space
+   quick-alloc-one(.function-block)
+   .current-block = .function-block
 }
 
 farg-next-group() @process @real-name(cp1_act_farg_next_group) {
-   if .decl-farg-group-c == 127 { codec-error("A function can have at most 127 parameter groups") }
-   .decl-farg-group-v[.decl-farg-group-c] = 0
-   .decl-farg-group-c++
+   if .pending-group-count == 127 { codec-error("A function can have at most 127 parameter groups") }
+   .pending-group-sizes[.pending-group-count] = 0
+   .pending-group-count++
 }
 
 // Counts are encoded as a byte. A group count and the receiver index
 // are signed bytes in the declaration.
 check-parameter-count() {
-   if .decl-farg-c == 255 { codec-error("A function can have at most 255 parameters") }
-   if .decl-farg-group-v[.decl-farg-group-c - 1] == 127 {
+   if .pending-parameter-count == 255 { codec-error("A function can have at most 255 parameters") }
+   if .pending-group-sizes[.pending-group-count - 1] == 127 {
       codec-error("A parameter group can have at most 127 parameters")
    }
 }
 
-decl-var-as-farg(row'u32, col'u32) @process @real-name(cp1_act_decl_var_as_farg) {
+append-parameter()'farg {
    check-parameter-count()
-   farg-idx' = .decl-farg-c++
-   if .decl-farg-cap <= .decl-farg-c {
-      old-cap' = .decl-farg-cap
-      grow(.decl-farg-cap, .decl-farg-c)
-      realloc(.decl-farg-v, .decl-farg-cap, old-cap)
+   index' = .pending-parameter-count++
+   if .pending-parameter-capacity <= .pending-parameter-count {
+      grow(.pending-parameter-capacity, .pending-parameter-count)
+      resize-array(.pending-parameters, .pending-parameter-capacity)
    }
-   fa' = .decl-farg-v[farg-idx]
-   fa.row = row
-   fa.col = col
-   fa.decl.copy-from(.decl-var)
-   .decl-farg-group-v[.decl-farg-group-c - 1]++
+   parameter' = .pending-parameters[index]
+   parameter.decl.copy-from(.decl-var)
+   .pending-group-sizes[.pending-group-count - 1]++
+   return parameter
+}
+
+decl-var-as-farg(row'u32, col'u32) @process @real-name(cp1_act_decl_var_as_farg) {
+   parameter' = append-parameter()
+   parameter.row = row
+   parameter.col = col
 }
 
 decl-var-as-this() @process @real-name(cp1_act_decl_var_as_this) {
-   if .decl-func-this-idx != -1 { codec-error("A method cannot declare 'this' more than once") }
-   if .decl-farg-c > 127 { codec-error("Move 'this' into the first 128 parameters") }
-   .decl-func-this-idx = .decl-farg-c
-   .decl-func-this-group = .decl-farg-group-c - 1
-   check-parameter-count()
-   farg-idx' = .decl-farg-c++
-   if .decl-farg-cap <= .decl-farg-c {
-      old-cap' = .decl-farg-cap
-      grow(.decl-farg-cap, .decl-farg-c)
-      realloc(.decl-farg-v, .decl-farg-cap, old-cap)
-   }
-   .decl-farg-v[farg-idx].decl.copy-from(.decl-var)
-   .decl-farg-v[farg-idx].decl.type = .decl-at
-   .decl-farg-group-v[.decl-farg-group-c - 1]++
+   if .pending-receiver-index != -1 { codec-error("A method cannot declare 'this' more than once") }
+   if .pending-parameter-count > 127 { codec-error("Move 'this' into the first 128 parameters") }
+   .pending-receiver-index = .pending-parameter-count
+   .pending-receiver-group = .pending-group-count - 1
+   receiver' = append-parameter()
+   receiver.decl.type = .decl-at
 }
 
 decl-func-end(row'u32, col'u32, angle'bool) @process @real-name(cp1_act_decl_func_end) {
-   f-idx' = 'func(.func-c++)
-   if .func-cap <= .func-c {
-      old-cap' = .func-cap
-      .func-cap = 'func(grow('base(.func-c)))
-      realloc(.func-v, 'base(.func-cap), 'base(old-cap))
+   function-id' = 'func(.function-count++)
+   if .function-capacity <= .function-count {
+      .function-capacity = 'func(grow('base(.function-count)))
+      resize-array(.function-list, 'base(.function-capacity))
    }
-   f'decl-func
-   quick-alloc-plus(f, 'farg['usz] * .decl-farg-c)
-   .ctx-func = f
+   function'decl-func
+   quick-alloc-plus(function, 'farg['usz] * .pending-parameter-count)
+   .current-function = function
    .nest-id = 0
-   .func-v[f-idx] = f
-   f.begin-row = .decl-func-row
-   f.begin-col = .decl-func-col
-   f.end-row = row
-   f.end-col = col
-   f.include = .decl-include
-   f.at = .decl-at
-   f.angle = angle
+   .function-list[function-id] = function
+   function.begin-row = .decl-func-row
+   function.begin-col = .decl-func-col
+   function.end-row = row
+   function.end-col = col
+   function.include = .decl-include
+   function.at = .decl-at
+   function.angle = angle
    if (.decl-func-flags & #real-name) != #0 {
       if .decl-func-real-name == #nil {
-         f.real-name = .decl-func-name
+         function.real-name = .decl-func-name
       } else {
-         f.real-name = .decl-func-real-name
+         function.real-name = .decl-func-real-name
       }
    }
    if (.decl-func-flags & #meta-method) != #0 {
-      f.meta-method-prefix1 = .decl-func-meta-method-prefix1
-      f.meta-method-prefix2 = .decl-func-meta-method-prefix2
-      f.meta-method-end = .decl-func-meta-method-end
+      function.meta-method-prefix1 = .decl-func-meta-method-prefix1
+      function.meta-method-prefix2 = .decl-func-meta-method-prefix2
+      function.meta-method-end = .decl-func-meta-method-end
    }
    if (.decl-func-flags & #case) != #0 {
-      f.cas = .decl-func-case
+      function.cas = .decl-func-case
    }
    .decl-var.name = .decl-func-name
-   f.decl.copy-from(.decl-var)
-   f.farg-c = .decl-farg-c
-   loop i' = 0; .decl-farg-c; i++ {
-      fa' = f.farg-v[i]
-      fa.copy-from(.decl-farg-v[i])
+   function.decl.copy-from(.decl-var)
+   function.parameter-count = .pending-parameter-count
+   loop i' = 0; .pending-parameter-count; i++ {
+      parameter' = function.parameters[i]
+      parameter.copy-from(.pending-parameters[i])
    }
-   f.this-idx = .decl-func-this-idx
-   f.this-group = .decl-func-this-group
-   f.group-c = .decl-farg-group-c
-   loop i' = 0; .decl-farg-group-c; i++ {
-      f.group-v[i] = .decl-farg-group-v[i]
+   function.receiver-index = .pending-receiver-index
+   function.receiver-group = .pending-receiver-group
+   function.group-count = .pending-group-count
+   loop i' = 0; .pending-group-count; i++ {
+      function.group-sizes[i] = .pending-group-sizes[i]
    }
-   f.flags = .decl-func-flags
-   f.overload = .decl-func-overload
+   function.flags = .decl-func-flags
+   function.overload = .decl-func-overload
    if (.decl-func-flags2 & #main) != #0 {
-      .func-main = f-idx
-   } elif (&&, .decl-at == #root, f.decl.name.len() == 4, 'c.memcmp("main", f.decl.name.str(), 4) == 0) {
-      if .func-main != #nil {
-         main' = .func-main.ptr()
-         'c1.stdout{.input-path '': f.begin-row '': f.begin-col ": Duplicate entry point. The first entry point is at " main.begin-row '': main.begin-col ''\n}
+      .entry-point = function-id
+   } elif (&&, .decl-at == #root, function.decl.name.len() == 4, 'c.memcmp("main", function.decl.name.str(), 4) == 0) {
+      if .entry-point != #nil {
+         main' = .entry-point.ptr()
+         'c1.stdout{.input-path '': function.begin-row '': function.begin-col ": Duplicate entry point. The first entry point is at " main.begin-row '': main.begin-col ''\n}
          reject()
       } else {
-         .func-main = f-idx
+         .entry-point = function-id
       }
    }
-   f.decl-str = .decl-func-decl-str
-   f.decl-len = .decl-func-decl-len
-   space' = .decl-func-space
-   f.stmt-space = space
-   loop i' = 0; .decl-farg-c; i++ {
-      fa' = f.farg-v[i]
-      lvar-i' = space.lvar-new(fa.decl.name, fa.row, fa.col)
-      lvar' = lvar-i.ptr()
-      lvar.decl.copy-from(fa.decl)
+   function.decl-str = .decl-func-decl-str
+   function.decl-len = .decl-func-decl-len
+   space' = .function-block
+   function.stmt-space = space
+   loop i' = 0; .pending-parameter-count; i++ {
+      parameter' = function.parameters[i]
+      local-id' = space.lvar-new(parameter.decl.name, parameter.row, parameter.col)
+      lvar' = local-id.ptr()
+      lvar.decl.copy-from(parameter.decl)
    }
 }
 
@@ -270,8 +257,8 @@ func-attr-main() @process @real-name(cp1_act_func_attr_main) {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @main attribute. Remove the second occurrence.\n"}
       reject()
    }
-   if .func-main != #nil {
-      first' = .func-main.ptr()
+   if .entry-point != #nil {
+      first' = .entry-point.ptr()
       'c1.stdout{.input-path '': .decl-func-row '': .decl-func-col ": Duplicate @main. The first entry point is at " first.begin-row '': first.begin-col ''\n}
       reject()
    }
@@ -326,76 +313,47 @@ func-attr-no-body() @process @real-name(cp1_act_func_attr_no_body) {
    .decl-func-flags |= #no-body
 }
 
-func-attr-overload-get() @process @real-name(cp1_act_func_attr_overload_get) {
+set-overload(kind'overload) {
    if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-get to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply " kind.attribute() " to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
       reject()
    }
-   .decl-func-overload = #get
+   .decl-func-overload = kind
+}
+func-attr-overload-get() @process @real-name(cp1_act_func_attr_overload_get) {
+   set-overload(#get)
 }
 
 func-attr-overload-set() @process @real-name(cp1_act_func_attr_overload_set) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-set to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #set
+   set-overload(#set)
 }
 
 func-attr-overload-math() @process @real-name(cp1_act_func_attr_overload_math) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-math to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #math
+   set-overload(#math)
 }
 
 func-attr-overload-bools() @process @real-name(cp1_act_func_attr_overload_bools) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-bools to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #bools
+   set-overload(#bools)
 }
 
 func-attr-overload-compare() @process @real-name(cp1_act_func_attr_overload_compare) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-compare to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #compare
+   set-overload(#compare)
 }
 
 func-attr-overload-if-begin() @process @real-name(cp1_act_func_attr_overload_if_begin) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-begin to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #if-begin
+   set-overload(#if-begin)
 }
 
 func-attr-overload-if-else() @process @real-name(cp1_act_func_attr_overload_if_else) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-else to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #if-else
+   set-overload(#if-else)
 }
 
 func-attr-overload-if-end() @process @real-name(cp1_act_func_attr_overload_if_end) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-end to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #if-end
+   set-overload(#if-end)
 }
 
 func-attr-overload-statement() @process @real-name(cp1_act_func_attr_overload_statement) {
-   if .decl-func-overload != #nil {
-      'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-statement to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      reject()
-   }
-   .decl-func-overload = #statement
+   set-overload(#statement)
 }
 
 func-attr-real-name(name'id) @process @real-name(cp1_act_func_attr_real_name) {
@@ -448,69 +406,60 @@ func-attr-case(name'id) @process @real-name(cp1_act_func_attr_case) {
 }
 
 func-body-end() @process @real-name(cp1_act_func_body_end) {
-   f' = .func-v['base(.func-c) - 1]
-   f.flags |= #has-body
-   c' = 0
-   s' = f.stmt-space.stmt-first
-   loop s != null {
-      c++
-      s = s.stmt-next
-   }
-   .decl-func-ctx-space = null
+   function' = .function-list['base(.function-count) - 1]
+   function.flags |= #has-body
+   .current-block = null
 }
 
 func-header-end() @process @real-name(cp1_act_func_header_end) {
-   .decl-func-ctx-space = null
+   .current-block = null
 }
 
 decl-var-as-fvar() @process @real-name(cp1_act_decl_var_as_fvar) {
-   fvar' = .decl-fvar-c++
-   if .decl-fvar-cap <= .decl-fvar-c {
-      old-cap' = .decl-fvar-cap
-      grow(.decl-fvar-cap, .decl-fvar-c)
-      realloc(.decl-fvar-v, .decl-fvar-cap, old-cap)
+   fvar' = .pending-field-count++
+   if .pending-field-capacity <= .pending-field-count {
+      grow(.pending-field-capacity, .pending-field-count)
+      resize-array(.pending-fields, .pending-field-capacity)
    }
-   .decl-fvar-v[fvar].copy-from(.decl-var)
+   .pending-fields[fvar].copy-from(.decl-var)
 }
 
 decl-at-begin-struct(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_at_begin_struct) {
    .decl-struct-row = row
    .decl-struct-col = col
    .build-at = .decl-at
-   old-at-c' = .at-c
    decl-at-add(name, #struct-enum, row, col)
-   .decl-at-v[.decl-at-c++] = .decl-at
+   .namespace-stack[.namespace-depth++] = .decl-at
    .decl-at = .build-at
    .decl-struct-at = .build-at
-   .decl-fvar-c = 0
+   .pending-field-count = 0
    .decl-struct-real-name = #nil
    .decl-struct-flags = #0
 }
 
 decl-struct-end(row'u32, col'u32) @process @real-name(cp1_act_decl_struct_end) {
-   s-idx' = .struct-c++
-   if .struct-cap <= .struct-c {
-      old-cap' = .struct-cap
-      .struct-cap = 'struct(grow('base(.struct-c)))
-      realloc(.struct-v, 'base(.struct-cap), 'base(old-cap))
+   record-id' = .struct-count++
+   if .struct-capacity <= .struct-count {
+      .struct-capacity = 'struct(grow('base(.struct-count)))
+      resize-array(.structs, 'base(.struct-capacity))
    }
-   s'struct-data
-   quick-alloc-plus(s, 'fvar-data['usz] * .decl-fvar-c)
-   .struct-v[s-idx] = s
-   s.begin-row = .decl-struct-row
-   s.begin-col = .decl-struct-col
-   s.end-row = row
-   s.end-col = col
-   s.include = .decl-include
-   s.at = .decl-struct-at
-   s.flags = .decl-struct-flags
-   s.fvar-c = .decl-fvar-c
-   loop i' = 0; .decl-fvar-c; i++ {
-      a' = s.fvar-v[i]
-      a.decl.copy-from(.decl-fvar-v[i])
+   record'struct-data
+   quick-alloc-plus(record, 'fvar-data['usz] * .pending-field-count)
+   .structs[record-id] = record
+   record.begin-row = .decl-struct-row
+   record.begin-col = .decl-struct-col
+   record.end-row = row
+   record.end-col = col
+   record.include = .decl-include
+   record.at = .decl-struct-at
+   record.flags = .decl-struct-flags
+   record.field-count = .pending-field-count
+   loop i' = 0; .pending-field-count; i++ {
+      field' = record.fields[i]
+      field.decl.copy-from(.pending-fields[i])
    }
-   s.real-name = .decl-struct-real-name
-   s.aligned = .decl-struct-aligned
+   record.real-name = .decl-struct-real-name
+   record.aligned = .decl-struct-aligned
 }
 
 struct-attr-real-name(name'id) @process @real-name(cp1_act_struct_attr_real_name) {
@@ -550,7 +499,7 @@ decl-var-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_var_b
    .decl-var.type-info.init()
    .decl-var.flags = #0
    .decl-var.real-name = #nil
-   .decl-var.size-c = 0
+   .decl-var.size-count = 0
 }
 
 decl-var-end() @process @real-name(cp1_act_decl_var_end) {
@@ -583,7 +532,7 @@ decl-var-attr-no-decl() @process @real-name(cp1_act_decl_var_attr_no_decl) {
 
 decl-var-type(type'at) @process @real-name(cp1_act_decl_var_type) {
    .decl-var.type = type
-   .decl-var.size-c = 0
+   .decl-var.size-count = 0
    .decl-var.type-info.init()
    .decl-var.flags = #0
 }
@@ -594,13 +543,12 @@ decl-var-this() @process @real-name(cp1_act_decl_var_this) {
 }
 
 decl-var-as-gvar() @process @real-name(cp1_act_decl_var_as_gvar) {
-   gvar-idx' = .gvar-c++
-   if .gvar-cap <= .gvar-c {
-      old-cap' = .gvar-cap
-      .gvar-cap = 'gvar(grow('base(.gvar-c)))
-      realloc(.gvar-v, 'base(.gvar-cap), 'base(old-cap))
+   global-id' = .global-count++
+   if .global-capacity <= .global-count {
+      .global-capacity = 'gvar(grow('base(.global-count)))
+      resize-array(.globals, 'base(.global-capacity))
    }
-   gvar' = .gvar-v[gvar-idx]
+   gvar' = .globals[global-id]
    gvar.include = .decl-include
    gvar.at = .decl-at
    gvar.decl.copy-from(.decl-var)

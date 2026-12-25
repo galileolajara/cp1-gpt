@@ -1,0 +1,333 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+imports'include[]
+required-imports'u8[]
+seen-imports'u8[]
+import-capacity'u32
+import-count'u32
+decl-import(path'include, row'u32, col'u32, require'bool) @process @real-name(cp1_act_decl_import) {
+   if !path.validate(err?) {
+      'c1.stdbuf{.input-path '': row '': col ": Import path "}
+      err.print(path)
+      reject()
+   }
+   // Preserve the first occurrence and its import mode in source order.
+   if !mark-first(.seen-imports, 'u32(path)) { return }
+   i' = .import-count++
+   if .import-capacity <= .import-count {
+      .import-capacity = grow(.import-count)
+      resize-array(.imports, .import-capacity)
+      resize-array(.required-imports, (.import-capacity + 7) >> 3)
+   }
+   .imports[i] = path
+   if require {
+      .required-imports[i >> 3] |= 1 << (i & 7)
+   }
+}
+decl-template-inst(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_template_inst) {
+   at' = .decl-at
+   arg-buf' = .string-buf
+   arg-len' = .string-len
+   arg-crc32c' = crc32c(0, arg-buf, arg-len)
+   instance'template-inst-data. = ?
+   instance.name = name
+   instance.arg = arg-buf
+   instance.arg-len = arg-len
+   instance.arg-crc32c = arg-crc32c
+   instance.at = at
+   instance.row = row
+   instance.col = col
+   if template-inst(instance) {
+      // The lexer reuses its scratch buffer after every reduction.
+      arg'char[]
+      quick-alloc-arr(arg, arg-len)
+      'c.memcpy(arg, arg-buf, arg-len)
+      .template-instances['base(.instance-count) - 1].arg = arg
+   }
+}
+duplicate-template(duplicate'template-code-data, first'template-code-data) {
+   update-position(duplicate.row, 1)
+   'c1.stdout{"Duplicate template '" duplicate.name "'. First defined at line " first.row ''\n}
+}
+decl-template-code(name'id, row'u32, no-cache'bool, js'bool, with-reflection'bool) @process @real-name(cp1_act_decl_template_code) {
+   at' = .decl-at
+   i' = .template-count++
+   if .template-capacity <= .template-count {
+      .template-capacity = 'template-code(grow('base(.template-count)))
+      resize-array(.templates, 'base(.template-capacity))
+   }
+   definition' = .templates[i]
+   definition.name = name
+   code-len' = .string-len
+   code'u8[]
+   quick-alloc-arr(code, code-len)
+   'c.memcpy(code, .string-buf, code-len)
+   definition.code = code
+   definition.code-len = code-len
+   definition.code-crc32c = crc32c(0, code, code-len)
+   definition.at = at
+   definition.row = row
+   definition.line-count = .template-line-count
+   definition.no-cache = no-cache
+   definition.js = js
+   definition.with-reflection = with-reflection
+   register-template(i)
+}
+include-add(len'u8, str'char[])'include {
+   found' = .include-map.get-or-insert(str, len, .include-count)
+   if found == -1 {
+      include' = .include-count++
+      if .include-capacity <= .include-count {
+         grow(.include-capacity, .include-count)
+         resize-array(.include-paths, .include-capacity)
+         resize-array(.include-lengths, .include-capacity)
+         resize-array(.seen-imports, (.include-capacity + 7) >> 3)
+      }
+      text'char[] = quick-alloc(len + 1)
+      'c.memcpy(text, str, len)
+      text[len] = 0
+      .include-paths[include] = text
+      .include-lengths[include] = len
+      return include
+   } else {
+      // found
+      return found
+   }
+}
+current-function'decl-func
+header-identifier-index'u32[]
+header-identifiers'u32[]
+header-identifier-count'i32
+
+header-scope-index'u32[]
+header-scopes'u32[]
+header-scope-count'i32
+
+decl-include'include
+decl-include-row'u32
+decl-include-col'u32
+id-add(len'u8, str'char[])'id {
+   found' = .identifier-index.get-or-insert(str, len, .identifier-count)
+   if found == -1 {
+      id' = .identifier-count++
+      if .identifier-capacity <= .identifier-count {
+         grow(.identifier-capacity, .identifier-count)
+         resize-array(.identifier-text, .identifier-capacity)
+         resize-array(.identifier-lengths, .identifier-capacity)
+      }
+      text'char[] = quick-alloc(len + 1)
+      'c.memcpy(text, str, len)
+      text[len] = 0
+      .identifier-text[id] = text
+      .identifier-lengths[id] = len
+      return id
+   } else {
+      // found
+      return found
+   }
+}
+type-info-begin(const'bool) @process @real-name(cp1_act_type_info_begin) {
+   .decl-var.size-count = 0
+   .decl-var.type-info.init()
+   .decl-var.type-info.const = const
+   .decl-var.flags = #0
+}
+type-info-finalize() @process @real-name(cp1_act_type_info_finalize) {
+   .decl-var.type-info.finalize()
+}
+type-info-arr(expressions'expr-i[], expression-count'u8) @process @real-name(cp1_act_type_info_arr) {
+   if expressions == null {
+      type-info-arr(#nil)
+      return
+   }
+   loop expression-count > 0 {
+      expression-count--
+      type-info-arr(expressions[expression-count])
+   }
+}
+type-info-arr(expr'expr-i) {
+   info' = .decl-var.type-info
+   if (info.array-count + 1) >= #type-info-star-limit { codec-error("Too many array dimensions") }
+   info.array-count += 1
+   info.references[info.array-count] = 0
+   if expr != #nil {
+      declaration' = .decl-var
+      if declaration.size-count == 0 {
+         quick-alloc-arr(declaration.size-expressions, #decl-var-size-limit)
+      }
+      declaration.size-expressions[declaration.size-count++] = expr
+   }
+}
+type-info-ref(depth'i8) @process @real-name(cp1_act_type_info_ref) {
+   info' = .decl-var.type-info
+   info.references[info.array-count] += depth
+}
+type-info-static() @process @real-name(cp1_act_type_info_static) {
+   .decl-var.type-info.built-in = true
+}
+decl-include-begin(inc'include, row'u32, col'u32) @process @real-name(cp1_act_decl_include_begin) {
+   if .decl-include != #nil {
+      'c1.stdout{.input-path '': row '': col ": Cannot include inside another include of " .decl-include-row '': .decl-include-col ''\n}
+      reject()
+      return
+   }
+   .decl-include = inc
+   .decl-include-row = row
+   .decl-include-col = col
+}
+decl-include-end() @process @real-name(cp1_act_decl_include_end) {
+   .decl-include = #nil
+}
+at-basic-type(type'basic-type-id)'at @process @real-name(cp1_act_at_basic_type) {
+   return at-create-basic(type)
+}
+at-begin() @process @real-name(cp1_act_at_begin) {
+   .build-at = .decl-at
+}
+at-begin-relative-pause'bool
+at-begin-relative-pause() @process @real-name(cp1_act_at_begin_relative_pause) {
+   .at-begin-relative-pause = true
+}
+at-begin-relative-resume() @process @real-name(cp1_act_at_begin_relative_resume) {
+   .at-begin-relative-pause = false
+}
+at-begin-relative() @process @real-name(cp1_act_at_begin_relative) {
+   if .at-begin-relative-pause {
+      .build-at = .decl-at
+   } else {
+      .build-at = #relative
+   }
+}
+// Identifier IDs are unique within a parse, so the full ID is the key.
+using 'index {
+   identifier-slot(table'this, name'id)'u32 {
+      slot' = 'u32(name) & table.mask
+      loop table.slots[slot].row != 0 {
+         if table.slots[slot].hash == 'u32(name) { break }
+         slot = (slot + 1) & table.mask
+      }
+      return slot
+   }
+   lookup-name(table'this, name'id)'i32 {
+      if table.count == 0 { return -1 }
+      return 'i32(table.slots[table.identifier-slot(name)].row) - 1
+   }
+   bind-name(table'this, name'id, index'i32) {
+      table.ensure()
+      table.insert(table.identifier-slot(name), 'u32(name), index + 1)
+      table.count++
+   }
+}
+
+struct 'alias[target'at, row'u32, col'u32]
+aliases'alias.[]
+alias-index'index.
+alias-capacity'i32
+build-at'at
+at-push(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_act_at_push) {
+   if .build-at == #relative {
+      index' = .alias-index.lookup-name(name)
+      if index != -1 {
+         .build-at = .aliases[index].target
+         return
+      }
+   }
+   decl-at-add(name, type, row, col)
+}
+decl-alias(name'id, at'at, row'u32, col'u32) @process @real-name(cp1_act_decl_alias) {
+   previous' = .alias-index.lookup-name(name)
+   if previous != -1 {
+      first' = .aliases[previous]
+      'c1.stdout{.input-path '': row '': col ": Alias '" name "' was already declared at " first.row '': first.col ''\n}
+      reject()
+   }
+   index' = .alias-index.count
+   .alias-index.bind-name(name, index)
+   if index >= .alias-capacity {
+      grow(.alias-capacity, index + 1)
+      resize-array(.aliases, .alias-capacity)
+   }
+   alias' = .aliases[index]
+   alias.target = at
+   alias.row = row
+   alias.col = col
+}
+at-done()'at @process @real-name(cp1_act_at_done) {
+   return .build-at
+}
+at-create(parent'at, type'name-type, name'id)'at {
+   found' = .scope-index.get-or-insert(parent, type, name, 'base(.scope-count))
+   if found != -1 { return found }
+   index' = new-scope()
+   scope' = .scopes[index]
+   scope.parent = parent
+   scope.type = type
+   scope.name.id = name
+   return index
+}
+new-scope()'at {
+   index' = .scope-count++
+   if .scope-capacity <= .scope-count {
+      .scope-capacity = 'at(grow('base(.scope-count)))
+      resize-array(.scopes, 'base(.scope-capacity))
+   }
+   return index
+}
+// Primitive IDs are fixed, but the parser image numbers their scopes in
+// first-use order. Cache the assigned scope for each primitive.
+primitive-scopes'at['basic-type-id#count]
+at-create-basic(basic'basic-type-id)'at {
+   if basic == #root { return #root }
+   if basic == #relative { return #relative }
+   index' = .primitive-scopes[basic]
+   if index == #root {
+      index = new-scope()
+      .primitive-scopes[basic] = index
+      scope' = .scopes[index]
+      scope.parent = #root
+      scope.type = #basic
+      scope.name.basic = basic
+   }
+   return index
+}
+
+decl-at'at
+#decl-at-nest-limit'i32 = 4
+namespace-stack'at[#decl-at-nest-limit]
+namespace-depth'u8
+err-msg-namespace-limit(row'u32, col'u32) {
+   'c1.stdout{.input-path '': row '': col ": Namespace nesting exceeds " #decl-at-nest-limit " levels. Shorten the qualified name or use an alias.\n"}
+   reject()
+}
+decl-at-add(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_act_decl_at_add) {
+   parent' = .build-at
+   .build-at = at-create(.build-at, type, name)
+   parent-depth' = 0
+   loop (parent != #relative) && (parent != #root) {
+      parent-depth++
+      parent = parent.ptr().parent
+   }
+   if parent-depth >= #decl-at-nest-limit {
+      err-msg-namespace-limit(row, col)
+   }
+}
+decl-at-basic(type'basic-type-id) @process @real-name(cp1_act_decl_at_basic) {
+   if .decl-at != #root {
+      'c1.stdout{.input-path '': .row '': .col ": Move 'using' for the primitive type " type.cp1-name() " to the top level.\n"}
+      reject()
+   }
+   .build-at = at-create-basic(type)
+}
+decl-at-begin(row'u32, col'u32) @process @real-name(cp1_act_decl_at_begin) {
+   if .namespace-depth == #decl-at-nest-limit {
+      err-msg-namespace-limit(row, col)
+   }
+   .namespace-stack[.namespace-depth++] = .decl-at
+   .decl-at = .build-at
+}
+decl-at-end() @process @real-name(cp1_act_decl_at_end) {
+   .namespace-depth--
+   .decl-at = .namespace-stack[.namespace-depth]
+}
+}

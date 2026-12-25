@@ -2,57 +2,57 @@
 'c1 = 'libcp1
 using 'cp1 {
 using 'expr-i {
-   wr-index(expr'expr, w'wtr, header'bool) @case.wr() @inline {
-      e'expr-index = expr
-      e.left.wr(w, header)
-      e.right.wr(w, header)
+   wr-index(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
+      node'expr-index = expr
+      node.left.wr(writer, header)
+      node.right.wr(writer, header)
    }
    write-index(expr'expr) @case.write() @inline {
-      e'expr-index = expr
-      e.left.write-value(e.left-val)
+      node'expr-index = expr
+      node.left.write-value(node.left-value)
       output{''[}
-      e.right.write-value(e.right-val)
+      node.right.write-value(node.right-value)
       output{'']}
    }
-   rd-index(e-idx'expr-i, r'rdr) @case.rd() @inline {
-      'expr-i.rd(left?, r)
-      'expr-i.rd(right?, r)
-      e-idx.set-index(left, right)
+   rd-index(expression-id'expr-i, reader'rdr) @case.rd() @inline {
+      'expr-i.rd(left?, reader)
+      'expr-i.rd(right?, reader)
+      expression-id.set-index(left, right)
    }
-   set-index(e-idx'this, left'expr-i, right'expr-i) {
-      e'expr-index
-      quick-alloc-one(e)
-      e-idx.set(e.base, #index)
-      e.left = left
-      e.right = right
+   set-index(expression-id'this, left'expr-i, right'expr-i) {
+      node'expr-index
+      quick-alloc-one(node)
+      expression-id.set(node.base, #index)
+      node.left = left
+      node.right = right
    }
    type-index(expr'expr, at'at&) @case.type() @inline {
-      e'expr-index = expr
-      at = e.left.type()
+      node'expr-index = expr
+      at = node.left.type()
    }
-   value-index(e'this, ref'i8, paren'bool, v'value, ok'bool&) @case.value() @inline {
-      expr'expr-index = e.ptr()
-      v.type = expr.left-val.type
-      v.info.init()
-      v.info.copy-from(expr.left-val.info)
-      v.info.array-c -= 1
-      c' = v.info.ref-v[v.info.array-c]
-      v.ref = (c + 2) - ref
-      v.info.ref-v[v.info.array-c] = ref - 1
-      v.info.count()
-      if v.ref == 1 {
-         v.paren = false
+   value-index(node'this, ref'i8, paren'bool, result'value, ok'bool&) @case.value() @inline {
+      expr'expr-index = node.ptr()
+      result.type = expr.left-value.type
+      result.info.init()
+      result.info.copy-from(expr.left-value.info)
+      result.info.array-count -= 1
+      c' = result.info.references[result.info.array-count]
+      result.ref = (c + 2) - ref
+      result.info.references[result.info.array-count] = ref - 1
+      result.info.count()
+      if result.ref == 1 {
+         result.paren = false
       } else {
-         v.paren = paren
+         result.paren = paren
       }
       ok = true
    }
    process-index(expr'expr, ok'bool&) @case.process() @inline {
-      e'expr-index = expr
-      if !e.left.value(1, true, e.left-val) {
+      node'expr-index = expr
+      if !node.left.value(1, true, node.left-value) {
          return
       }
-      if !e.right.value(1, true, e.right-val) {
+      if !node.right.value(1, true, node.right-value) {
          return
       }
       ok = true
