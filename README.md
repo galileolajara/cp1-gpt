@@ -1,6 +1,6 @@
 # cp1-gpt
 
-This checkout builds the CP1 compiler, CP1 parser and CM1 compiler as
+This checkout builds the CP1 compiler, parser, native metaprogram runner and CM1 compiler as
 standalone commands and one embeddable library. It includes its own language
 sources, grammars, bootstrap, standard headers, Lemon and QuickJS. Building
 does not require an installed CP1 or CM1 compiler, any sibling repositories,
@@ -60,6 +60,21 @@ The compiler accepts multiple source paths, `-I dir`, `-Dkey=value`,
 `-g deps.d`, `-P`, `-w`, `-d prefix`, `-F comment` and `-G keyword`.
 `cp1-reuse` takes input/output pairs, runs them in order, continues after
 errors, and returns the failure count capped at 255.
+
+The default build includes `bin/cp1-meta`. To build it separately and run
+the [example generator](tests/fixtures/generator.cp1), use
+
+```sh
+make -j4 cp1-meta
+bin/cp1-meta tests/fixtures/generator.cp1
+bin/cp1-meta tests/fixtures/generator.cp1 build/generated
+```
+
+`cp1-meta` runs a standalone CP1 metaprogram with the embedded CM1 interpreter.
+Use a relative input path. The first invocation prints the generated CP1 to
+stdout. The second writes it to `build/generated.cp1`, appending `.cp1` to
+the supplied prefix as in the original runner. For a regular CP1 program
+containing `meta` blocks, `cp1-compile` already runs those blocks automatically.
 
 To generate a C binding and CM1 bytecode, supply the target mode on the
 first configuration line and one function name per following line.

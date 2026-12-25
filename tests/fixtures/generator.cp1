@@ -1,0 +1,13 @@
+O(str'char @const[], len'u32)
+L()
+D(key'char[], key-len'u8, val'char[], val-len'u8)
+D-is(key'char[], key-len'u8, val'char[], val-len'u8)'bool
+R(str'char[], len'u32)
+main() {
+   D("answer"#, "42"#)
+   if D-is("answer"#, "42"#) {
+      O("main()'cint { "#)
+      R("return ${answer} - 42 }"#)
+      L()
+   }
+}

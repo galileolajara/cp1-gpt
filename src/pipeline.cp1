@@ -119,24 +119,30 @@ using 'engine {
       expand-js(job.name, data, len)
       consume(job, require, mark)
    }
-   meta-end(data'char[], len'u32, require'bool) @process @real-name(gp_meta_end) {
+   // cp1-meta reads a file. An embedded template supplies its source in memory.
+   run-meta(path'char[], data'char[], len'u32) {
       if (.depth + 1) >= #depth-limit { fail("Template expansion exceeds 16 levels. Check for recursive template calls") }
       mark' = .used
-      parent' = .jobs[.depth]
       .depth++
       child' = .jobs[.depth]
-      child.virtual-path = parent.name
+      child.virtual-path = null
+      if data != null { child.virtual-path = path }
       child.source.data = data
       child.source.len = len
       paths'char[1][]
-      paths[0] = parent.name
+      paths[0] = path
       // Restore the parent even when the child failed.
       ok' = compile(paths, 1, null, 0, false, false, null, null, null, true)
       .depth--
       if !ok { return }
       code' = keep(mark, child.generated.data, child.generated.len)
       reset-vm()
-      expand-native(parent.name, code, child.generated.len)
+      expand-native(path, code, child.generated.len)
+   }
+   meta-end(data'char[], len'u32, require'bool) @process @real-name(gp_meta_end) {
+      mark' = .used
+      parent' = .jobs[.depth]
+      run-meta(parent.name, data, len)
       consume(parent, require, mark)
    }
 }

@@ -1098,7 +1098,9 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
    loop i' = 0; .func-head-outputted-c; i++ {
       f-idx' = .func-head-outputted-v[i]
       f' = f-idx.ptr()
-      if (f.flags & #no-decl) != #0 { continue }
+      // Older metaprograms mark the VM builtins @no-decl. CM1 needs
+      // prototypes for these calls because no header declares them.
+      if ((f.flags & #no-decl) != #0) && (||, !.emit-cm1, f.include != #nil) { continue }
       if (f.flags & #decl) != #0 {
          if (&&, f.decl-str[0] == ''#, f.decl-str[1] == '' ) {
             output{"#define "}

@@ -135,6 +135,21 @@ using 'engine {
          save(deps, .deps, .deps-len)
       }
    }
+   meta-command(n'cint, args'char[][]) {
+      if (n < 1) || (n > 2) { fail("Usage: cp1-meta input.cp1 [output-prefix]") }
+      if 'c.strlen(args[0]) > 255 { fail("Input path exceeds 255 bytes") }
+      add-include(directory(false))
+      run-meta(args[0], null, 0)
+      if n == 1 {
+         if !write-all(#out, .result, .result-len) { io-error("Cannot write meta output", error-code()) }
+      } else {
+         // The original runner appends .cp1 even when the prefix is the input path.
+         dest'char[#path-limit]
+         size' = format(dest, #path-limit, "%s.cp1", args[1])
+         if (size < 0) || (size >= #path-limit) { fail("Output path is too long") }
+         save(dest, .result, .result-len)
+      }
+   }
    dispatch(tool'cint, n'cint, args'char[][]) @process @real-name(gp_dispatch) {
       .depth = 0
       .inc-c = 0
@@ -142,6 +157,7 @@ using 'engine {
       'c.memset-arr(.jobs, #depth-limit)
       if tool == 0 { cp-command(n, args)
       } elif tool == 1 { parse-to-files(args[0], args[1])
-      } else { cm1-command(n, args) }
+      } elif tool == 2 { cm1-command(n, args)
+      } else { meta-command(n, args) }
    }
 }

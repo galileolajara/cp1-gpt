@@ -19,8 +19,9 @@ SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
            cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
 BOOTSTRAP ?= build/seed
 
-.PHONY: all test self-test update-bootstrap check-bootstrap isolated-test
-all: bin/cp1-compile bin/cp1-parse bin/cm1 bin/cp1-reuse
+.PHONY: all cp1-meta test self-test update-bootstrap check-bootstrap isolated-test
+all: bin/cp1-compile bin/cp1-parse bin/cp1-meta bin/cm1 bin/cp1-reuse
+cp1-meta: bin/cp1-meta
 build lib bin:
 	mkdir -p $@
 
@@ -64,7 +65,7 @@ lib/libcp1.a: $(OBJECTS) | lib
 	$(AR) rcs $@.new $(OBJECTS)
 	mv $@.new $@
 # The CLI selects its entry point from argv[0]. Run the LTO link once.
-bin/cp1-parse bin/cm1: bin/cp1-compile | bin
+bin/cp1-parse bin/cp1-meta bin/cm1: bin/cp1-compile | bin
 	cp $< $@
 bin/cp1-compile: build/cli.o lib/libcp1.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@

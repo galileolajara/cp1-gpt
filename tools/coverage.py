@@ -86,7 +86,7 @@ def coverage(work):
     env['LLVM_PROFILE_FILE'] = str(work/'raw/%m.profraw')
     run(sys.executable, 'tests/test.py')
     run(profdata, 'merge', '-sparse', 'raw', '-o', 'cov.profdata')
-    # cp1-parse and cm1 are copies of cp1-compile, selected by argv[0].
+    # cp1-parse, cp1-meta and cm1 are copies of cp1-compile, selected by argv[0].
     objects = ['bin/cp1-compile', '-object', 'bin/cp1-reuse',
                '-instr-profile=cov.profdata', '-ignore-filename-regex=/vendor/']
     report = run(cov, 'report', *objects, capture=True)

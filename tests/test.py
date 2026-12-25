@@ -314,6 +314,26 @@ class Programs(DiagnosticCases, unittest.TestCase):
                                          "main()'cint { return add(41) - 42 }\n")
         self.compile('use.cp1', 'defs.cp1')
 
+    def test_standalone_meta(self):
+        runner = BIN/'cp1-meta'
+        self.assertIn('Usage: cp1-meta', self.invoke(runner, status=1))
+        source = (FIXTURES/'generator.cp1').read_text()
+        (self.work/'generator.cp1').write_text(source)
+        expected = "main()'cint { return 42 - 42 }\n"
+        self.assertEqual(self.invoke(runner, 'generator.cp1'), expected)
+
+        # Older compilers emitted @no-decl on all five VM builtins and
+        # passed the same path as input and output prefix.
+        (self.work/'cp1-tmp').mkdir()
+        name = 'cp1-tmp/file.cp1-example-00000000.cp1'
+        declarations, body = source.split('main()', 1)
+        (self.work/name).write_text(declarations.replace('\n', ' @no-decl\n') + 'main()' + body)
+        self.assertEqual(self.invoke(runner, name, name), '')
+        output = self.work/(name+'.cp1')
+        self.assertEqual(output.read_text(), expected)
+        self.assertIn('syntax error', self.invoke(runner, 'syntax.cp1', name, status=1))
+        self.assertEqual(output.read_text(), expected)
+
     def test_mixed_templates(self):
         shutil.copy(FIXTURES/'meta.cp1', self.work)
         self.compile('meta.cp1', '-Dmode=checked')

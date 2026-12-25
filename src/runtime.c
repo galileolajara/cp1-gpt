@@ -116,3 +116,6 @@ int cp1_parse(Cp1Context *ctx, const char *path, const char *dest) {
 int cm1_compile(Cp1Context *ctx, int n, const char *const *args) {
     return run(ctx, 2, n, args);
 }
+int gp_meta_command(int n, char **args) {
+    return run(NULL, 3, n, (const char *const *)args);
+}
