@@ -66,6 +66,17 @@ class Programs(DiagnosticCases, unittest.TestCase):
         self.assertFalse(list((self.work/'cp1-tmp').rglob('*.tmp.*')))
         return (self.work/output).read_bytes()
 
+    def test_independent_executables(self):
+        # Give each executable another command's name. Its entry point
+        # must be fixed at link time, including when installed under an alias.
+        tools = ['cp1-compile', 'cp1-parse', 'cp1-meta', 'cm1']
+        for tool, alias in zip(tools, tools[1:] + tools[:1]):
+            with self.subTest(tool=tool, alias=alias):
+                path = self.work/alias
+                path.symlink_to(BIN/tool)
+                log = self.invoke(path, status=1)
+                self.assertIn('Usage: ' + tool + ' ', log)
+
     def test_compiler_replacement(self):
         # Run just the link rule in a private tree. The fake linker calls
         # the installed compiler while its own output is still incomplete.
@@ -106,7 +117,8 @@ chmod +x "$target"
         shutil.copy(ROOT/'build/lemon', self.work/'build')
         self.invoke(sys.executable, ROOT/'prepare.py', '--compiler', BIN/'cp1-compile',
                     helpers=True)
-        for name in ('parser.inc', 'compiler.inc', 'cm1/frontend.inc', 'host.c', 'cli.c', 'reuse.c'):
+        for name in ('parser.inc', 'compiler.inc', 'cm1/frontend.inc', 'host.c',
+                     'cli.c', 'parse-cli.c', 'meta-cli.c', 'cm1-cli.c', 'reuse.c'):
             with self.subTest(name=name):
                 produced = (self.work/'build'/name).read_bytes()
                 self.assertEqual(hashlib.sha256(produced).digest(),
@@ -793,6 +805,20 @@ main()'cint { return generated() - 42 }
         (self.work/'use.cp1').write_text('import "defs.cp1"\n' +
                                          "main()'cint { return add(41) - 42 }\n")
         self.compile('use.cp1', 'defs.cp1')
+
+    def test_standalone_meta_with_js(self):
+        # The native runner needs the CP1 frontend and both template engines
+        # even though it does not provide the compiler's command line.
+        (self.work/'generator.cp1').write_text("""O(str'char @const[], len'u32)
+meta #emit @js {
+   value()'i32 { return ${arg.n} }
+}
+#emit{n:42}
+main() {
+   if value() == 42 { O("yes"#) }
+}
+""")
+        self.assertEqual(self.invoke(BIN/'cp1-meta', 'generator.cp1'), 'yes')
 
     def test_standalone_meta(self):
         runner = BIN/'cp1-meta'

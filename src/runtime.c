@@ -6,8 +6,11 @@
 #include <stdio.h>
 #include <string.h>
 
+typedef void Command(int, char **);
+typedef void Diagnostic(char *, size_t, char *);
+extern Command gp_compile_command, gp_parse_command, gp_cm1_command, gp_run_meta;
+extern Diagnostic gp_explain, gp_explain_expansion;
 extern void gp_begin(void *, size_t);
-extern void gp_dispatch(int, int, char **);
 extern size_t gp_peak(void);
 extern void gp_cache_finish(void);
 
@@ -16,13 +19,13 @@ extern void gp_cache_finish(void);
 static atomic_flag active = ATOMIC_FLAG_INIT;
 bool gp_failed;
 static Cp1Context *job;
+static Diagnostic *explain;
 static char detail[6144];
 static size_t used;
 
 bool gp_has_detail(void) { return used != 0; }
 extern void gp_reset_location(void);
 extern void gp_location(char *, uint32_t, uint32_t);
-extern void gp_explain(char *, size_t, char *);
 
 char *gp_directory(bool cm1) {
     const char *base = cm1 ? job->cm1_include_dir : job->include_dir;
@@ -70,7 +73,7 @@ void gp_reject(void) {
     }
     size_t length = strlen(message);
     while (length && message[length-1] == '\n') message[--length] = 0;
-    gp_explain(job->diagnostic, sizeof job->diagnostic, message);
+    explain(job->diagnostic, sizeof job->diagnostic, message);
 }
 
 void gp_fail(char *message) {
@@ -80,10 +83,14 @@ void gp_fail(char *message) {
     gp_reject();
 }
 
-static int run(Cp1Context *ctx, int tool, int n, const char *const *args) {
+// Each public entry point references only its own command. The linker can
+// discard the others even when the archive is built without LTO.
+static int run(Cp1Context *ctx, int n, const char *const *args,
+               Command *command, Diagnostic *report, void (*finish)(void)) {
     static Cp1Context standalone;
     if (atomic_flag_test_and_set(&active)) return CP1_BUSY;
     job = ctx ? ctx : &standalone;
+    explain = report;
     job->diagnostic[0] = detail[0] = 0;
     used = 0;
     gp_failed = false;
@@ -98,8 +105,8 @@ static int run(Cp1Context *ctx, int tool, int n, const char *const *args) {
             gp_fail(message);
         }
     }
-    if (!gp_failed) gp_dispatch(tool, n, (char **)args);
-    gp_cache_finish();
+    if (!gp_failed) command(n, (char **)args);
+    if (finish) finish();
     int status = gp_failed ? CP1_ERROR : CP1_OK;
     job->peak_bytes = gp_peak();
     if (!ctx && status) fputs(job->diagnostic, stderr);
@@ -109,15 +116,15 @@ static int run(Cp1Context *ctx, int tool, int n, const char *const *args) {
 }
 
 int cp1_compile(Cp1Context *ctx, int n, const char *const *args) {
-    return run(ctx, 0, n, args);
+    return run(ctx, n, args, gp_compile_command, gp_explain_expansion, gp_cache_finish);
 }
 int cp1_parse(Cp1Context *ctx, const char *path, const char *dest) {
     const char *args[] = {path, dest};
-    return run(ctx, 1, 2, args);
+    return run(ctx, 2, args, gp_parse_command, gp_explain, NULL);
 }
 int cm1_compile(Cp1Context *ctx, int n, const char *const *args) {
-    return run(ctx, 2, n, args);
+    return run(ctx, n, args, gp_cm1_command, gp_explain, NULL);
 }
 int gp_meta_command(int n, char **args) {
-    return run(NULL, 3, n, (const char *const *)args);
+    return run(NULL, n, (const char *const *)args, gp_run_meta, gp_explain_expansion, gp_cache_finish);
 }

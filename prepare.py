@@ -218,7 +218,7 @@ def generate(compiler):
     build_id = build_crc32c(passes + parsers)
     host = BUILD/'host.c'
     write(host, f'#define GP_BUILD_CRC32C 0x{build_id:08x}u\n' + host.read_text())
-    for name in ('cli', 'reuse'):
+    for name in ('cli', 'parse-cli', 'meta-cli', 'cm1-cli', 'reuse'):
         compile_cp1(name+'.c', 'src/'+name+'.cp1', 'src/api.cp1')
 
 

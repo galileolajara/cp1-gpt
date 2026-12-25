@@ -136,8 +136,18 @@ using 'engine {
       dest[len] = 0
       return len
    }
-   js-stack(message'char[], name'char[], saved'char[])'char[] @real-name(gp_js_stack)
+   // Standalone parsing and CM1 only report the source site. Keep the
+   // expansion trace and JavaScript stack formatting on the compiler path.
+   report-site(dest'char[], cap'usz, msg'char[])'cint {
+      n' = format(dest, cap, "%s:%u:%u: error: %s\n", .current.path, .current.row, .current.col, msg)
+      if (n < 0) || (n >= cap) { return n }
+      return n + excerpt(&dest[n], cap - n)
+   }
    explain(dest'char[], cap'usz, msg'char[]) @process @real-name(gp_explain) {
+      report-site(dest, cap, msg)
+   }
+   js-stack(message'char[], name'char[], saved'char[])'char[] @real-name(gp_js_stack)
+   explain-expansion(dest'char[], cap'usz, msg'char[]) @process @real-name(gp_explain_expansion) {
       // A nested expansion's origin can itself be generated source.
       loop i' = 0; .history-len; i++ {
          target' = .current
@@ -151,9 +161,8 @@ using 'engine {
             msg = js-stack(msg, frame.virtual, frame.saved)
          }
       }
-      n' = format(dest, cap, "%s:%u:%u: error: %s\n", .current.path, .current.row, .current.col, msg)
+      n' = report-site(dest, cap, msg)
       if (n < 0) || (n >= cap) { return }
-      n += excerpt(&dest[n], cap - n)
       loop .history-len != 0 {
          frame' = .history[.history-len - 1]
          if frame.program.data != null {

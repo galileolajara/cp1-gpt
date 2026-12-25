@@ -2,6 +2,14 @@
 CC ?= cc
 CFLAGS ?= -O3 -flto
 BASE = -std=gnu11 -fno-strict-aliasing -fno-common -Wno-pointer-sign -Wno-incompatible-pointer-types -Wno-incompatible-pointer-types-discards-qualifiers
+# Each executable starts from its own main. Discard unreachable functions
+# and data in shared translation units, including in non-LTO builds.
+ifeq ($(shell uname -s),Darwin)
+STRIP_UNUSED = -Wl,-dead_strip
+else
+BASE += -ffunction-sections -fdata-sections
+STRIP_UNUSED = -Wl,--gc-sections
+endif
 FLAGS = $(CFLAGS) $(BASE)
 INC = -I. -Isrc -Isrc/syntax -Isrc/cm1 -Ibuild/runtime -DGP_ROOT='"$(CURDIR)"'
 CM1 = -Dinput_path=cm1_input_path -Dcurrent_type=cm1_current_type \
@@ -13,6 +21,8 @@ COMMON = $(addprefix build/,runtime.o cache.o vm.o $(notdir $(JSOBJ)))
 UNITS = host.o compiler.o parser.o lexer.o cm1.o cm1parse.o
 OBJECTS = $(COMMON) $(addprefix build/,$(UNITS))
 SEED = $(addprefix build/seed-,$(UNITS) cli.o)
+TOOLS = bin/cp1-compile bin/cp1-parse bin/cp1-meta bin/cm1 bin/cp1-reuse
+DRIVERS = build/parse-cli.o build/meta-cli.o build/cm1-cli.o build/reuse.o
 INPUTS = $(wildcard src/*.cp1 src/cp1/*.cp1 src/cm1/*.cp1 src/syntax/*.y src/syntax/*.re include/*/*.cp1)
 HEADERS = src/returns.h src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_types.h cp1.h
 SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
@@ -20,7 +30,7 @@ SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
 BOOTSTRAP ?= build/seed
 
 .PHONY: all cp1-meta test self-test update-bootstrap check-bootstrap isolated-test
-all: bin/cp1-compile bin/cp1-parse bin/cp1-meta bin/cm1 bin/cp1-reuse
+all: $(TOOLS)
 cp1-meta: bin/cp1-meta
 build lib bin:
 	mkdir -p $@
@@ -55,30 +65,30 @@ $(eval $(call generation,seed-,bootstrap,$(addprefix bootstrap/,$(SNAPSHOT))))
 $(eval $(call generation,,build,build/stamp))
 
 build/seed: $(SEED) $(COMMON)
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $^ -pthread -lm -o $@
 build/stamp: prepare.py src/returns.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
 	python3 prepare.py --compiler "$(BOOTSTRAP)"
 	touch $@
-build/reuse.o: build/stamp cp1.h
-	$(CC) $(FLAGS) -I. -c build/reuse.c -o $@
+$(DRIVERS): build/%.o: build/stamp cp1.h
+	$(CC) $(FLAGS) -I. -c build/$*.c -o $@
 lib/libcp1.a: $(OBJECTS) | lib
 	$(AR) rcs $@.new $(OBJECTS)
 	mv $@.new $@
-# The CLI selects its entry point from argv[0]. Run the LTO link once.
-bin/cp1-parse bin/cp1-meta bin/cm1: bin/cp1-compile | bin
-	cp $< $@
-bin/cp1-compile: build/cli.o lib/libcp1.a | bin
-	# Keep the last working compiler available to projects building in parallel.
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@.tmp
+bin/cp1-compile: build/cli.o
+bin/cp1-parse: build/parse-cli.o
+bin/cp1-meta: build/meta-cli.o
+bin/cm1: build/cm1-cli.o
+bin/cp1-reuse: build/reuse.o
+# Keep the last working tools available to projects building in parallel.
+$(TOOLS): lib/libcp1.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $(filter %.o,$^) lib/libcp1.a -pthread -lm -o $@.tmp
 	mv -f $@.tmp $@
-bin/cp1-reuse: build/reuse.o lib/libcp1.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
 # Rebuild bitcode when the compiler, flags or default header location change.
 .PHONY: FORCE
 build/config: FORCE | build
-	@printf '%s\n' '$(CC)' '$(FLAGS)' '$(LDFLAGS)' '$(CURDIR)' > $@.new
+	@printf '%s\n' '$(CC)' '$(FLAGS)' '$(LDFLAGS) $(STRIP_UNUSED)' '$(CURDIR)' > $@.new
 	@cmp -s $@.new $@ || mv $@.new $@
-$(OBJECTS) $(SEED) build/cli.o build/reuse.o build/lemon: build/config
+$(OBJECTS) $(SEED) build/cli.o $(DRIVERS) build/lemon: build/config
 
 test: all
 	python3 tests/test.py

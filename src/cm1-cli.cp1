@@ -1,0 +1,3 @@
+main(count'cint, args'char[][])'cint {
+   return cm1-compile(null, count - 1, &args[1])
+}

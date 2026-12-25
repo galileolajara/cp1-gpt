@@ -23,7 +23,8 @@ using 'engine {
       fail(message)
    }
    // Configuration names are views into the workspace until bytecode emission.
-   cm1-command(n'cint, args'char[][]) {
+   cm1-command(n'cint, args'char[][]) @process @real-name(gp_cm1_command) {
+      .include-path-count = 0
       if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
       if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
       cfg'char[] = load(args[1], len?)
@@ -76,7 +77,16 @@ using 'engine {
       publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len)
    }
 
-   cp-command(n'cint, args'char[][]) {
+   // Only CP1 compilation and standalone metaprograms can nest jobs.
+   begin-compilation() {
+      .depth = 0
+      .template-key = build-crc32c()
+      .include-path-count = 0
+      .deps = null
+      'c.memset-arr(.jobs, #depth-limit)
+   }
+   cp-command(n'cint, args'char[][]) @process @real-name(gp_compile_command) {
+      begin-compilation()
       paths'char[][] = reserve(n * 'ref['usz])
       defs'char[][] = reserve(n * 'ref['usz])
       count' = 'u16(0)
@@ -136,7 +146,8 @@ using 'engine {
          save(deps, .deps, .deps-len)
       }
    }
-   meta-command(n'cint, args'char[][]) {
+   meta-command(n'cint, args'char[][]) @process @real-name(gp_run_meta) {
+      begin-compilation()
       if (n < 1) || (n > 2) { fail("Usage: cp1-meta input.cp1 [output-prefix]") }
       if 'c.strlen(args[0]) > 255 { fail("Input path exceeds 255 bytes") }
       add-include(directory(false))
@@ -151,15 +162,7 @@ using 'engine {
          save(dest, .result, .result-len)
       }
    }
-   dispatch(tool'cint, n'cint, args'char[][]) @process @real-name(gp_dispatch) {
-      .depth = 0
-      .template-key = build-crc32c()
-      .include-path-count = 0
-      .deps = null
-      'c.memset-arr(.jobs, #depth-limit)
-      if tool == 0 { cp-command(n, args)
-      } elif tool == 1 { parse-to-files(args[0], args[1])
-      } elif tool == 2 { cm1-command(n, args)
-      } else { meta-command(n, args) }
+   parse-command(n'cint, args'char[][]) @process @real-name(gp_parse_command) {
+      parse-to-files(args[0], args[1])
    }
 }

@@ -1,22 +1,3 @@
-require "LibC/string.cp1"
-require "LibC/stdio.cp1"
-'c = 'libc
-meta-command(count'cint, args'char[][])'cint @real-name(gp_meta_command)
 main(count'cint, args'char[][])'cint {
-   name' = 'c.strrchr(args[0], ''/)
-   if name == null { name = args[0] } else { name = &name[1] }
-   if 'c.strcmp(name, "cm1") == 0 {
-      return cm1-compile(null, count - 1, &args[1])
-   }
-   if 'c.strcmp(name, "cp1-meta") == 0 {
-      return meta-command(count - 1, &args[1])
-   }
-   if 'c.strcmp(name, "cp1-parse") == 0 {
-      if count != 3 {
-         'c.printf("Usage: cp1-parse input.cp1 output.cp1-b|output.cp1-h\n")
-         return 1
-      }
-      return cp1-parse(null, args[1], args[2])
-   }
    return cp1-compile(null, count - 1, &args[1])
 }

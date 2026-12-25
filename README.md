@@ -65,9 +65,14 @@ and the installed re2c, then runs that compiler on the local CP1 sources. The
 resulting executables and library come from the newly generated code.
 Build products go under `build/`, `bin/` and `lib/`. The compiler keeps
 its parser cache under `cp1-tmp/`.
-During a rebuild, the linker writes `bin/cp1-compile.tmp`. A successful link
-renames it to `bin/cp1-compile` in the same directory. Other projects can
-keep invoking the previous compiler while the link runs or if it fails.
+Each tool has its own entry point and links separately against
+`lib/libcp1.a`. The linker discards unused code. For example, `cp1-parse`
+and `cm1` omit QuickJS. Each tool keeps its behavior if renamed.
+
+During a rebuild, the linker writes each executable to a temporary file
+such as `bin/cp1-compile.tmp`. A successful link renames it to the final
+path in the same directory. Other projects can keep invoking the previous
+compiler while the link runs or if it fails.
 
 * `make self-test` recompiles the sources with the compiler just built, then
   runs the suite against the rebuilt tools.
@@ -111,7 +116,9 @@ bin/cp1-meta tests/fixtures/generator.cp1
 bin/cp1-meta tests/fixtures/generator.cp1 build/generated
 ```
 
-`cp1-meta` runs a standalone CP1 metaprogram with the embedded CM1 interpreter.
+`cp1-meta` compiles a standalone CP1 metaprogram and runs it with the
+embedded CM1 interpreter. It also supports nested native and JavaScript
+templates, so it shares most of the compiler's implementation.
 Use a relative input path. The first invocation prints the generated CP1 to
 stdout. The second writes it to `build/generated.cp1`, appending `.cp1` to
 the supplied prefix as in the original runner. For a regular CP1 program

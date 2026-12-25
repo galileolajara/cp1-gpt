@@ -1,0 +1,4 @@
+meta-command(count'cint, args'char[][])'cint @real-name(gp_meta_command)
+main(count'cint, args'char[][])'cint {
+   return meta-command(count - 1, &args[1])
+}
