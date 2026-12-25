@@ -91,12 +91,12 @@ expr-cvar(at'at, name'id)'expr-i @process @real-name(cp1_act_expr_cvar) {
 
 expr-push-call(row'u32, col'u32) @process @real-name(cp1_act_expr_push_call) {
    if .decl-func-ctx-space == null {
-      'c1.stdout{.input-path '': row '': row ": Use of functions are now allowed here\n"}
+      'c1.stdout{.input-path '': row '': col ": Function calls require a function body. Move the call into a function.\n"}
       'c.exit(#failure)
    }
    call-idx' = .expr-call-c++
    if call-idx >= #expr-call-nest-limit {
-      'c1.stdout{.input-path '': row '': col ": Too much nested calls\n"}
+      'c1.stdout{.input-path '': row '': col ": Calls are nested more than " #expr-call-nest-limit " levels deep. Store an inner result in a local variable.\n"}
       'c.exit(#failure)
    }
    .expr-call-carg-c[call-idx] = 0
@@ -112,32 +112,25 @@ carg-next-group() @process @real-name(cp1_act_carg_next_group) {
 
 carg-push(expr'expr-i) @process @real-name(cp1_act_carg_push) {
    call-idx' = .expr-call-c - 1
+   if .expr-call-carg-c[call-idx] >= #cp1-carg-limit {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Too many call arguments (limit " #cp1-carg-limit "). A string passed with '#' also supplies a length.\n"}
+      'c.exit(#failure)
+   }
    .expr-call-carg-v[call-idx][.expr-call-carg-c[call-idx]++] = expr
    .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx] - 1]++
 }
 
 carg-push-str(expr'expr-i) @process @real-name(cp1_act_carg_push_str) {
-   if true {
-      // push the string
-      call-idx' = .expr-call-c - 1
-      .expr-call-carg-v[call-idx][.expr-call-carg-c[call-idx]++] = expr
-      .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx] - 1]++
+   carg-push(expr)
+   e'expr-str = expr.ptr()
+   len' = 0
+   s' = e.first
+   loop {
+      len += s.len
+      s = s.next
+      if s == null { break }
    }
-   if true {
-      // calculate the string length
-      e'expr-str = expr.ptr()
-      len' = 0
-      s' = e.first
-      loop {
-         len += s.len
-         s = s.next
-         if s == null { break }
-      }
-      // push the string length
-      call-idx' = .expr-call-c - 1
-      .expr-call-carg-v[call-idx][.expr-call-carg-c[call-idx]++] = expr-int(len, #u32)
-      .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx] - 1]++
-   }
+   carg-push(expr-int(len, #u32))
 }
 
 expr-pop-func(at'at, func-name'id, angle'bool)'expr-i @process @real-name(cp1_act_expr_pop_func) {
@@ -182,15 +175,11 @@ expr-pop-method(this'expr-i, func-name'id, angle'bool)'expr-i @process @real-nam
 }
 
 metacarg-next-group() @process @real-name(cp1_act_metacarg_next_group) {
-   call-idx' = .expr-call-c - 1
-   .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx]] = 0
-   .expr-call-cgrp-c[call-idx]++
+   carg-next-group()
 }
 
 metacarg-push(expr'expr-i) @process @real-name(cp1_act_metacarg_push) {
-   call-idx' = .expr-call-c - 1
-   .expr-call-carg-v[call-idx][.expr-call-carg-c[call-idx]++] = expr
-   .expr-call-cgrp-v[call-idx][.expr-call-cgrp-c[call-idx] - 1]++
+   carg-push(expr)
 }
 
 expr-pop-metafunc(at'at, func-name'id)'expr-i @process @real-name(cp1_act_expr_pop_metafunc) {
@@ -285,7 +274,7 @@ expr-pop-metamethod(this'expr-i, func-name'id)'expr-i @process @real-name(cp1_ac
 
 expr-fvar(expr'expr-i, member'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_fvar) {
    if .decl-func-ctx-space == null {
-      'c1.stdout{.input-path '': row '': row ": Use of member variables are now allowed here\n"}
+      'c1.stdout{.input-path '': row '': col ": Field access '." member "' requires a function body.\n"}
       'c.exit(#failure)
    }
    e'expr-fvar
@@ -298,7 +287,7 @@ expr-fvar(expr'expr-i, member'id, row'u32, col'u32)'expr-i @process @real-name(c
 
 expr-gvar(at'at, name'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_gvar) {
    if .decl-func-ctx-space == null {
-      'c1.stdout{.input-path '': row '': row ": Use of global variables are now allowed here\n"}
+      'c1.stdout{.input-path '': row '': col ": Global variable '." name "' cannot be read outside a function body.\n"}
       'c.exit(#failure)
    }
    e'expr-gvar
@@ -359,7 +348,7 @@ expr-f64(value'f64)'expr-i @process @real-name(cp1_act_expr_f64) {
 
 expr-lvar(name'id, decl'u8, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_lvar) {
    if .decl-func-ctx-space == null {
-      'c1.stdout{.input-path '': row '': row ": Use of local variables are now allowed here\n"}
+      'c1.stdout{.input-path '': row '': col ": Local variable '" name "' cannot be read outside a function body.\n"}
       'c.exit(#failure)
    }
    if decl == 0 {
@@ -384,7 +373,7 @@ expr-lvar(name'id, decl'u8, row'u32, col'u32)'expr-i @process @real-name(cp1_act
          space = space.parent
          if space == null { break }
       }
-      'c1.stdout{.input-path '': row '': col ": local variable '" name "' was not found\n"}
+      'c1.stdout{.input-path '': row '': col ": Unknown local variable '" name "'. Declare it before this use in the same or an enclosing scope.\n"}
       'c.exit(#failure)
       return #nil
    } else {
@@ -460,7 +449,7 @@ expr-size-of-type(at'at)'expr-i @process @real-name(cp1_act_expr_size_of_type) {
 
 expr-soa-field(expr'expr-i, group'id, field'id, row'u32, col'u32)'expr-i @process @real-name(cp1_act_expr_soa_field) {
    if .decl-func-ctx-space == null {
-      'c1.stdout{.input-path '': row '': row ": Use of SOA member variables are now allowed here\n"}
+      'c1.stdout{.input-path '': row '': col ": SOA field '" field "' cannot be read outside a function body.\n"}
       'c.exit(#failure)
    }
    e'expr-soa-field

@@ -10,7 +10,7 @@ enum 'bools[#and, #or]'u8 {
 }
 ensure-bool(at'at, type'bools)'bool {
    if at != basic-type(#bool) {
-      'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Error, the expression used for "}
+      'c1.stdbuf{"Operator '"}
       switch type {
          case #and {
             'c1.stdbuf{"&&"}
@@ -19,7 +19,7 @@ ensure-bool(at'at, type'bools)'bool {
             'c1.stdbuf{"||"}
          }
       }
-      'c1.stdout{" operator is not a boolean type\n"}
+      'c1.stdout{"' requires bool operands, got " type-name(at) ".\n"}
       return false
    }
    return true
@@ -48,6 +48,10 @@ using 'expr-i {
       e'expr-bools = expr
       "again:"
       left-type' = e.left.type()
+      if left-type == #nil {
+         'c1.stdout{"The left operand of this logical expression has no value. Check the return type of the expression.\n"}
+         return
+      }
       left-type-ptr' = left-type.ptr()
       if left-type-ptr.def == #enum {
          en' = left-type-ptr.decl.enumm.ptr()

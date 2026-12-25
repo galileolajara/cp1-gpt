@@ -5,6 +5,7 @@ No language source files are patched or synthesized from another checkout.
 """
 from pathlib import Path
 import argparse
+import json
 import re
 import subprocess
 
@@ -50,6 +51,45 @@ def grammar(lang, out):
     return names
 
 
+def token_labels(lang, names):
+    """Keep grammar IDs private. Use the spellings from literal lexer rules."""
+    labels = {
+        'semicolon': "';'", 'include': "'include'", 'at': "'@'",
+        'end': 'end of input', 'space': 'whitespace', 'spaces': 'whitespace',
+        'id': 'an identifier', 'id-new': 'a new identifier', 'id-type': 'a type name',
+        'hash-id': 'a constant name', 'type': 'a type name', 'string': 'a string literal',
+        'char1': 'a character literal', 'char2': 'a character literal',
+        'func-id': 'a function name', 'func-id-angle': 'a function name',
+        'func': 'a function name', 'func-c': 'a C function', 'func-bc': 'a CM1 function',
+        'c-code': 'a C function body', 'preprocessor': 'a preprocessor directive',
+        'line-info': 'a line marker', 'open-curly-brace': "'{'", 'close-curly-brace': "'}'",
+        'space-then-open-curly-brace': "'{'", 'rparen-then-curly': "') {'",
+        'space-then-string': 'a string literal', 'space-at-real-name-str': "'@real-name'",
+        'space-at-no-decl-str': "'@no-decl'", 'loop-with-semicolon': "'loop'",
+        'id-then-open-curly-brace': "an identifier followed by '{'",
+        'id-type-then-open-curly-brace': "a type name followed by '{'",
+        'struct-space-id': 'a struct name', 'enum-space-id': 'an enum name',
+        'union-space-id': 'a union name', 'soa-field': 'an SOA field',
+        'string-macro': 'a string macro', 'template-json': 'template arguments',
+        'template-code': 'a template body', 'quote': 'a single quote',
+        'open-parenthesis-amp-amp-comma': "'(&&,'", 'open-parenthesis-pipe-pipe-comma': "'(||,'",
+    }
+    rules = (SYNTAX/(lang + '.re')).read_text().splitlines()
+    for rule in rules:
+        token = re.search(r'return ' + lang.upper() + r'_TOKEN_(\w+);', rule)
+        literal = re.match(r'\s*(?:spaces\?? )?"([^"\\]+)"', rule)
+        if token and literal:
+            name = token[1].lower().replace('_', '-')
+            labels.setdefault(name, repr(literal[1]))
+    for name in names:
+        if name.startswith('num-') or (lang == 'cm1' and name in ('zero', 'i32', 'i64', 'u32', 'u64', 'f32-num', 'f64-num')):
+            yield 'a numeric literal'
+        elif name.startswith('comma-space-close-'):
+            yield labels[name[len('comma-space-'):]]
+        else:
+            yield labels.get(name, repr(name))
+
+
 def actions(lang, out, unit, names):
     # @process roots are the ABI between the Lemon reductions and CP1.
     c = unit.read_text()
@@ -76,7 +116,7 @@ def actions(lang, out, unit, names):
              line.endswith(';') and line.split()[-1][:-1] in used]
     write(out/'export.h', '\n'.join(types + records + [declarations]) +
           '\nstatic char *const token_names[] = {\n' +
-          ''.join(f'    "{name}",\n' for name in names) + '};\n')
+          ''.join(f'    {json.dumps(label)},\n' for label in token_labels(lang, names)) + '};\n')
 
 
 def parser_namespace():

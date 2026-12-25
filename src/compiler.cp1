@@ -415,7 +415,7 @@ read(in-path-cp1'char[], in-path-cp1-len'u16, strdup'bool, require'bool) {
       if .func-main != #nil {
          first' = .func-main.ptr()
          second' = func-main.ptr()
-         'c1.stdout{"There are more than one function with @main attribute, first is " first.file '': first.begin-row '': first.begin-col " and second is " file-idx '': second.begin-row '': second.begin-col ''\n}
+         'c1.stdout{file-idx '': second.begin-row '': second.begin-col ": Duplicate entry point '" second.decl.name "'. The first is '" first.decl.name "' at " first.file '': first.begin-row '': first.begin-col ''\n}
          'c.exit(#failure)
       }
       .func-main = func-main
@@ -518,6 +518,7 @@ js-end(data'char[], len'u32, require'bool) @real-name(gp_js_end)
 meta-end(data'char[], len'u32, require'bool) @real-name(gp_meta_end)
 compiled(data'ref, len'usz) @real-name(gp_compiled)
 location(path'char[], row'u32, col'u32) @real-name(gp_location)
+reported()'bool @real-name(gp_has_detail)
 
 compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], count'u16,
    watermark'bool, process-all'bool, debug'char[], comment-for-func'char[],
@@ -577,7 +578,7 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
          at' = f.at.ptr()
          if at.type == #struct-enum {
             if at.decl.enumm == #nil {
-               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on " at.name.id " which is not defined\n"}
+               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Method '" f.decl.name "' uses 'this' on " at.name.id " which is not defined\n"}
                'c.exit(#failure)
             }
             if at.def == #struct {
@@ -599,7 +600,7 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
                }
                t.method-v[t-method-idx] = f-idx
             } else {
-               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on " at.name.id " which is not a struct or enum\n"}
+               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Method '" f.decl.name "' uses 'this' on " at.name.id " which is not a struct or enum\n"}
                'c.exit(#failure)
             }
          } elif at.type == #basic {
@@ -612,7 +613,7 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
             }
             t.method-v[t-method-idx] = f-idx
          } else {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on a type that's not a struct or enum\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Method '" f.decl.name "' uses 'this' on a type that's not a struct or enum\n"}
             'c.exit(#failure)
          }
       }
@@ -678,16 +679,16 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       if f.overload == #get {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-get is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-get requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 1) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-get must have exactly 1 argument only\n"}
+            overload-arity(f, "@overload-get", 1)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
          if f.decl.type != f.at {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-get must have a return type same as the namespace where it was declared\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-get must return its enclosing enum '" at.name.id "'.\n"}
             'c.exit(#failure)
          }
          e' = at.decl.enumm.ptr()
@@ -696,19 +697,19 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       } elif f.overload == #set {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if f.this-idx != 0 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-set must have 'this' as the first argument\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set requires 'this' as the first parameter of '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 4) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-set must have exactly 3 arguments only\n"}
+            overload-arity(f, "@overload-set", 4)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
@@ -718,19 +719,19 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       } elif f.overload == #math {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if f.this-idx != 0 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-math must have 'this' as the first argument\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math requires 'this' as the first parameter of '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 3) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-math must have exactly 2 arguments only\n"}
+            overload-arity(f, "@overload-math", 3)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
@@ -740,19 +741,19 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       } elif f.overload == #bools {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if f.this-idx != 0 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-bools must have 'this' as the first argument\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools requires 'this' as the first parameter of '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 3) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-bools must have exactly 2 arguments only\n"}
+            overload-arity(f, "@overload-bools", 3)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
@@ -762,19 +763,19 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       } elif f.overload == #compare {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if f.this-idx != 0 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-compare must have 'this' as the first argument\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare requires 'this' as the first parameter of '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 3) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-compare must have exactly 2 arguments only\n"}
+            overload-arity(f, "@overload-compare", 3)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
@@ -784,84 +785,84 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       } elif f.overload == #if-begin {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if f.this-idx != 0 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-begin must have 'this' as the first argument\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin requires 'this' as the first parameter of '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 2) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-begin must have exactly 1 argument\n"}
+            overload-arity(f, "@overload-if-begin", 2)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
          e' = at.decl.enumm.ptr()
          if e.overload-if-begin != #nil {
             f2' = e.overload-if-begin.ptr()
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-begin because there's already a function with @overload-if-begin at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Duplicate @overload-if-begin on '" f.decl.name "'. Already defined by '" f2.decl.name "' at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
             'c.exit(#failure)
          }
          e.overload-if-begin = f-idx
       } elif f.overload == #if-else {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-else is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-else requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 1) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-else must have exactly 1 argument\n"}
+            overload-arity(f, "@overload-if-else", 1)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
          e' = at.decl.enumm.ptr()
          if e.overload-if-else != #nil {
             f2' = e.overload-if-else.ptr()
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-else because there's already a function with @overload-if-else at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Duplicate @overload-if-else on '" f.decl.name "'. Already defined by '" f2.decl.name "' at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
             'c.exit(#failure)
          }
          e.overload-if-else = f-idx
       } elif f.overload == #if-end {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-end is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-end requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 0) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-end must have no arguments\n"}
+            overload-arity(f, "@overload-if-end", 0)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
          e' = at.decl.enumm.ptr()
          if e.overload-if-end != #nil {
             f2' = e.overload-if-end.ptr()
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-end because there's already a function with @overload-if-end at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Duplicate @overload-if-end on '" f.decl.name "'. Already defined by '" f2.decl.name "' at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
             'c.exit(#failure)
          }
          e.overload-if-end = f-idx
       } elif f.overload == #statement {
          at' = f.at.ptr()
          if at.def != #enum {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement is only applicable to enum types\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement requires an enum. Declare '" f.decl.name "' inside the enum.\n"}
             'c.exit(#failure)
          }
          if f.this-idx == -1 {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement is only applicable to methods\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement requires a method. Add a 'this' parameter to '" f.decl.name "'.\n"}
             'c.exit(#failure)
          }
          if (f.farg-c != 1) || (f.group-c != 1) {
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-statement must have no arguments\n"}
+            overload-arity(f, "@overload-statement", 1)
             'c.exit(#failure)
          }
          if !f-idx.process-later() { return -1 }
          e' = at.decl.enumm.ptr()
          if e.overload-statement != #nil {
             f2' = e.overload-statement.ptr()
-            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-statement because there's already a function with @overload-statement at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": Duplicate @overload-statement on '" f.decl.name "'. Already defined by '" f2.decl.name "' at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
             'c.exit(#failure)
          }
          e.overload-statement = f-idx
@@ -1236,10 +1237,10 @@ using 'func {
          }
          at' = f.decl.type.ptr()
          if (&&, at.type != #basic, at.decl.structt == #nil) {
-            'c1.stdout{f-file '': f-row '': f-col ": Error, the type '" at.name.id "' used as return type for function '" f.decl.name "' was not defined\n"}
+            'c1.stdout{f-file '': f-row '': f-col ": Undefined return type '" at.name.id "' for function '" f.decl.name "'. Check the spelling and imports.\n"}
             'c.exit(#failure)
          }
-         f.decl.type.finalize(f.decl.type-info, f-row, f-col)
+         if !f.decl.type.finalize(f.decl.type-info, f-file, f-row, f-col) { return false }
       }
       .func-head-outputted-v[.func-head-outputted-c++] = f-idx
       if (f.flags & #has-body) != #0 {
@@ -1316,11 +1317,6 @@ using 'func {
       f.stmt-space.rd(r, null)
       s' = f.stmt-space.stmt-first
       loop s != null {
-         location(file.path, s.begin-row, s.begin-col)
-         .ctx-begin-row = s.begin-row
-         .ctx-begin-col = s.begin-col
-         .ctx-end-row = s.end-row
-         .ctx-end-col = s.end-col
          if !s.process() {
             return false
          }

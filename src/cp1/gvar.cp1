@@ -64,6 +64,7 @@ using 'expr-i {
          try-parent = true
       } else {
          at-idx = at-validate(at-idx, .ctx-func.at, .ctx-func.file, .ctx-begin-row, .ctx-begin-col)
+         if at-idx == #nil { return }
       }
       loop {
          at' = at-idx.ptr()
@@ -78,7 +79,7 @@ using 'expr-i {
          if at-idx == #root { break }
          at-idx = at.parent
       }
-      'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot find gvar '." name "'\n"}
+      'c1.stdout{"Unknown global variable '." name "'. Check the namespace and imports.\n"}
       'c.exit(#failure)
    }
    write-gvar(expr'expr) @case.write() @inline {

@@ -19,7 +19,7 @@ return ret_8_7;
 }
 if(strcmp(_Lname_2, "cp1-parse") == 0) {
 if(_Lcount_0 != 3) {
-printf("Usage: cp1-parse input.cp1 output.cp1-b\012");
+printf("Usage: cp1-parse input.cp1 output.cp1-b|output.cp1-h\012");
 int32_t ret_13_10 = 1;
 return ret_13_10;
 }

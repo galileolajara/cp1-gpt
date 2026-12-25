@@ -66,7 +66,7 @@ struct 'stmt-space[
          loop i' = 0; space.lvar-c; i++ {
             lvar' = v[i].ptr()
             if lvar.decl.name == name {
-               'c1.stdout{.input-path '': row '': col ": lvar '" name.str() "' was already declared at " lvar.row '': lvar.col ''\n}
+               'c1.stdout{.input-path '': row '': col ": Local variable '" name.str() "' was first declared at " lvar.row '': lvar.col ''\n}
                'c.exit(#failure)
             }
          }
@@ -119,7 +119,7 @@ struct 'stmt-space[
          .ctx-end-col = stmt.end-col
          switch.wr(stmt, w, header) stmt.type {
             default {
-               'c1.stdout{"wr() not yet implemented in stmt #" stmt.type.cp1-name() ''\n}
+               'c1.stdout{"Cannot encode statement '" stmt.type.cp1-name() "' in the parser output.\n"}
                'c.exit(#failure)
             }
          }
@@ -162,7 +162,7 @@ struct 'stmt-space[
          if type == #nil { break }
          if #debug-rd-wr {
             if r.n1() != 255 {
-               'c1.stdout{"Error reading stmt\n"}
+               'c1.stdout{"Invalid statement start in the parser output. Regenerate it with cp1-parse.\n"}
                'c.exit(#failure)
             }
          }
@@ -176,13 +176,13 @@ struct 'stmt-space[
          .ctx-end-col = end-col
          switch.rd(space, r) type {
             default {
-               'c1.stdout{"rd() not yet implemented in stmt #" type.cp1-name() ''\n}
+               'c1.stdout{"Unknown statement kind '" type.cp1-name() "' in the parser output. Check the cp1-parse version.\n"}
                'c.exit(#failure)
             }
          }
          if #debug-rd-wr {
             if r.n1() != 255 {
-               'c1.stdout{"Error reading stmt\n"}
+               'c1.stdout{"Invalid statement end in the parser output. Regenerate it with cp1-parse.\n"}
                'c.exit(#failure)
             }
          }

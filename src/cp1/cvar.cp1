@@ -31,10 +31,11 @@ enum 'cvar[#nil = -1, #0]'i32 {
       at-i' = cvar.decl.type
       if at-i != #nil {
          at-i = at-validate(at-i, cvar.at, cvar.file, cvar.row, cvar.col)
+         if at-i == #nil { return false }
          cvar.decl.type = at-i
          at' = at-i.ptr()
          if (&&, at.type != #basic, at.decl.structt == #nil) {
-            'c1.stdout{"Error, the type '" at.name.id "' used in cvar '." cvar.decl.name "' was not defined\n"}
+            'c1.stdout{cvar.file '': cvar.row '': cvar.col ": Undefined type '" at.name.id "' for constant '#" cvar.decl.name "'. Check the spelling and imports.\n"}
             return false
          }
          at-i.output(cvar.file, cvar.row, cvar.col)
@@ -144,6 +145,7 @@ using 'expr-i {
       try-parent' = false
       if e.at != #nil {
          e.at = at-validate(e.at, .ctx-func.at, .ctx-func.file, .ctx-begin-row, .ctx-begin-col)
+         if e.at == #nil { return }
          at-idx = e.at
          at = at-idx.ptr()
          cvar-c = at.cvar-c
@@ -172,7 +174,7 @@ using 'expr-i {
          cvar-c = at.cvar-c
          cvar-v = at.cvar-v
       }
-      'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot find #" name ''\n}
+      'c1.stdout{"Unknown constant '#" name "'. Check its spelling and the enclosing enum or namespace.\n"}
    }
    try-deduce-cvar(expr'expr, at'at) @case.try-deduce() @inline {
       e'expr-cvar = expr

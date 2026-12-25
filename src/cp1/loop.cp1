@@ -2,8 +2,9 @@
 'c1 = 'libcp1
 using 'cp1 {
 union 'nest[do'stmt-loop, ref'ref]
-nest-stack-ptr-v'nest.[64]
-nest-stack-id-v'i32[64]
+#loop-limit = 64
+nest-stack-ptr-v'nest.[#loop-limit]
+nest-stack-id-v'i32[#loop-limit]
 nest-stack-c'u8
 nest-id'i32
 using 'stmt-space {

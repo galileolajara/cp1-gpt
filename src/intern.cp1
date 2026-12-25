@@ -28,7 +28,7 @@ id-get(ptr'char @const[], lensz'usz)'id {
       slot = (slot + 1) & (#slot-count - 1)
    }
    if 'base(.id-c) == #id-limit {
-      'c1.stdout{"Too many identifiers in one translation unit\n"}
+      'c1.stdout{"Too many identifiers in one translation unit (limit " #id-limit ")\n"}
       'c.exit(#failure)
    }
    id' = .id-c++

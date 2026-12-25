@@ -9,7 +9,7 @@ main(count'cint, args'char[][])'cint {
    }
    if 'c.strcmp(name, "cp1-parse") == 0 {
       if count != 3 {
-         'c.printf("Usage: cp1-parse input.cp1 output.cp1-b\n")
+         'c.printf("Usage: cp1-parse input.cp1 output.cp1-b|output.cp1-h\n")
          return 1
       }
       return cp1-parse(null, args[1], args[2])

@@ -16,8 +16,13 @@ using 'engine {
       .strings.data = extra
       .strings.len = size
    }
-   // Parse configuration before the CM1 frontend starts. Names are views
-   // of the workspace buffer, which stays live through bytecode emission.
+   option-error(arg'char[], reason'char[]) {
+      message'char[512]
+      format(message, 512, "%s '%s'", reason, arg)
+      location("<arguments>", 1, 1)
+      fail(message)
+   }
+   // Configuration names are views into the workspace until bytecode emission.
    cm1-command(n'cint, args'char[][]) {
       if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
       if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
@@ -40,25 +45,27 @@ using 'engine {
          } elif name[0] != ''\0 {
             if (count >= 8192) || ('c.strlen(name) > 255) {
                location(args[1], line, 1)
-               fail("Too many function names or name exceeds 255 bytes")
+               if count >= 8192 { fail("CM1 configuration exceeds the limit of 8192 function names") }
+               fail("Function name exceeds the 255-byte limit")
             }
             names[count++] = name
          } else { break }
          start = i + 1
          line++
       }
+      location("<arguments>", 1, 1)
       defs'char[120][]
       dc' = 'u8(0)
       loop i' = 4; i < n; {
          arg' = args[i++]
-         if (arg[0] != ''-) || (&&, arg[1] != ''I, arg[1] != ''D) { fail("Expected -I or -D") }
+         if (arg[0] != ''-) || (&&, arg[1] != ''I, arg[1] != ''D) { option-error(arg, "Expected -I or -D, got") }
          val'char[] = &arg[2]
          if val[0] == ''\0 {
-            if i == n { fail("Option requires a value") }
+            if i == n { option-error(arg, "Missing value for option") }
             val = args[i++]
          }
          if arg[1] == ''I { add-include(val) } else {
-            if dc == 120 { fail("Too many defines") }
+            if dc == 120 { fail("CM1 accepts up to 120 -D definitions") }
             defs[dc++] = val
          }
       }
@@ -90,10 +97,12 @@ using 'engine {
          } elif 'c.strcmp(arg, "-P") == 0 { all = true
          } else {
             opt' = arg[1]
-            if opt == ''\0 { fail("Invalid option '-'") }
+            if (&&, opt != ''I, opt != ''D, opt != ''c, opt != ''g, opt != ''d, opt != ''F, opt != ''G) {
+               option-error(arg, "Unknown compiler option")
+            }
             value'char[] = &arg[2]
             if value[0] == ''\0 {
-               if i == n { fail("Option requires a value") }
+               if i == n { option-error(arg, "Missing value for option") }
                value = args[i++]
             }
             if opt == ''I { add-include(value)
@@ -106,8 +115,7 @@ using 'engine {
                if 'c.strlen(value) > 255 { fail("Debug prefix exceeds 255 bytes") }
                debug = value
             } elif opt == ''F { comment = value
-            } elif opt == ''G { keyword = value
-            } else { fail("Unknown compiler option") }
+            } else { keyword = value }
          }
       }
       if (count == 0) || (output == null) {

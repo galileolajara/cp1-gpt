@@ -38,8 +38,8 @@ func-decl(type'type, stars'stars, li'line-info, extern'bool) @process @real-name
 }
 check-signature(f'func, result'type, stars'stars, argc'u8) {
    if (result != f.type-final) || (stars != f.stars-final) {
-      'c1.stdout{.func-info ": Conflicting return type for '" f.name "'. Previous declaration at " f.info ''\n}
-      'c.exit(#failure)
+      'c1.stdbuf{.func-info ": Conflicting return type for '" f.name "'. Previous declaration at " f.info " expects "}
+      expected-type(f.type-final, f.stars-final, result, stars)
    }
    if argc != f.arg-c {
       'c1.stdout{.func-info ": '" f.name "' has " argc " parameters, expected " f.arg-c " from " f.info ''\n}
@@ -49,8 +49,8 @@ check-signature(f'func, result'type, stars'stars, argc'u8) {
       old' = .func-decl-arg-v[f.arg-start + i]
       arg' = .func-decl-arg-v[.func-arg-start + i]
       if (arg.type-final != old.type-final) || (arg.stars-final != old.stars-final) {
-         'c1.stdout{arg.info ": Conflicting type for parameter " i + 1 " of '" f.name "'. Previous declaration at " old.info ''\n}
-         'c.exit(#failure)
+         'c1.stdbuf{arg.info ": Conflicting type for parameter " i + 1 " of '" f.name "'. Previous declaration at " old.info " expects "}
+         expected-type(old.type-final, old.stars-final, arg.type-final, arg.stars-final)
       }
    }
 }
@@ -72,7 +72,7 @@ func-add(with-code'bool)'func {
       }
    } else {
       if .func-c >= #func-limit {
-         'c1.stdout{.func-info ": Too many functions in this translation unit\n"}
+         'c1.stdout{.func-info ": Too many functions in this translation unit (limit " #func-limit ")\n"}
          'c.exit(#failure)
       }
       f = .func-v[.func-c++]

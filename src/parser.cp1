@@ -323,7 +323,7 @@ decl-at'at
 decl-at-v'at[#decl-at-nest-limit]
 decl-at-c'u8
 err-msg-namespace-limit(row'u32, col'u32) {
-   'c1.stdout{.input-path '': row '': col ": Max number of names in namespace reached.\n"}
+   'c1.stdout{.input-path '': row '': col ": Namespace nesting exceeds " #decl-at-nest-limit " levels. Shorten the qualified name or use an alias.\n"}
    'c.exit(#failure)
 }
 decl-at-add(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_act_decl_at_add) {
@@ -340,7 +340,7 @@ decl-at-add(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_a
 }
 decl-at-basic(type'basic-type-id) @process @real-name(cp1_act_decl_at_basic) {
    if .decl-at != #root {
-      'c1.stdout{.input-path '': .row '': .col ": Error, you cannot use 'using' on primitive types while inside another 'using'\n"}
+      'c1.stdout{.input-path '': .row '': .col ": Move 'using' for the primitive type " type.cp1-name() " to the top level.\n"}
       'c.exit(#failure)
    }
    .build-at = at-create-basic(type)
@@ -419,7 +419,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos
       if length > 11 {
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Octal literal exceeds the 11-digit limit for a 32-bit value.\n"}
          'c.exit(#failure)
       }
       val' = 'u64(0)
@@ -428,7 +428,7 @@ struct 'lexer[
          r-start.pos++
       }
       if val > 4294967295u {
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Octal literal exceeds the maximum unsigned 32-bit value (4294967295).\n"}
          'c.exit(#failure)
       }
       return 'u32(val)
@@ -440,7 +440,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos
       if length > 8 {
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Hexadecimal literal exceeds the 8-digit limit for a 32-bit value.\n"}
          'c.exit(#failure)
       }
       val' = 'u64(0)
@@ -456,7 +456,7 @@ struct 'lexer[
          r-start.pos++
       }
       if val > 4294967295u {
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Hexadecimal literal exceeds 0xffffffff.\n"}
          'c.exit(#failure)
       }
       return 'u32(val)
@@ -478,7 +478,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos - len-minus
       if length > 10 {
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Decimal literal exceeds the 10-digit limit for a 32-bit value.\n"}
          'c.exit(#failure)
       }
       val' = 'u32(0)
@@ -490,7 +490,7 @@ struct 'lexer[
          old-val' = val
          val = (val * 'u32(10)) + (r-start.p1[0] - ''0)
          if (val / 10) < old-val {
-            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c1.stdout{.input-path '': .row '': .col ": Integer exceeds the u32 maximum of 4294967295.\n"}
             'c.exit(#failure)
          }
       } else {
@@ -498,7 +498,7 @@ struct 'lexer[
             old-val' = val
             val = (val * 'u32(10)) + (r-start.p1[0] - ''0)
             if (val / 10) < old-val {
-               'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+               'c1.stdout{.input-path '': .row '': .col ": Integer exceeds the u32 maximum of 4294967295.\n"}
                'c.exit(#failure)
             }
             r-start.pos++
@@ -506,7 +506,7 @@ struct 'lexer[
       }
       if len-minus == 0 { // no suffix, meaning its a signed integer
          if val > 2147483647 {
-            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c1.stdout{.input-path '': .row '': .col ": Integer exceeds the i32 maximum of 2147483647. Use the 'u' suffix for an unsigned value.\n"}
             'c.exit(#failure)
          }
       }
@@ -519,7 +519,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos - 3 // -3 to remove u64 suffix
       if length > 20 { // 18446744073709551615
-         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Decimal literal exceeds the 20-digit limit for u64.\n"}
          'c.exit(#failure)
       }
       val' = 'u64(0)
@@ -531,7 +531,7 @@ struct 'lexer[
          old-val' = val
          val = (val * 'u64(10)) + (r-start.p1[0] - ''0)
          if (val / 10) < old-val {
-            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c1.stdout{.input-path '': .row '': .col ": Integer exceeds the u64 maximum of 18446744073709551615.\n"}
             'c.exit(#failure)
          }
       } else {
@@ -550,7 +550,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos - end
       if length > 255 {
-         'c1.stdout{"too long id was detected\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Identifier is " length " bytes long. The limit is 255 bytes.\n"}
          'c.exit(#failure)
       }
       len' = 'u8(length)
@@ -564,7 +564,7 @@ struct 'lexer[
       r-cursor.ref = lex.cursor
       length' = r-cursor.pos - r-start.pos
       if length > 255 {
-         'c1.stdout{"too long include was detected\n"}
+         'c1.stdout{.input-path '': .row '': .col ": Include path is " length " bytes long. The limit is 255 bytes.\n"}
          'c.exit(#failure)
       }
       return include-add(length, r-start.char)
@@ -930,7 +930,7 @@ parse-file(path'char[], source'u8[], in-size'usz, mode'u8)'cint @process @real-n
                .last-token = t
                psr.parse(t, tok)
             }
-            case #import {
+            case #import, #require {
                r-begin'rdr.
                r-begin.ref = .lex-part-1
                r-end2'rdr.
@@ -938,22 +938,7 @@ parse-file(path'char[], source'u8[], in-size'usz, mode'u8)'cint @process @real-n
                r-end2.pos--
                len' = r-end2.pos - r-begin.pos
                if len > 255 {
-                  'c1.stdout{.input-path '': .row '': .col ": Error, import path exceeded 255 bytes\n"}
-                  'c.exit(#failure)
-               }
-               tok.i32.id = 'base(include-add(len, r-begin.char))
-               .last-token = t
-               psr.parse(t, tok)
-            }
-            case #require {
-               r-begin'rdr.
-               r-begin.ref = .lex-part-1
-               r-end2'rdr.
-               r-end2.ref = lex.cursor
-               r-end2.pos--
-               len' = r-end2.pos - r-begin.pos
-               if len > 255 {
-                  'c1.stdout{.input-path '': .row '': .col ": Error, import path exceeded 255 bytes\n"}
+                  'c1.stdout{.input-path '': .row '': .col ": Path is " len " bytes long. Import and require paths are limited to 255 bytes.\n"}
                   'c.exit(#failure)
                }
                tok.i32.id = 'base(include-add(len, r-begin.char))
@@ -968,14 +953,14 @@ parse-file(path'char[], source'u8[], in-size'usz, mode'u8)'cint @process @real-n
             case #loop {
                found-semicolon' = false
                if (&&, lex.cursor[0] != '' , lex.cursor[0] != ''\n)  {
-                  'c1.stdout{.input-path '': .row '': .col ": There must be a space or new line after the keyword 'loop'\n"}
+                  'c1.stdout{.input-path '': .row '': .col ": Insert a space or newline after 'loop'.\n"}
                   'c.exit(#failure)
                }
                loop i' = 0; {
                   // start' = i
                   c' = lex.cursor[i]
                   if c == ''\0 {
-                     'c1.stdout{.input-path '': .row '': .col ": Keyword 'loop' was found but was not followed by '{'\n"}
+                     'c1.stdout{.input-path '': .row '': .col ": Missing '{' to begin the loop body.\n"}
                      'c.exit(#failure)
                   } elif c == ''\' {
                      c = lex.cursor[i + 1]

@@ -1,6 +1,8 @@
 extern const char *gp_virtual_c;
 extern size_t gp_virtual_len;
 #include <stddef.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -37,7 +39,7 @@ char output_mem[OUTPUT_LIMIT];
 #define PP_CONDITION_LIMIT 128u
 #define PP_LINE_LIMIT (64u * 1024u)
 #define PP_PATH_LIMIT 4096u
-#define PP_ERROR_LIMIT (2u * PP_PATH_LIMIT + 128u)
+#define PP_ERROR_LIMIT 2048u
 
 struct pp_macro {
    size_t name_offset;
@@ -63,6 +65,7 @@ struct pp_macro_text {
 };
 
 struct pp_condition {
+   size_t opening_line;
    bool parent_active;
    bool active;
    bool branch_taken;
@@ -88,7 +91,6 @@ static size_t pp_file_mem_pos;
 static size_t pp_output_pos;
 static bool pp_failed;
 static char pp_error_mem[PP_ERROR_LIMIT];
-static size_t pp_error_length;
 
 static size_t pp_include_path_count;
 static const char* const* pp_include_path_list;
@@ -113,44 +115,19 @@ static bool pp_text_equal(
    return a_length == b_length && memcmp(a, b, a_length) == 0;
 }
 
-static void pp_fail(void) {
+extern void gp_location(char *, uint32_t, uint32_t);
+
+// Record the first error while the include path is still in scope. Let
+// pp_process_fd close every open file before the caller unwinds the pass.
+static void pp_fail(const char *format, ...) {
+   if (pp_failed) return;
    pp_failed = true;
-}
-
-static void pp_error_append(const char* text, size_t length) {
-   size_t available;
-   if (PP_ERROR_LIMIT == 0 || length == 0) return;
-   available = PP_ERROR_LIMIT - 1u - pp_error_length;
-   if (length > available) length = available;
-   memcpy(pp_error_mem + pp_error_length, text, length);
-   pp_error_length += length;
-   pp_error_mem[pp_error_length] = '\0';
-}
-
-static void pp_error_append_size(size_t value) {
-   char digits[3u * sizeof(size_t) + 1u];
-   size_t digit_count = 0;
-   do {
-      digits[digit_count++] = (char)('0' + value % 10u);
-      value /= 10u;
-   } while (value != 0);
-   while (digit_count != 0) {
-      pp_error_append(&digits[--digit_count], 1);
-   }
-}
-
-static void pp_error_missing_include(
-   const char* path, size_t line, const char* include_name
-) {
-   if (pp_error_length != 0) return;
-   pp_error_append(path, strlen(path));
-   pp_error_append(":", 1);
-   pp_error_append_size(line);
-   pp_error_append(
-      ": error: include file '", sizeof(": error: include file '") - 1u
-   );
-   pp_error_append(include_name, strlen(include_name));
-   pp_error_append("' was not found\n", sizeof("' was not found\n") - 1u);
+   gp_location((char *)(pp_expansion_path ? pp_expansion_path : "<arguments>"),
+               (uint32_t)pp_expansion_line, 1);
+   va_list args;
+   va_start(args, format);
+   vsnprintf(pp_error_mem, sizeof pp_error_mem, format, args);
+   va_end(args);
 }
 
 const char* preprocess_error_message(void) {
@@ -160,7 +137,7 @@ const char* preprocess_error_message(void) {
 static bool pp_sink_write(struct pp_sink* sink, const char* data, size_t length) {
    if (pp_failed) return false;
    if (length > sink->limit - sink->length) {
-      pp_fail();
+      pp_fail("Preprocessor output exceeds the %zu-byte buffer", sink->limit);
       return false;
    }
    memcpy(sink->data + sink->length, data, length);
@@ -192,7 +169,7 @@ static bool pp_sink_string_literal(struct pp_sink* sink, const char* text) {
       if (c == '"' || c == '\\') {
          if (!pp_sink_char(sink, '\\')) return false;
       } else if (c == '\r' || c == '\n') {
-         pp_fail();
+         pp_fail("A file name used in a string literal contains a newline");
          return false;
       }
       if (!pp_sink_char(sink, c)) return false;
@@ -249,7 +226,7 @@ static bool pp_store_macro_text(
    const char* text, size_t length, size_t* offset_out
 ) {
    if (length + 1u > PP_MACRO_STORAGE_LIMIT - pp_macro_mem_pos) {
-      pp_fail();
+      pp_fail("Macro definitions exceed the %u-byte storage limit", PP_MACRO_STORAGE_LIMIT);
       return false;
    }
    *offset_out = pp_macro_mem_pos;
@@ -278,66 +255,18 @@ static bool pp_store_macro_value(
          c = '\n';
       }
       if (write_pos + 1u >= PP_MACRO_STORAGE_LIMIT) {
-         pp_fail();
+         pp_fail("Macro expansion exceeds the %u-byte storage limit", PP_MACRO_STORAGE_LIMIT);
          return false;
       }
       input_mem[write_pos++] = c;
    }
    if (write_pos >= PP_MACRO_STORAGE_LIMIT) {
-      pp_fail();
+      pp_fail("Macro expansion exceeds the %u-byte storage limit", PP_MACRO_STORAGE_LIMIT);
       return false;
    }
    input_mem[write_pos] = '\0';
    *length_out = write_pos - *offset_out;
    pp_macro_mem_pos = write_pos + 1u;
-   return true;
-}
-
-static bool pp_set_macro(
-   const char* name,
-   size_t name_length,
-   const char* value,
-   size_t value_length,
-   bool function_like
-) {
-   ptrdiff_t found;
-   struct pp_macro* macro;
-   size_t value_offset;
-   size_t stored_value_length;
-
-   if (name_length == 0 || !pp_is_ident_start(name[0])) {
-      pp_fail();
-      return false;
-   }
-   for (size_t i = 1; i < name_length; i++) {
-      if (!pp_is_ident(name[i])) {
-         pp_fail();
-         return false;
-      }
-   }
-
-   found = pp_find_macro(name, name_length);
-   if (found < 0) {
-      size_t name_offset;
-      if (pp_macro_count == PP_MACRO_LIMIT) {
-         pp_fail();
-         return false;
-      }
-      if (!pp_store_macro_text(name, name_length, &name_offset)) return false;
-      macro = &pp_macros[pp_macro_count++];
-      macro->name_offset = name_offset;
-      macro->name_length = name_length;
-   } else {
-      macro = &pp_macros[found];
-   }
-
-   if (!pp_store_macro_value(
-      value, value_length, &value_offset, &stored_value_length
-   )) return false;
-   macro->value_offset = value_offset;
-   macro->value_length = stored_value_length;
-   macro->defined = true;
-   macro->function_like = function_like;
    return true;
 }
 
@@ -376,7 +305,7 @@ static bool pp_macro_signature(
    *variadic = false;
 
    if (length == 0 || text[0] != '(') {
-      pp_fail();
+      pp_fail("Expected '(' before macro parameters");
       return false;
    }
    pos = pp_skip_space(text, length, 1u);
@@ -392,7 +321,7 @@ static bool pp_macro_signature(
             && text[pos + 2u] == '.') {
             static const char va_args[] = "__VA_ARGS__";
             if (count == PP_MACRO_ARGUMENT_LIMIT) {
-               pp_fail();
+               pp_fail("Too many macro parameters (limit %u)", PP_MACRO_ARGUMENT_LIMIT);
                return false;
             }
             parameters[count].text = va_args;
@@ -403,7 +332,7 @@ static bool pp_macro_signature(
             count++;
             pos = pp_skip_space(text, length, pos + 3u);
             if (pos == length || text[pos] != ')') {
-               pp_fail();
+               pp_fail("Variadic parameter '...' must end the parameter list");
                return false;
             }
             pos++;
@@ -412,7 +341,7 @@ static bool pp_macro_signature(
          }
          if (pos == length || !pp_is_ident_start(text[pos])
             || count == PP_MACRO_ARGUMENT_LIMIT) {
-            pp_fail();
+            pp_fail("Expected a macro parameter name (limit %u parameters)", PP_MACRO_ARGUMENT_LIMIT);
             return false;
          }
          begin = pos++;
@@ -423,7 +352,7 @@ static bool pp_macro_signature(
                text + begin, end - begin,
                parameters[i].text, parameters[i].length
             )) {
-               pp_fail();
+               pp_fail("Duplicate macro parameter '%.*s'", (int)(end - begin), text + begin);
                return false;
             }
          }
@@ -442,7 +371,7 @@ static bool pp_macro_signature(
             pos++;
             break;
          }
-         pp_fail();
+         pp_fail("Expected ',' or ')' after a macro parameter");
          return false;
       }
    }
@@ -451,6 +380,62 @@ static bool pp_macro_signature(
    *replacement = text + pos;
    *replacement_length = length - pos;
    return true;
+}
+
+static bool pp_set_macro(
+   const char* name,
+   size_t name_length,
+   const char* value,
+   size_t value_length,
+   bool function_like
+) {
+   ptrdiff_t found;
+   struct pp_macro* macro;
+   size_t value_offset;
+   size_t stored_value_length;
+
+   if (name_length == 0 || !pp_is_ident_start(name[0])) {
+      pp_fail("Expected a macro name starting with a letter or underscore");
+      return false;
+   }
+   for (size_t i = 1; i < name_length; i++) {
+      if (!pp_is_ident(name[i])) {
+         pp_fail("Invalid character in macro name '%.*s'", (int)name_length, name);
+         return false;
+      }
+   }
+
+   found = pp_find_macro(name, name_length);
+   if (found < 0) {
+      size_t name_offset;
+      if (pp_macro_count == PP_MACRO_LIMIT) {
+         pp_fail("Too many macros (limit %u)", PP_MACRO_LIMIT);
+         return false;
+      }
+      if (!pp_store_macro_text(name, name_length, &name_offset)) return false;
+      macro = &pp_macros[pp_macro_count++];
+      macro->name_offset = name_offset;
+      macro->name_length = name_length;
+   } else {
+      macro = &pp_macros[found];
+   }
+
+   if (!pp_store_macro_value(
+      value, value_length, &value_offset, &stored_value_length
+   )) return false;
+   macro->value_offset = value_offset;
+   macro->value_length = stored_value_length;
+   macro->defined = true;
+   macro->function_like = function_like;
+   if (!function_like) return true;
+
+   // Validate at the definition, even if the macro is never expanded.
+   // No expansion is active here, so the first scratch slot is available.
+   size_t count, length;
+   const char *replacement;
+   bool variadic;
+   return pp_macro_signature(macro, pp_macro_parameter_mem[0], &count,
+                             &variadic, &replacement, &length);
 }
 
 static bool pp_macro_arguments(
@@ -496,7 +481,7 @@ static bool pp_macro_arguments(
             if (saw_comma || argument_begin != argument_end
                || expected_count != 0) {
                if (count == PP_MACRO_ARGUMENT_LIMIT) {
-                  pp_fail();
+                  pp_fail("Too many macro arguments (limit %u)", PP_MACRO_ARGUMENT_LIMIT);
                   return false;
                }
                arguments[count].text = text + argument_begin;
@@ -518,7 +503,7 @@ static bool pp_macro_arguments(
          size_t argument_begin = pp_skip_space(text, pos, begin);
          size_t argument_end = pp_trim_end(text, argument_begin, pos);
          if (count == PP_MACRO_ARGUMENT_LIMIT) {
-            pp_fail();
+            pp_fail("Too many macro arguments (limit %u)", PP_MACRO_ARGUMENT_LIMIT);
             return false;
          }
          arguments[count].text = text + argument_begin;
@@ -534,7 +519,7 @@ static bool pp_macro_arguments(
       }
       pos++;
    }
-   pp_fail();
+   pp_fail("Unclosed macro call. Expected ')'");
    return false;
 }
 
@@ -620,7 +605,7 @@ static bool pp_expand_text(
    size_t pos = 0;
 
    if (stack_length > PP_EXPANSION_LIMIT) {
-      pp_fail();
+      pp_fail("Macro expansion exceeds %u nested calls", PP_EXPANSION_LIMIT);
       return false;
    }
 
@@ -737,7 +722,7 @@ static bool pp_expand_text(
             )) {
             struct pp_macro* macro = &pp_macros[macro_index];
             if (stack_length == PP_EXPANSION_LIMIT) {
-               pp_fail();
+               pp_fail("Macro expansion exceeds %u nested calls", PP_EXPANSION_LIMIT);
                return false;
             }
             if (macro->function_like) {
@@ -778,7 +763,9 @@ static bool pp_expand_text(
                   if (macro_variadic) {
                      size_t fixed_count = macro_parameter_count - 1u;
                      if (macro_argument_count < fixed_count) {
-                        pp_fail();
+                        pp_fail("Macro '%.*s' expects at least %zu argument%s, got %zu",
+                                (int)(pos - begin), text + begin, fixed_count,
+                                fixed_count == 1 ? "" : "s", macro_argument_count);
                         return false;
                      }
                      if (macro_argument_count == fixed_count) {
@@ -800,7 +787,9 @@ static bool pp_expand_text(
                      }
                      macro_argument_count = macro_parameter_count;
                   } else if (macro_argument_count != macro_parameter_count) {
-                     pp_fail();
+                     pp_fail("Macro '%.*s' expects %zu argument%s, got %zu",
+                             (int)(pos - begin), text + begin, macro_parameter_count,
+                             macro_parameter_count == 1 ? "" : "s", macro_argument_count);
                      return false;
                   }
                   {
@@ -1221,7 +1210,7 @@ static bool pp_evaluate_condition(const char* text, size_t length) {
    value = pp_expr_comma(&expr);
    pp_expr_space(&expr);
    if (expr.error || expr.pos != expr.length) {
-      pp_fail();
+      pp_fail("Invalid #if or #elif expression. Check operators and matching parentheses");
       return false;
    }
    return value != 0;
@@ -1348,31 +1337,31 @@ static bool pp_process_include(
    expanded[sink.length] = '\0';
    pos = pp_skip_space(expanded, sink.length, 0);
    if (pos == sink.length) {
-      pp_fail();
+      pp_fail("Expected a file name after #include");
       return false;
    }
    if (expanded[pos] == '"') closing = '"';
    else if (expanded[pos] == '<') closing = '>';
    else {
-      pp_fail();
+      pp_fail("Expected a quoted or angle-bracketed file name after #include");
       return false;
    }
    pos++;
    begin = pos;
    while (pos < sink.length && expanded[pos] != closing) pos++;
    if (pos == sink.length || pos - begin + 1u > sizeof(include_name)) {
-      pp_fail();
+      pp_fail("Unterminated or overlong #include path. Check the closing delimiter and path length");
       return false;
    }
    if (pos == begin) {
-      pp_fail();
+      pp_fail("#include file name cannot be empty");
       return false;
    }
    memcpy(include_name, expanded + begin, pos - begin);
    include_name[pos - begin] = '\0';
    pos = pp_skip_space(expanded, sink.length, pos + 1u);
    if (pos != sink.length) {
-      pp_fail();
+      pp_fail("Unexpected text after the #include file name");
       return false;
    }
 
@@ -1380,8 +1369,7 @@ static bool pp_process_include(
       include_name, closing == '"', current_path, resolved_path
    );
    if (fd < 0) {
-      pp_error_missing_include(current_path, source_line, include_name);
-      pp_fail();
+      pp_fail("Include file '%s' was not found. Check the path and include directories", include_name);
       return false;
    }
    return pp_process_fd(fd, resolved_path, depth + 1u);
@@ -1435,7 +1423,7 @@ static bool pp_emit_line_marker(
    if (!pp_output_write(" \"", 2)) return false;
    for (const char* p = path; *p != '\0'; p++) {
       if (*p == '"' || *p == '\r' || *p == '\n') {
-         pp_fail();
+         pp_fail("Quotes and newlines are not allowed in a source path");
          return false;
       }
       if (!pp_output_char(*p)) return false;
@@ -1482,7 +1470,7 @@ static bool pp_process_line(
 
    if (directive_begin == directive_end) {
       if (pos != length) {
-         pp_fail();
+         pp_fail("Expected a directive name after '#'");
          return false;
       }
       return pp_emit_newlines(newline_count);
@@ -1500,7 +1488,7 @@ static bool pp_process_line(
          line, directive_begin, directive_end, "ifndef", 6
       );
       if (*condition_count == PP_CONDITION_LIMIT) {
-         pp_fail();
+         pp_fail("Conditional directives nested more than %u levels", PP_CONDITION_LIMIT);
          return false;
       }
       if (active) {
@@ -1510,13 +1498,13 @@ static bool pp_process_line(
             size_t name_begin = pos;
             size_t name_end;
             if (name_begin == length || !pp_is_ident_start(line[name_begin])) {
-               pp_fail();
+               pp_fail("Expected a macro name after #ifdef or #ifndef");
                return false;
             }
             name_end = name_begin + 1u;
             while (name_end < length && pp_is_ident(line[name_end])) name_end++;
             if (pp_skip_space(line, length, name_end) != length) {
-               pp_fail();
+               pp_fail("Unexpected text after the macro name in #ifdef or #ifndef");
                return false;
             }
             result = pp_macro_is_defined(line + name_begin, name_end - name_begin);
@@ -1524,6 +1512,7 @@ static bool pp_process_line(
          }
       }
       condition = &conditions[(*condition_count)++];
+      condition->opening_line = source_line;
       condition->parent_active = active;
       condition->active = active && result;
       condition->branch_taken = condition->active;
@@ -1535,12 +1524,12 @@ static bool pp_process_line(
       struct pp_condition* condition;
       bool take = false;
       if (*condition_count == 0) {
-         pp_fail();
+         pp_fail("#elif has no matching #if");
          return false;
       }
       condition = &conditions[*condition_count - 1u];
       if (condition->saw_else) {
-         pp_fail();
+         pp_fail("#elif cannot follow #else");
          return false;
       }
       if (condition->parent_active && !condition->branch_taken) {
@@ -1555,12 +1544,12 @@ static bool pp_process_line(
    if (pp_directive_is(line, directive_begin, directive_end, "else", 4)) {
       struct pp_condition* condition;
       if (*condition_count == 0 || pos != length) {
-         pp_fail();
+         pp_fail(*condition_count == 0 ? "#else has no matching #if" : "Unexpected text after #else");
          return false;
       }
       condition = &conditions[*condition_count - 1u];
       if (condition->saw_else) {
-         pp_fail();
+         pp_fail("Duplicate #else for the same conditional");
          return false;
       }
       condition->saw_else = true;
@@ -1571,7 +1560,7 @@ static bool pp_process_line(
 
    if (pp_directive_is(line, directive_begin, directive_end, "endif", 5)) {
       if (*condition_count == 0 || pos != length) {
-         pp_fail();
+         pp_fail(*condition_count == 0 ? "#endif has no matching #if" : "Unexpected text after #endif");
          return false;
       }
       (*condition_count)--;
@@ -1579,6 +1568,10 @@ static bool pp_process_line(
    }
 
    if (!active) return pp_emit_newlines(newline_count);
+   if (pp_directive_is(line, directive_begin, directive_end, "error", 5)) {
+      pp_fail("#error %.*s", (int)(length - pos), line + pos);
+      return false;
+   }
 
    if (pp_directive_is(line, directive_begin, directive_end, "define", 6)) {
       size_t name_begin = pos;
@@ -1587,7 +1580,7 @@ static bool pp_process_line(
       size_t value_end;
       bool function_like;
       if (name_begin == length || !pp_is_ident_start(line[name_begin])) {
-         pp_fail();
+         pp_fail("Expected a macro name after #define");
          return false;
       }
       name_end = name_begin + 1u;
@@ -1609,13 +1602,13 @@ static bool pp_process_line(
       size_t name_begin = pos;
       size_t name_end;
       if (name_begin == length || !pp_is_ident_start(line[name_begin])) {
-         pp_fail();
+         pp_fail("Expected a macro name after #undef");
          return false;
       }
       name_end = name_begin + 1u;
       while (name_end < length && pp_is_ident(line[name_end])) name_end++;
       if (pp_skip_space(line, length, name_end) != length) {
-         pp_fail();
+         pp_fail("Unexpected text after the macro name in #undef");
          return false;
       }
       pp_undef_macro(line + name_begin, name_end - name_begin);
@@ -1628,6 +1621,8 @@ static bool pp_process_line(
       if (!pp_process_include(
          line + pos, length - pos, current_path, source_line, depth
       )) return false;
+      pp_expansion_path = current_path;
+      pp_expansion_line = source_line;
       return pp_emit_line_marker(resume_line, current_path, 2);
    }
 
@@ -1638,7 +1633,7 @@ static bool pp_process_line(
 
 static bool pp_line_char(char* line, size_t* length, char c) {
    if (*length == PP_LINE_LIMIT - 1u) {
-      pp_fail();
+      pp_fail("Logical line exceeds %u bytes after joining continued lines", PP_LINE_LIMIT - 1u);
       return false;
    }
    line[(*length)++] = c;
@@ -1684,8 +1679,11 @@ static bool pp_process_buffer(
    size_t input_pos = 0;
    size_t source_line = 1;
    bool block_comment = false;
+   size_t comment_line = 0;
 
    while (input_pos < input_length && !pp_failed) {
+      pp_expansion_path = path;
+      pp_expansion_line = source_line;
       char line[PP_LINE_LIMIT];
       size_t line_length = 0;
       size_t newline_count = 0;
@@ -1767,6 +1765,7 @@ static bool pp_process_buffer(
          if (c == '/' && input_pos < input_length && input[input_pos] == '*') {
             input_pos++;
             block_comment = true;
+            comment_line = source_line + newline_count;
             if (!pp_line_char(line, &line_length, ' ')) return false;
             continue;
          }
@@ -1797,6 +1796,10 @@ static bool pp_process_buffer(
          if (!pp_line_char(line, &line_length, c)) return false;
       }
 
+      if (quote && (condition_count == 0 || conditions[condition_count - 1].active)) {
+         pp_fail(quote == '"' ? "Unterminated string literal" : "Unterminated character literal");
+         return false;
+      }
       if (!pp_process_line(
          line,
          line_length,
@@ -1811,7 +1814,8 @@ static bool pp_process_buffer(
    }
 
    if (block_comment || condition_count != 0) {
-      pp_fail();
+      pp_expansion_line = block_comment ? comment_line : conditions[condition_count - 1].opening_line;
+      pp_fail(block_comment ? "Unterminated block comment. Expected '*/'" : "Unterminated conditional. Expected #endif");
       return false;
    }
    return true;
@@ -1824,10 +1828,12 @@ static bool pp_process_fd(int fd, const char* path, size_t depth) {
 
    if (depth > PP_INCLUDE_DEPTH_LIMIT) {
       close(fd);
-      pp_fail();
+      pp_fail("Includes nested more than %u levels. Check for a circular include", PP_INCLUDE_DEPTH_LIMIT);
       return false;
    }
 
+   pp_expansion_path = path;
+   pp_expansion_line = 1;
    for (;;) {
       size_t remaining = INPUT_LIMIT - base - length;
       size_t request;
@@ -1837,7 +1843,7 @@ static bool pp_process_fd(int fd, const char* path, size_t depth) {
          do {
             bytes_read = (int)read(fd, &overflow_byte, 1);
          } while (bytes_read < 0 && errno == EINTR);
-         if (bytes_read != 0) pp_fail();
+         if (bytes_read != 0) pp_fail("Source and included files exceed the input buffer");
          break;
       }
       request = remaining - 1u;
@@ -1846,7 +1852,7 @@ static bool pp_process_fd(int fd, const char* path, size_t depth) {
          bytes_read = (int)read(fd, input_mem + base + length, request);
       } while (bytes_read < 0 && errno == EINTR);
       if (bytes_read < 0) {
-         pp_fail();
+         pp_fail("Cannot read source file (%s)", strerror(errno));
          break;
       }
       if (bytes_read == 0) break;
@@ -1894,7 +1900,8 @@ size_t preprocess(
    pp_file_mem_pos = PP_MACRO_STORAGE_LIMIT;
    pp_output_pos = 0;
    pp_failed = false;
-   pp_error_length = 0;
+   pp_expansion_path = input_path;
+   pp_expansion_line = 1;
    pp_error_mem[0] = '\0';
    pp_include_path_count = include_path_count;
    pp_include_path_list = include_path_list;
@@ -1903,13 +1910,13 @@ size_t preprocess(
    if (input_path == NULL || OUTPUT_LIMIT == 0
       || (include_path_count != 0 && include_path_list == NULL)
       || (define_count != 0 && define_name == NULL)) {
-      pp_fail();
+      pp_fail("Invalid preprocessor input, include path list or definitions");
    }
 
    for (size_t i = 0; i < define_count && !pp_failed; i++) {
       const char* value;
       if (define_name[i] == NULL) {
-         pp_fail();
+         pp_fail("Missing macro name in the command-line definitions");
          break;
       }
       value = define_value == NULL || define_value[i] == NULL
@@ -1925,7 +1932,7 @@ size_t preprocess(
             pp_process_buffer(gp_virtual_c, gp_virtual_len, input_path, 0);
       } else {
       fd = pp_open_read(input_path);
-      if (fd < 0) pp_fail();
+      if (fd < 0) pp_fail("Cannot open source file (%s)", strerror(errno));
       else pp_process_fd(fd, input_path, 0);
       }
    }
@@ -1933,12 +1940,6 @@ size_t preprocess(
    if (pp_failed) {
       pp_output_pos = 0;
       if (OUTPUT_LIMIT != 0) output_mem[0] = '\0';
-      if (pp_error_length == 0) {
-         pp_error_append(
-            "error: preprocessing failed\n",
-            sizeof("error: preprocessing failed\n") - 1u
-         );
-      }
       return 0;
    }
    output_mem[pp_output_pos] = '\0';

@@ -28,7 +28,9 @@ static inline void gp_discard(void *ptr) { (void)ptr; }
 #define exit(status) gp_stop(__FILE__, __LINE__)
 #define abort() gp_stop(__FILE__, __LINE__)
 #undef assert
-#define assert(expr) ((expr) ? (void)0 : gp_stop(__FILE__, __LINE__))
+#define assert(expr) ((expr) ? (void)0 : \
+    (gp_printf("Internal compiler assertion failed in %s at line %d: %s", \
+               __FILE__, __LINE__, #expr), gp_stop(__FILE__, __LINE__)))
 #define printf gp_printf
 #define fprintf gp_fprintf
 #endif

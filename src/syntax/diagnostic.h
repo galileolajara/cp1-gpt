@@ -7,8 +7,10 @@ void gp_syntax(char *, unsigned, char **, unsigned);
     for (unsigned i = 1; i < YYNTOKEN && count < 8; ++i) {                   \
         int action = yy_find_shift_action((YYCODETYPE)i,                      \
                                            yypParser->yytos->stateno);        \
-        if (action != YY_ERROR_ACTION && action != YY_NO_ACTION)              \
-            expected[count++] = token_names[i];                               \
+        if (action == YY_ERROR_ACTION || action == YY_NO_ACTION) continue;    \
+        unsigned j = 0;                                                       \
+        while (j < count && strcmp(expected[j], token_names[i])) ++j;         \
+        if (j == count) expected[count++] = token_names[i];                   \
     }                                                                         \
     gp_syntax(yymajor && yymajor != (end_token) ? token_names[yymajor] : NULL,\
               0, expected, count);                                            \

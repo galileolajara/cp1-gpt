@@ -27,24 +27,25 @@ struct 'stmt[
    write(s'this) {
       switch.write(s) s.type {
          default {
-            'c1.stdout{"write() not yet implemented in stmt #" s.type.cp1-name() ''\n}
+            'c1.stdout{"Cannot generate C for statement '" s.type.cp1-name() "'.\n"}
             'c.exit(#failure)
          }
       }
    }
    process(s'this)'bool {
       ok' = false
+      if s.begin-row != 0 { location(.ctx-func.file.path(), s.begin-row, s.begin-col) }
       .ctx-begin-row = s.begin-row
       .ctx-begin-col = s.begin-col
       .ctx-end-row = s.end-row
       .ctx-end-col = s.end-col
       switch.process(s, ok) s.type {
          default {
-            'c1.stdout{.ctx-func.file '': s.begin-row '': s.begin-col " - " s.end-row '': s.end-col ": process() is not implemented in statement #" s.type.cp1-name() ''\n}
+            'c1.stdout{"Unsupported statement '" s.type.cp1-name() "' in function '" .ctx-func.decl.name "'.\n"}
          }
       }
-      if !ok {
-         'c1.stdout{.ctx-func.file '': s.begin-row '': s.begin-col " - " s.end-row '': s.end-col ": Processing of statement #" s.type.cp1-name() " failed\n"}
+      if !ok && !reported() {
+         'c1.stdout{"Cannot check statement '" s.type.cp1-name() "' in function '" .ctx-func.decl.name "'.\n"}
       }
       return ok
    }

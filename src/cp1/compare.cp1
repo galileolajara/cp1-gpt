@@ -63,6 +63,10 @@ using 'expr-i {
    process-compare(expr'expr, ok'bool&) @case.process() @inline {
       e'expr-compare = expr
       left-type' = e.left.type()
+      if left-type == #nil {
+         'c1.stdout{"The left operand of this comparison has no value. Check the return type of the expression.\n"}
+         return
+      }
       left-type-ptr' = left-type.ptr()
       e.right.try-deduce(left-type)
       if left-type-ptr.def == #enum {
@@ -164,7 +168,7 @@ using 'expr-i {
          return
       }
       if !comparable(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), e.right-val.type, e.right-val.info.star-c + e.right-val.type.pointer()) {
-         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for the left and right operands of the comparison operator '"}
+         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
          switch e.type {
             case #eq { 'c1.stdbuf{"=="} }
             case #not-eq { 'c1.stdbuf{"!="} }
@@ -173,7 +177,7 @@ using 'expr-i {
             case #gt { 'c1.stdbuf{">"} }
             case #ge { 'c1.stdbuf{">="} }
          }
-         'c1.stdout{"'\n"}
+         operand-error(e.left-val, e.right-val)
          return
       }
       ok = true

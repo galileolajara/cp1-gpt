@@ -85,7 +85,7 @@ using 'engine {
       message'char[1024]
       n' = 0
       if token != null {
-         n = format(message, 1024, "syntax error, unexpected #%s", token)
+         n = format(message, 1024, "syntax error, unexpected %s", token)
       } elif (bad >= 32) && (bad < 127) {
          n = format(message, 1024, "syntax error, unexpected '%c'", bad)
       } elif bad != 0 {
@@ -96,9 +96,11 @@ using 'engine {
       loop i' = 0; count; i++ {
          if (n < 0) || (n >= 1024) { break }
          if i == 0 {
-            n += format(&message[n], 1024 - n, ", expected #%s", expected[i])
+            n += format(&message[n], 1024 - n, ", expected %s", expected[i])
+         } elif (i + 1) == count {
+            n += format(&message[n], 1024 - n, " or %s", expected[i])
          } else {
-            n += format(&message[n], 1024 - n, " or #%s", expected[i])
+            n += format(&message[n], 1024 - n, ", %s", expected[i])
          }
       }
       fail(message)

@@ -19,6 +19,8 @@ static jmp_buf recovery;
 static Cp1Context *job;
 static char detail[6144];
 static size_t used;
+
+bool gp_has_detail(void) { return used != 0; }
 extern void gp_reset_location(void);
 extern void gp_location(char *, uint32_t, uint32_t);
 extern void gp_explain(char *, size_t, char *);
@@ -66,22 +68,25 @@ _Noreturn void gp_stop(const char *file, unsigned line) {
     /* A location mentioned later in a message (for example the first
      * declaration of a duplicate) must not replace the actual error site. */
     bool prefix = p && p > detail && (size_t)(p - detail) < 4096 &&
-                  p == strpbrk(detail, ": \t\n");
-    if (prefix && sscanf(p + 1, "%u:%u%n", &row, &col, &width) == 2 && width) {
+                  p == strpbrk(detail, ":\n") && p[1] >= '0' && p[1] <= '9';
+    if (prefix && sscanf(p + 1, "%u:%u%n", &row, &col, &width) == 2 && width &&
+        (p[1 + width] == ':' || !strncmp(p + 1 + width, " - ", 3))) {
         *p = 0;
         gp_location(detail, row, col);
         message = p + 1 + width;
         int end = 0;
         if (sscanf(message, " - %*u:%*u:%n", &end) == 0 && end) message += end;
         message += strspn(message, ": ");
-    } else if (prefix && sscanf(p + 1, "%u:%n", &row, &width) == 1 && width) {
+    } else if (prefix && sscanf(p + 1, "%u:%n", &row, &width) == 1 &&
+               width && p[1 + width] == ' ') {
         *p = 0;
         gp_location(detail, row, 1);
         message = p + 1 + width;
         message += strspn(message, " ");
     }
+    if (!strncmp(message, "error: ", 7) || !strncmp(message, "Error, ", 7)) message += 7;
     if (!*message) {
-        snprintf(detail, sizeof detail, "Language pass failed at %s:%u", file, line);
+        snprintf(detail, sizeof detail, "Internal error in %s at line %u. The compiler stopped without reporting a cause.", file, line);
         message = detail;
     }
     size_t length = strlen(message);
@@ -91,8 +96,8 @@ _Noreturn void gp_stop(const char *file, unsigned line) {
 }
 
 _Noreturn void gp_fail(char *message) {
-    if (used) gp_record("\n", 1);
-    gp_record(message, strlen(message));
+    /* A language pass may already have recorded a more specific cause. */
+    if (!used) gp_record(message, strlen(message));
     gp_stop(__FILE__, __LINE__);
 }
 
@@ -110,9 +115,13 @@ static int run(Cp1Context *ctx, int tool, int n, const char *const *args) {
         status = CP1_OK;
         gp_begin(job->workspace, job->workspace_size);
         if (n < 0 || n > 65535 || (n && !args)) gp_fail("Invalid argument vector");
-        for (int i = 0; i < n; ++i)
-            if (!args[i] || !*args[i] || strlen(args[i]) >= 4096)
-                gp_fail("Missing or oversized argument");
+        for (int i = 0; i < n; ++i) {
+            if (!args[i] || !*args[i] || strlen(args[i]) >= 4096) {
+                gp_printf("Argument %d %s", i + 1, !args[i] || !*args[i] ?
+                          "is missing or empty" : "exceeds the 4095-byte limit");
+                gp_stop(__FILE__, __LINE__);
+            }
+        }
         gp_dispatch(tool, n, (char **)args);
     }
     gp_virtual_c = NULL;

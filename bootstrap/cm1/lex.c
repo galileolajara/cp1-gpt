@@ -54,15 +54,15 @@ static const char* cm1_c_code_end(const char* c) {
 
    for (;;) {
       if (c[0] == '\0') {
-         printf("Unterminated C code\n");
-         exit(EXIT_FAILURE);
+         if (state == CM1_C_CODE_STRING) gp_fail("Unterminated string in the C function body");
+         if (state == CM1_C_CODE_CHAR) gp_fail("Unterminated character literal in the C function body");
+         gp_fail("Unclosed C function body. Expected '}' before the end of input");
       }
 
       if (state == CM1_C_CODE_STRING || state == CM1_C_CODE_CHAR) {
          if (c[0] == '\\') {
             if (c[1] == '\0') {
-               printf("Unterminated C code\n");
-               exit(EXIT_FAILURE);
+               gp_fail("Incomplete escape at the end of the C function body");
             }
             c += 2;
             continue;

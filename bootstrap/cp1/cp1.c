@@ -3268,7 +3268,8 @@ static void yyStackOverflow(yyParser *yypParser){
    /* Here code is inserted which will execute if the parser
    ** stack every overflows */
 /******** Begin %stack_overflow code ******************************************/
- gp_fail("Parser stack exhausted"); 
+
+   gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
 /******** End %stack_overflow code ********************************************/
    cp1ParseARG_STORE /* Suppress warning about unused %extra_argument var */
    cp1ParseCTX_STORE
@@ -5108,7 +5109,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_stmt_elif_begin(); }
         break;
       case 262: /* stmt_else_set ::= SPACE_ELSE SPACE_THEN_OPEN_CURLY_BRACE */
-{ cp1_act_stmt_else_set(); }
+{ cp1_act_stmt_else_set(yymsp[-1].minor.yy0.basic.row, yymsp[-1].minor.yy0.basic.col); }
         break;
       case 263: /* if_expr ::= begin_pos expr end_pos */
 { cp1_act_stmt_if_set(yymsp[-1].minor.yy0.basic.id, yymsp[-2].minor.yy0.basic.row, yymsp[-2].minor.yy0.basic.col, yymsp[0].minor.yy0.basic.row, yymsp[0].minor.yy0.basic.col); }
@@ -5470,7 +5471,8 @@ static void yy_parse_failed(
   /* Here code is inserted which will be executed whenever the
   ** parser fails */
 /************ Begin %parse_failure code ***************************************/
- gp_fail("Incomplete input"); 
+
+   gp_fail("Incomplete input. Check for an unfinished declaration or unclosed delimiter.");
 /************ End %parse_failure code *****************************************/
   cp1ParseARG_STORE /* Suppress warning about unused %extra_argument variable */
   cp1ParseCTX_STORE

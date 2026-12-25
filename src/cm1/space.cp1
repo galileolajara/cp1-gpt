@@ -19,17 +19,19 @@ struct 'space[first'stmt, last'stmt, mark'u16] {
                   if (&&, .func.type-final.kind == #void, .func.stars-final == #0) {
                      bc-op(#return)
                   } else {
-                     'c1.stdout{stmt-base.info ": Cannot return without a value because the function has a return type\n"}
+                     'c1.stdbuf{stmt-base.info ": Function '" .func.name "' must return a value of type "}
+                     describe(.func.type-final, .func.stars-final)
+                     'c1.stdout{''\n}
                      'c.exit(#failure)
                   }
                } else {
                   if (&&, .func.type-final.kind == #void, .func.stars-final == #0) {
-                     'c1.stdout{stmt-base.info ": Cannot return with a value because the function has no return type\n"}
+                     'c1.stdout{stmt-base.info ": Function '" .func.name "' returns void. Remove the value after 'return'.\n"}
                      'c.exit(#failure)
                   } else {
                      type' = stmt.expr.output(stars-c?, stars-bc?)
-                     scalar-convert-assignment(type, stars-c, expr-is-zero(stmt.expr),
-                        .func.type-final, .func.stars-final, stmt-base.info)
+                     convert-value(type, stars-c, expr-is-zero(stmt.expr),
+                        .func.type-final, .func.stars-final, stmt-base.info, .func, -1)
                      bc-op(#pop-return)
                   }
                }
@@ -100,7 +102,7 @@ struct 'space[first'stmt, last'stmt, mark'u16] {
                stmt-goto-output(stmt)
             }
             default {
-               'c1.stdout{stmt-base.info ": Method .output() on statement #" stmt-base.type " is not yet implemented\n"}
+               'c1.stdout{stmt-base.info ": CM1 cannot generate bytecode for a '" stmt-base.type "' statement.\n"}
                'c.exit(#failure)
             }
          }
@@ -145,7 +147,7 @@ stmt-named-label-output(stmt'stmt-named-label) {
       }
    }
    if .named-label-c == #named-label-limit {
-      'c1.stdout{stmt.base.info ": Too many labels in function\n"}
+      'c1.stdout{stmt.base.info ": Too many labels in function (limit " #named-label-limit ")\n"}
       'c.exit(#failure)
    }
    label' = .named-label-v[.named-label-c++]
@@ -155,7 +157,7 @@ stmt-named-label-output(stmt'stmt-named-label) {
 }
 stmt-goto-output(stmt'stmt-goto) {
    if .goto-jump-c == #goto-jump-limit {
-      'c1.stdout{stmt.base.info ": Too many goto statements in function\n"}
+      'c1.stdout{stmt.base.info ": Too many goto statements in function (limit " #goto-jump-limit ")\n"}
       'c.exit(#failure)
    }
    jump' = .goto-jump-v[.goto-jump-c++]
@@ -195,7 +197,11 @@ continue-jump-v'u32[#control-jump-limit][]
 continue-jump-c'u32
 switch-stack-v'stmt-switch[#control-stack-limit]
 switch-stack-c'u8
-control-output-push(kind'control-kind) {
+control-output-push(kind'control-kind, li'line-info) {
+   if .control-stack-c >= #control-stack-limit {
+      'c1.stdout{li ": More than " #control-stack-limit " nested loops and switches in this function\n"}
+      'c.exit(#failure)
+   }
    frame' = .control-stack-v[.control-stack-c++]
    frame.kind = kind
    frame.break-start = .break-jump-c
@@ -206,6 +212,10 @@ control-output-break(li'line-info) {
       'c1.stdout{li ": 'break' statement is not inside a loop or switch\n"}
       'c.exit(#failure)
    }
+   if .break-jump-c == #control-jump-limit {
+      'c1.stdout{li ": More than " #control-jump-limit " 'break' statements awaiting a jump target in this function\n"}
+      'c.exit(#failure)
+   }
    .break-jump-v[.break-jump-c++] = bc-jump-begin(#jump)
 }
 control-output-continue(li'line-info) {
@@ -213,6 +223,10 @@ control-output-continue(li'line-info) {
    loop i > 0 {
       i--
       if .control-stack-v[i].kind == #loop {
+         if .continue-jump-c == #control-jump-limit {
+            'c1.stdout{li ": More than " #control-jump-limit " 'continue' statements awaiting a jump target in this function\n"}
+            'c.exit(#failure)
+         }
          .continue-jump-v[.continue-jump-c++] = bc-jump-begin(#jump)
          return
       }
@@ -237,8 +251,7 @@ control-output-pop(break-target'usz, continue-target'usz, has-continue'bool) {
 stmt-if-output(stmt'stmt-if) {
    type' = stmt.expr.output(stars-c?, stars-bc?)
    if (&&, stars-c == #0, !type.is-arithmetic()) {
-      'c1.stdout{stmt.expr.info ": If condition must have a scalar type\n"}
-      'c.exit(#failure)
+      requires-type(stmt.expr.info, "If condition requires a number or pointer", type, stars-c)
    }
    bc-scalar-to-bool(type, stars-c)
    next-jump-ptr' = bc-jump-begin(#jump-if-zero)
@@ -263,13 +276,12 @@ stmt-if-patch-end(stmt'stmt-if) {
 stmt-loop-condition-output(expr'expr) {
    type' = expr.output(stars-c?, stars-bc?)
    if (&&, stars-c == #0, !type.is-arithmetic()) {
-      'c1.stdout{expr.info ": Loop condition must have a scalar type\n"}
-      'c.exit(#failure)
+      requires-type(expr.info, "Loop condition requires a number or pointer", type, stars-c)
    }
    bc-scalar-to-bool(type, stars-c)
 }
 stmt-while-output(stmt'stmt-loop) {
-   control-output-push(#loop)
+   control-output-push(#loop, stmt.base.info)
    loop-pos' = .cm1-bytecode-wtr.pos
    stmt-loop-condition-output(stmt.expr)
    end-jump-ptr' = bc-jump-begin(#jump-if-zero)
@@ -279,7 +291,7 @@ stmt-while-output(stmt'stmt-loop) {
    control-output-pop(.cm1-bytecode-wtr.pos, loop-pos, true)
 }
 stmt-do-while-output(stmt'stmt-loop) {
-   control-output-push(#loop)
+   control-output-push(#loop, stmt.base.info)
    loop-pos' = .cm1-bytecode-wtr.pos
    stmt.space.output()
    continue-pos' = .cm1-bytecode-wtr.pos
@@ -290,7 +302,7 @@ stmt-do-while-output(stmt'stmt-loop) {
    control-output-pop(.cm1-bytecode-wtr.pos, continue-pos, true)
 }
 stmt-for-output(stmt'stmt-loop) {
-   control-output-push(#loop)
+   control-output-push(#loop, stmt.base.info)
    condition-pos' = .cm1-bytecode-wtr.pos
    end-jump-ptr'u32[] = null
    if stmt.expr != null {
@@ -311,7 +323,7 @@ stmt-for-output(stmt'stmt-loop) {
 }
 stmt-label-output(stmt'stmt-label) {
    if .switch-stack-c == 0 {
-      'c1.stdout{stmt.base.info ": Label #" stmt.base.type " is not inside a switch statement\n"}
+      'c1.stdout{stmt.base.info ": Label '" stmt.base.type "' requires an enclosing switch statement\n"}
       'c.exit(#failure)
    }
    switch-stmt' = .switch-stack-v[.switch-stack-c - 1]
@@ -333,8 +345,7 @@ stmt-label-output(stmt'stmt-label) {
 stmt-switch-output(stmt'stmt-switch) {
    type' = stmt.expr.output(stars-c?, stars-bc?)
    if (||, stars-c != #0, !type.is-integer()) {
-      'c1.stdout{stmt.base.info ": Switch expression must have an integer type\n"}
-      'c.exit(#failure)
+      requires-type(stmt.base.info, "Switch expression requires an integer", type, stars-c)
    }
    type = type.integer-promote()
    bc-int-convert(type)
@@ -342,8 +353,8 @@ stmt-switch-output(stmt'stmt-switch) {
    stmt.first-label = null
    stmt.last-label = null
    stmt.default-label = null
+   control-output-push(#switch, stmt.base.info)
    .switch-stack-v[.switch-stack-c++] = stmt
-   control-output-push(#switch)
    stmt.space.output()
    .switch-stack-c--
    body-end-jump-ptr' = bc-jump-begin(#jump)
@@ -353,8 +364,7 @@ stmt-switch-output(stmt'stmt-switch) {
       if label.base.type == #case {
          case-type' = label.expr.output(case-stars-c?, case-stars-bc?)
          if (||, case-stars-c != #0, !case-type.is-integer()) {
-            'c1.stdout{label.base.info ": Case expression must have an integer type\n"}
-            'c.exit(#failure)
+            requires-type(label.base.info, "Case expression requires an integer", case-type, case-stars-c)
          }
          bc-int-convert(type)
          bc-op(#dup-pair)
@@ -384,7 +394,7 @@ space-stack-v'space[#space-stack-limit]
 space-stack-c'u8
 space-begin()'space @process @real-name(cm1_act_space_begin) {
    if (||, .space-c >= #space-limit, .space-stack-c >= #space-stack-limit) {
-      'c1.stdout{"Too many blocks or nesting levels in this function\n"}
+      'c1.stdout{"Function exceeds " #space-limit " blocks or " #space-stack-limit " nested scopes\n"}
       'c.exit(#failure)
    }
    space' = .space-v[.space-c++]
@@ -415,7 +425,7 @@ binding-c'u16
 local-slot'u16[#id-limit]
 new-local(li'line-info)'u16 {
    if .lvar-c >= #lvar-limit {
-      'c1.stdout{li ": Too many local variables in this function\n"}
+      'c1.stdout{li ": Too many local variables in this function (limit " #lvar-limit ")\n"}
       'c.exit(#failure)
    }
    return .lvar-c++

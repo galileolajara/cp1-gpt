@@ -32,12 +32,12 @@ using 'expr-i {
       e'expr-soa-field = expr
       type-i' = e.expr.type()
       if type-i == #nil {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot get structure-of-array field member ." e.field.str() " from an expression of unknown type\n"}
+         'c1.stdout{"Cannot access SOA field '" e.field "' on an expression with no type.\n"}
          return
       }
       type' = type-i.ptr()
       if type.def != #enum {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot get structure-of-array field member ." e.field.str() " because its type is not an enum\n"}
+         'c1.stdout{"SOA field '" e.field "' requires an enum, got " type-name(type-i) ".\n"}
          return
       }
       enumm' = type.decl.enumm
@@ -52,7 +52,7 @@ using 'expr-i {
          process-index(index-e-idx.ptr(), ok)
          e.expr2 = index-e-idx
       } else {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot get structure-of-array field member ." e.field.str() " because the enum has no @soa-field attribute\n"}
+         'c1.stdout{"Enum '" type-name(type-i) "' needs @soa-field before you can access '" e.field "'.\n"}
          return
       }
    }

@@ -26,7 +26,7 @@ using 'expr-i {
       }
       at' = e.type.ptr()
       if (&&, at.type != #basic, at.decl.structt == #nil) {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Error, the type '" at.name.id "' used in [usz] was not defined\n"}
+         'c1.stdout{"Cannot compute the size of undefined type '" at.name.id "'. Import its definition first.\n"}
          return
       }
       e.type.output(.ctx-func.file, .ctx-begin-row, .ctx-begin-col)

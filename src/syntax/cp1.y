@@ -40,8 +40,12 @@
 extern uint8_t meta_is_js;
 }
 %left PLUS MINUS.
-%stack_overflow { gp_fail("Parser stack exhausted"); }
-%parse_failure { gp_fail("Incomplete input"); }
+%stack_overflow {
+   gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
+}
+%parse_failure {
+   gp_fail("Incomplete input. Check for an unfinished declaration or unclosed delimiter.");
+}
 %syntax_error {
    REPORT_SYNTAX(CP1_TOKEN_END);
 }
@@ -741,8 +745,8 @@ stmt_if_begin ::= IF SPACE.
    { cp1_act_stmt_if_begin(); }
 stmt_elif_begin ::= SPACE_ELIF SPACE.
    { cp1_act_stmt_elif_begin(); }
-stmt_else_set ::= SPACE_ELSE SPACE_THEN_OPEN_CURLY_BRACE.
-   { cp1_act_stmt_else_set(); }
+stmt_else_set ::= SPACE_ELSE(pos) SPACE_THEN_OPEN_CURLY_BRACE.
+   { cp1_act_stmt_else_set(pos.basic.row, pos.basic.col); }
 if_expr ::= begin_pos(begin) expr(e) end_pos(end).
    { cp1_act_stmt_if_set(e.basic.id, begin.basic.row, begin.basic.col, end.basic.row, end.basic.col); }
 stmt_if ::= stmt_if_begin if_expr SPACE_THEN_OPEN_CURLY_BRACE stmts_optional2.

@@ -4,15 +4,22 @@ require "Posix/unistd.cp1"
 'c = 'libc
 'x = 'posix
 using 'engine {
+   include <errno.h> {
+      error-code()'cint @decl("# errno")
+   }
+   io-error(action'char[], code'cint) {
+      message'char[512]
+      format(message, 512, "%s (%s)", action, 'c.strerror(code))
+      fail(message)
+   }
    directory(cm1'bool)'char[] @real-name(gp_directory)
    #path-limit = 4096
    #include-limit = 64
    includes'char[#include-limit][]
    inc-c'u8
    add-include(path'char[]) {
-      if (.inc-c == #include-limit) || (path[0] == ''\0) {
-         fail("Missing include directory or too many include paths")
-      }
+      if path[0] == ''\0 { fail("Missing directory after -I") }
+      if .inc-c == #include-limit { fail("Include directory limit reached (64 including the standard library)") }
       .includes[.inc-c++] = path
    }
    clone(s'char[])'char[] {
@@ -42,16 +49,18 @@ using 'engine {
             }
          }
       }
-      if fd == #nil { fail("Cannot open input file") }
+      if fd == #nil { io-error("Cannot open input file", error-code()) }
       end' = fd.seek(0, #end)
       if (end < 0) || (fd.seek(0, #set) != 0) {
+         code' = error-code()
          fd.close()
-         fail("Cannot seek input file")
+         io-error("Cannot seek input file", code)
       }
       len = 'usz(end)
       if (len > (16 * 1024 * 1024)) || ((len + 128) > room()) {
          fd.close()
-         fail("Input exceeds 16 MiB or the available workspace")
+         if len > (16 * 1024 * 1024) { fail("Input file exceeds the 16 MiB limit") }
+         fail("Insufficient workspace to load this file. Increase workspace_size")
       }
       data'u8[] = reserve(len + 64)
       data[0] = ''\n
@@ -94,15 +103,19 @@ using 'engine {
       location(path, 1, 1)
       tmp'char[#path-limit]
       n' = 'c.strlen(path)
-      if (n == 0) || ((n + 12) >= #path-limit) { fail("Invalid output path") }
+      if n == 0 { fail("Missing output file name") }
+      if (n + 12) >= #path-limit { fail("Output path is too long to create a temporary file") }
       'c.memcpy(tmp, path, n)
       'c.strcpy(&tmp[n], ".tmp.XXXXXX")
       fd' = 'x.mkstemp(tmp)
-      if fd == #nil { fail("Cannot create output file") }
+      if fd == #nil { io-error("Cannot create output file", error-code()) }
       ok' = write-all(fd, data, size) && write-all(fd, extra, extra-size)
-      if (fd.close() != 0) || !ok || ('c.rename(tmp, path) != 0) {
+      code' = error-code()
+      closed' = fd.close()
+      if !ok || (closed != 0) || ('c.rename(tmp, path) != 0) {
+         if ok { code = error-code() }
          'x.unlink(tmp)
-         fail("Cannot publish output file")
+         io-error("Cannot publish output file", code)
       }
    }
    save(path'char[], data'ref, size'usz) { publish(path, data, size, null, 0) }

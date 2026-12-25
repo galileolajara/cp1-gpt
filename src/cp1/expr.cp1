@@ -126,7 +126,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       ok' = false
       switch.value(e, ref, paren, v, ok) expr.type {
          default {
-            'c1.stdout{.ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": value() not implemented for #" expr.type.cp1-name() ''\n}
+            'c1.stdout{"A value is required here. Cannot use expression '" expr.type.cp1-name() "'.\n"}
          }
       }
       return ok
@@ -137,7 +137,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       at' = 'at#nil
       switch.type(expr, at) expr.type {
          default {
-            'c1.stdout{.ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": type() not implemented for #" expr.type.cp1-name() ''\n}
+            'c1.stdout{"Cannot determine the type of expression '" expr.type.cp1-name() "'.\n"}
          }
       }
       return at
@@ -158,7 +158,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          expr.type.wr(w)
          switch.wr(expr, w, header) expr.type {
             default {
-               'c1.stdout{"wr() was not implemented in expression #" expr.type.cp1-name() ''\n}
+               'c1.stdout{"Cannot encode expression '" expr.type.cp1-name() "'.\n"}
                'c.exit(#failure)
             }
          }
@@ -179,7 +179,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
    rd(e'this&, r'rdr) {
       if #debug-rd-wr {
          if r.n1() != 255 {
-            'c1.stdout{"Error reading expr\n"}
+            'c1.stdout{"Invalid expression start in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
             'c.exit(#failure)
          }
@@ -192,14 +192,14 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          e = e-idx
          switch.rd(e-idx, r) type {
             default {
-               'c1.stdout{"rd() was not implemented in expression #" type.cp1-name() ''\n}
+               'c1.stdout{"Unknown expression kind '" type.cp1-name() "' in the parser output. Check the cp1-parse version.\n"}
                'c.exit(#failure)
             }
          }
       }
       if #debug-rd-wr {
          if r.n1() != 255 {
-            'c1.stdout{"Error reading expr\n"}
+            'c1.stdout{"Invalid expression end in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
             'c.exit(#failure)
          }
@@ -207,7 +207,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
    }
    process(e'this)'bool {
       if e == #nil {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Processed a nil expression\n"}
+         'c1.stdout{"Expected an expression, but the parser supplied none.\n"}
          'c.exit(#failure)
          return false
       }
@@ -221,13 +221,15 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       ok' = false
       switch.process(expr, ok) expr.type {
          default {
-            'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": process() not implemented for expression #" expr.type.cp1-name() ''\n}
+            'c1.stdout{"Unsupported expression '" expr.type.cp1-name() "'.\n"}
             'c.exit(#failure)
             return false
          }
       }
       if !ok {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Processing of expression #" expr.type.cp1-name() " failed\n"}
+         if !reported() {
+            'c1.stdout{"Cannot resolve expression '" expr.type.cp1-name() "'.\n"}
+         }
          'c.exit(#failure)
       }
       expr.state = #done
@@ -237,7 +239,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
       expr' = e.ptr()
       switch.write(expr) expr.type {
          default {
-            'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": write() not implemented in expression #" expr.type.cp1-name() ''\n}
+            'c1.stdout{"Cannot generate C for expression '" expr.type.cp1-name() "'.\n"}
          }
       }
    }

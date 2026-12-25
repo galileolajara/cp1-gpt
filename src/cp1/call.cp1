@@ -151,13 +151,12 @@ $     process-meta${proc}(expr'expr, ok'bool&) @case.process() @inline {
 # }
          i' = 0
          if !e.expr-v[i].process() {
-$           'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - " .ctx-end-row ":" .ctx-end-col ": Error in processing the beginning of meta-${proc}\n"}
             return
          }
          e-func'expr-func = e.expr-v[i].ptr()
          f' = e-func.func-idx.ptr()
          if (f.flags & #meta-method) == #0 {
-            'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - " .ctx-end-row ":" .ctx-end-col ": When using " f.decl.name "{...}, there must be a @meta(NAME-PREFIX END-NAME) attribute in the function " f.decl.name ''\n}
+            'c1.stdout{"Function '" f.decl.name "' cannot be called with {...} without a @meta attribute. See the declaration at " f.file '': f.begin-row '': f.begin-col ''\n}
             return
          }
          i++
@@ -167,7 +166,7 @@ $           'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - 
 # if i == 2 {
          if f.meta-method-prefix2 != #nil {
 # }
-         loop arg-num' = 1; arg-c; i++ arg-num++ {
+         loop ; arg-c; i++ {
             e-idx' = e.expr-v[i]
             e-method'expr-method = e-idx.ptr()
 # if i == 1 {
@@ -187,7 +186,6 @@ $              e-method.func-name = f.meta-method-cstr${i}
                e-data2' = e-idx2.ptr()
                val'
                if !e-idx2.value(1, true, val) {
-$                 'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - " .ctx-end-row ":" .ctx-end-col ": Error in processing the argument group #" arg-num " of meta-${proc}\n"}
                   return
                }
                if val.info.array-c > 0 {
@@ -200,7 +198,6 @@ $                 e-method.func-name = f.meta-method-prefix${i}
 $           e-method.func-name = f.meta-method-prefix${i}
 # }
             if !e-idx.process() {
-$              'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - " .ctx-end-row ":" .ctx-end-col ": Error in processing the argument group #" arg-num " of meta-${proc}\n"}
                return
             }
          }
@@ -209,7 +206,6 @@ $              'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col "
             e-last-method'expr-method = e-last.ptr()
 $           e-last-method.func-name = f.meta-method-end${i}
             if !e-last.process() {
-$              'c1.stdout{.ctx-func.file ":" .ctx-begin-row ":" .ctx-begin-col " - " .ctx-end-row ":" .ctx-end-col ": Error in processing the end of meta-${proc}\n"}
                return
             }
          }
@@ -257,7 +253,7 @@ farg-process(e-in-out'expr-i&, ca-ref'i8, ca-value'value, fd-arg'decl-var-data, 
       if vd.type == #nil {
             parent' = fd-arg.type.ptr().parent.ptr()
             if (parent.type == #basic) && (parent.name.basic == #relative) {
-               'c1.stdout{"farg-process without processing farg first\n"}
+               'c1.stdout{"Cannot infer the type of '" vd.name "' from the unresolved parameter type of '" f-name "'. Declare the variable type explicitly.\n"}
                'c.exit(#failure)
             }
             vd.type = fd-arg.type
@@ -302,19 +298,17 @@ farg-process(e-in-out'expr-i&, ca-ref'i8, ca-value'value, fd-arg'decl-var-data, 
    }
    if !e.value(r, false, ca-value) { return false }
    if !compatible(ca-value.type, ca-value.info.star-c + ca-value.type.pointer(), fd-arg.type, fd-arg.type-info.star-c + fd-arg.type.pointer()) {
-      'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for the argument "}
+      'c1.stdbuf{"Type mismatch for argument "}
       if arg-num == -1 {
          'c1.stdbuf{"'this'"}
       } else {
          'c1.stdbuf{''# 'u32(arg-num + 1)}
       }
-      'c1.stdbuf{" of function '" f-name "', must be "}
-      at' = fd-arg.type.ptr()
-      if at.type == #basic {
-         'c1.stdout{at.name.basic.cp1-name() "\n"}
-      } else {
-         'c1.stdout{at.name.id "\n"}
-      }
+      'c1.stdbuf{" of '" f-name "'. Expected "}
+      describe(fd-arg.type, fd-arg.type-info.star-c)
+      'c1.stdbuf{", got "}
+      describe(ca-value.type, ca-value.info.star-c)
+      'c1.stdout{''\n}
       return false
    }
    return true
@@ -323,6 +317,10 @@ using 'expr-i {
    value-func(e'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
       expr'expr-func = e.ptr()
       f' = expr.func-idx.ptr()
+      if f.decl.type == #nil {
+         'c1.stdout{"A value is required here, but '" f.decl.name "' returns no value. See its declaration at " f.file '': f.begin-row '': f.begin-col ''\n}
+         return
+      }
       v.set(ref, paren, f.decl.type, f.decl.type-info)
       if v.ref == 1 {
          v.paren = false
@@ -336,6 +334,10 @@ using 'expr-i {
    value-method(e'this, ref'i32, paren'bool, v'value, ok'bool&) @case.value() @inline {
       expr'expr-method = e.ptr()
       f' = expr.func-idx.ptr()
+      if f.decl.type == #nil {
+         'c1.stdout{"A value is required here, but '" f.decl.name "' returns no value. See its declaration at " f.file '': f.begin-row '': f.begin-col ''\n}
+         return
+      }
       v.set(ref, paren, f.decl.type, f.decl.type-info)
       if v.ref == 1 {
          v.paren = false
@@ -431,12 +433,17 @@ using 'expr-i {
       type-v'at-data[256]
       if e.angle {
          loop i' = 0; group-v[0]; i++ {
-            type-v[i] = e.carg-v[i].expr.type().ptr()
+            t' = e.carg-v[i].expr.type()
+            if t == #nil {
+               'c1.stdout{"Cannot select an overload of '" func-name "'. Argument " i + 1 " provides no value.\n"}
+               return
+            }
+            type-v[i] = t.ptr()
          }
       }
       at-idx' = e.this.type()
       if at-idx == #nil {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot call method " func-name " on a value without a type\n"}
+         'c1.stdout{"Cannot call method '" func-name "' on an expression with no value.\n"}
          return
       }
       at' = at-idx.ptr()
@@ -448,7 +455,7 @@ using 'expr-i {
          method-v = t.method-v
       } else {
          if (&&, at.decl.structt == #nil, at.type == #struct-enum) {
-            'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot call method " func-name " because the type " at.name.id " is not defined\n"}
+            'c1.stdout{"Cannot call method '" func-name "' because '" at.name.id "' is undefined. Import its definition first.\n"}
             return
          }
          if at.def == #struct {
@@ -462,13 +469,11 @@ using 'expr-i {
          }
       }
       found' = -1
-      similar-c' = 'u32(0)
       loop i' = 0; method-c; i++ {
          f-idx' = method-v[i]
          f' = f-idx.ptr()
          if f.decl.name != func-name { continue }
          found = i
-         similar-c++
          if f.group-c != group-c { continue }
          match' = true
          if (f.flags & #var-args) != #0 {
@@ -560,7 +565,6 @@ using 'expr-i {
             ca' = e.carg-v[k]
             if !farg-process(ca.expr, ca.ref, ca.value, f.farg-v[j].decl, f-at, k, f.decl.name) {
                "error:"
-               'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Error in processing method '" func-name "'\n"}
                return
             }
          }
@@ -591,22 +595,11 @@ using 'expr-i {
          ok = true
          return
       }
-      'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot find method " func-name " from type "}
-      if at.type == #basic {
-         'c1.stdbuf{at.name.basic.cp1-name()}
+      if found == -1 {
+         'c1.stdout{"Unknown method '" func-name "' on type '" type-name(at-idx) "'. Check the spelling and imports.\n"}
       } else {
-         'c1.stdbuf{at.name.id}
-      }
-      'c1.stdout{" with " carg-c " argument/s\n"}
-      if found != -1 {
-         'c1.stdout{"But found " similar-c " functions with different no. of argument/s:\n"}
-         loop i' = 0; at.func-c; i++ {
-            f-idx' = at.func-v[i]
-            f' = .func-v[f-idx]
-            if f.decl.name == func-name {
-               'c1.stdout{"- :" func-name " with " f.farg-c " args\n"}
-            }
-         }
+         f' = method-v[found].ptr()
+         call-error(f, carg-c, group-c, at-idx)
       }
    }
    write-func(expr'expr) @case.write() @inline {
@@ -697,7 +690,12 @@ using 'expr-i {
       type-v'at-data[256]
       if e.angle {
          loop i' = 0; group-v[0]; i++ {
-            type-v[i] = e.carg-v[i].expr.type().ptr()
+            t' = e.carg-v[i].expr.type()
+            if t == #nil {
+               'c1.stdout{"Cannot select an overload of '" func-name "'. Argument " i + 1 " provides no value.\n"}
+               return
+            }
+            type-v[i] = t.ptr()
          }
       }
       try-parent' = false
@@ -706,12 +704,15 @@ using 'expr-i {
          try-parent = true
       } else {
          at-idx = at-validate(at-idx, .ctx-func.at, .ctx-func.file, .ctx-begin-row, .ctx-begin-col)
+         if at-idx == #nil { return }
          e.at = at-idx
       }
+      candidate' = 'func#nil
       loop {
          at' = at-idx.ptr()
          loop f-idx' = first-function(at-idx, func-name); f-idx != #nil; f-idx = f-idx.ptr().overload-next {
             f' = f-idx.ptr()
+            if candidate == #nil { candidate = f-idx }
             if f.group-c != group-c { continue }
             match' = true
             if (f.flags & #var-args) != #0 {
@@ -780,7 +781,12 @@ using 'expr-i {
          if at-idx == #root { break }
          at-idx = at.parent
       }
-      'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Cannot find function " func-name " with " carg-c " argument/s\n"}
+      if candidate == #nil {
+         'c1.stdout{"Unknown function '" func-name "'. Check the spelling, namespace and imports.\n"}
+      } else {
+         f' = candidate.ptr()
+         call-error(f, carg-c, group-c, #nil)
+      }
    }
    process-case-func(expr'expr, f-idx'func)'bool @inline {
       e'expr-func = expr

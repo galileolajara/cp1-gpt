@@ -21,7 +21,7 @@ using 'engine {
       .result-len = 0
    }
    global(i'u32, size'u32) @process @real-name(cp1_meta_global) {
-      if i >= 65536 { fail("Too many template globals") }
+      if i >= 65536 { fail("Template exceeds the limit of 65536 global variables") }
       .globals[i] = alloc(size)
       .global-c = i + 1
    }

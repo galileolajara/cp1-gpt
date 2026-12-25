@@ -151,6 +151,10 @@ using 'expr-i {
       e'expr-math = expr
       "again:"
       left-type' = e.left.type()
+      if left-type == #nil {
+         'c1.stdout{"The left operand of this arithmetic expression has no value. Check the return type of the expression.\n"}
+         return
+      }
       left-type-ptr' = left-type.ptr()
       e.right.try-deduce(left-type)
       if left-type-ptr.def == #enum {
@@ -280,7 +284,7 @@ using 'expr-i {
          return
       }
       if !compatible(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), e.right-val.type, e.right-val.info.star-c + e.right-val.type.pointer()) {
-         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for the left and right operands of the operator '"}
+         'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
 
          switch e.type {
             case #add { 'c1.stdbuf{"+"} }
@@ -294,7 +298,7 @@ using 'expr-i {
             case #or { 'c1.stdbuf{"|"} }
             case #xor { 'c1.stdbuf{"^"} }
          }
-         'c1.stdout{"'\n"}
+         operand-error(e.left-val, e.right-val)
          'c.exit(#failure)
          return
       }
@@ -303,7 +307,7 @@ using 'expr-i {
          item.expr.try-deduce(e.left-val.type)
          if !item.expr.value(1, true, item.val) { return }
          if !compatible(e.left-val.type, e.left-val.info.star-c + e.left-val.type.pointer(), item.val.type, item.val.info.star-c + item.val.type.pointer()) {
-            'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for the left and right operands of the operator '"}
+            'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type mismatch for '"}
 
             switch e.type {
                case #add { 'c1.stdbuf{"+"} }
@@ -317,7 +321,7 @@ using 'expr-i {
                case #or { 'c1.stdbuf{"|"} }
                case #xor { 'c1.stdbuf{"^"} }
             }
-            'c1.stdout{"'\n"}
+            operand-error(e.left-val, item.val)
             'c.exit(#failure)
             return
          }

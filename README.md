@@ -96,8 +96,11 @@ int main(void) {
 - Zero-initialize the context. A null context reports errors to stderr.
   Otherwise inspect `diagnostic` before the next call. Diagnostics include
   a path, line and column, a source excerpt when available, and template
-  expansion notes. Generated code has a virtual filename. Some failures
-  still supply only the current position or an internal failure site.
+  expansion notes. CP1 semantic errors usually mark the start of the
+  enclosing statement or condition. CM1 preprocessing errors mark the
+  source line, including errors inside headers. Generated code has a
+  virtual filename. An internal failure can still report only the current
+  position and the compiler location that detected it.
 - Calls are synchronous. Reuse them sequentially. CM1 and the generated
   lexers retain shared storage. Overlapping public calls return `CP1_BUSY`
   without changing the active job. Normal completion returns `CP1_OK`,
@@ -156,8 +159,11 @@ A large source may need a larger workspace before reaching those limits.
 embedded host. Tests cover overloaded calls, operator chains, import graphs,
 nested and mixed templates, 64 native expansions twice in one process, CM1
 constants and scopes, large struct tables, malformed inputs and recovery after
-errors. [tests/session.cp1](tests/session.cp1) exercises all three APIs for
-24 rounds. [tests/images.sha256](tests/images.sha256) records the two reference
+errors. Diagnostic tests check source locations, excerpts, operator spellings,
+expected and actual types, and the absence of duplicate errors. The
+[missing branch test](tests/errors/missing-branch.cp1) also checks that adding
+the suggested overload produces a working program.
+[tests/session.cp1](tests/session.cp1) exercises all three APIs for 24 rounds. [tests/images.sha256](tests/images.sha256) records the two reference
 parser images for each of the original 11 feature cases. The test checks the
 digest of every generated image without running a second parser.
 

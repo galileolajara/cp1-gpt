@@ -170,7 +170,7 @@ using 'cp1 {
          } else {
             loop line.pos < r.pos {
                if line.p1[0] == ''\t {
-                  'c1.stdout{in-path '': row '': col ": Error, use of tabs is discouraged, please use spaces instead\n"}
+                  'c1.stdout{in-path '': row '': col ": Tabs are not allowed in CP1 source. Replace the tab with spaces.\n"}
                   'c.exit(#failure)
                } elif (line.p1[0] == ''/) && (line.p1[1] == ''/) {
                   if line.p1[2] != ''  {
@@ -327,7 +327,7 @@ using 'cp1 {
             }
 
             if line.pos != r.pos {
-               'c1.stdout{row ": line.pos(" line.pos ") != r.pos(" r.pos "): " start-line.char, r.pos - start-line.pos "\n"}
+               'c1.stdout{in-path '': row '': col ": Cannot determine the end of this source line. Check for unmatched quotes and invalid escapes.\n"}
                'c.exit(#failure)
             }
             "proceed:"

@@ -2215,7 +2215,8 @@ static void yyStackOverflow(yyParser *yypParser){
    /* Here code is inserted which will execute if the parser
    ** stack every overflows */
 /******** Begin %stack_overflow code ******************************************/
- gp_fail("Parser stack exhausted"); 
+
+   gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
 /******** End %stack_overflow code ********************************************/
    cm1ParseARG_STORE /* Suppress warning about unused %extra_argument var */
    cm1ParseCTX_STORE
@@ -3722,7 +3723,8 @@ static void yy_parse_failed(
   /* Here code is inserted which will be executed whenever the
   ** parser fails */
 /************ Begin %parse_failure code ***************************************/
- gp_fail("Incomplete input"); 
+
+   gp_fail("Incomplete input. Check for an unfinished declaration or unclosed delimiter.");
 /************ End %parse_failure code *****************************************/
   cm1ParseARG_STORE /* Suppress warning about unused %extra_argument variable */
   cm1ParseCTX_STORE

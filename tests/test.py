@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -34,6 +35,8 @@ class Programs(unittest.TestCase):
         (self.work/'subdir').mkdir()
         (self.work/'twice.c').write_text('int twice(int v) { return v*2; }\n')
         (self.work/'twice.cfg').write_text('CM1\ntwice\n')
+        (self.work/'pointer.c').write_text('int twice(int v) {\n int *p; p += v; return v; }\n')
+        (self.work/'directive.c').write_text('\n#ifdef UNKNOWN\n')
         (self.work/'invalid.c').write_text('int twice(int v) {\n int a[1/0]; return v; }\n')
         (self.work/'broken.c').write_text('int twice(int v) {\n   return v + ;\n}\n')
 
@@ -91,6 +94,9 @@ class Programs(unittest.TestCase):
                 self.assertIn(name+'.cp1:'+where, log)
                 self.assertIn(reason, log)
                 self.assertIn('error:', log)
+                if name == 'js-error':
+                    self.assertIn('JavaScript exception', log)
+                    self.assertNotIn('JavaScript template failed', log)
                 if name not in ('syntax','unknown','type-error'):
                     self.assertIn('expanding template', log)
                 else:
@@ -99,6 +105,132 @@ class Programs(unittest.TestCase):
         for args in (['-c'], ['-I'], ['-D'], ['-z', 'value'], ['-c', 'keep.c', 'absent.cp1']):
             self.assertIn('error:', self.invoke(BIN/'cp1-compile', *args, status=1))
         self.assertFalse(list(self.work.glob('*.tmp.*')))
+
+    def check_error(self, log, path, row, *details):
+        self.assertRegex(log, rf'^{re.escape(path)}:{row}:[1-9][0-9]*: error: ')
+        self.assertEqual(log.count(': error: '), 1, log)
+        self.assertNotRegex(log, r'(?i)error \d+|not (yet )?implemented|processing of |#space-|internal error')
+        for detail in details:
+            self.assertIn(detail, log)
+        lines = log.splitlines()
+        self.assertIn((self.work/path).read_text().splitlines()[row-1].strip(), lines[1])
+        self.assertEqual(lines[2].strip(), '^')
+
+    def test_overloaded_branch_diagnostics(self):
+        source = self.work/'missing-branch.cp1'
+        original = source.read_text()
+        for branch, col in [('elif v', 9), ('else', 4)]:
+            with self.subTest(branch=branch):
+                source.write_text(original.replace('elif v', branch))
+                log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', source.name, status=1)
+                self.check_error(log, source.name, 7, f':7:{col}:', branch.split()[0],
+                                 "enum 'flag'", '@overload-if-else', '@overload-if-begin')
+        # Verify the example declaration in the diagnostic really fixes the source.
+        fix = "otherwise(branch'bool) @overload-if-else { }"
+        self.assertIn(fix, log)
+        source.write_text(original.replace('   begin(', '   '+fix+'\n   begin('))
+        self.compile(source.name)
+        source.write_text(original.replace(", branch'bool", ""))
+        log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', source.name, status=1)
+        self.check_error(log, source.name, 2, '@overload-if-begin', "2 parameters including 'this'")
+
+    def test_cp1_error_details(self):
+        source = self.work/'detail.cp1'
+        for body, row, details in (
+            ('break', 3, ("'break'", 'inside a loop')),
+            ('if true {\n      continue\n   }', 4, ("'continue'", 'inside a loop')),
+            ('if 3 { return 0 }', 3, ("'if'", 'bool', 'i32')),
+            ('if false { return 0 }\n   elif 3 { return 2 }', 4, ("'elif'", 'bool', 'i32')),
+            ('if true {\n      return missing()\n   }', 4, ("Unknown function 'missing'", 'imports')),
+            ('return sink()', 3, ("'sink' returns no value", "declaration at detail.cp1:1:")),
+            ('if sink() == 2 { return 1 }', 3, ('left operand', 'comparison', 'no value')),
+            ('return add(false)', 3, ("argument #1 of 'add'", 'Expected i32, got bool')),
+            ('return add(1, 2)', 3, ('Supplied 2 arguments', 'detail.cp1:1:1 expects 1')),
+            ("x'char[] = \"abc\"\n   if x == 45 { return 1 }", 4, ("'=='", 'char[]', 'i32')),
+            ("x'unknown = 1", 3, ("Unknown type 'unknown'", 'imports')),
+            ("x'i32. = 1", 3, ("Remove '.' from i32",)),
+            ("x'i32 = 1\n   return x.bad", 4, ("'.bad'", 'i32', 'struct or union')),
+            ('return 2147483648', 3, ('i32', '2147483647', "'u'")),
+            ('return', 3, ("'main'", 'return a value', 'cint')),
+            ('return +', 3, ("unexpected '+'", "expected '}'")),
+        ):
+            with self.subTest(body=body):
+                end = '' if body.splitlines()[-1].strip().startswith('return') else '\n   return 0'
+                source.write_text("add(x'i32)'i32 { return x } sink() { }\nmain()'cint {\n   " + body + end + "\n}\n")
+                log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', source.name, status=1)
+                self.check_error(log, source.name, row, *details)
+        source.write_text("struct 'p[x'i32, y'i32]\nmain()'cint {\n   pt'p.\n   return pt.z\n}\n")
+        log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', source.name, status=1)
+        self.check_error(log, source.name, 4, "Type 'p'", "field 'z'", 'Available fields: x, y')
+
+    def test_cm1_error_details(self):
+        source = self.work/'source with spaces.c'
+        for body, details in (
+            ('int *p; p += v; return v;', ("'+='", 'int32_t*', "Use '='")),
+            ('int *p; p = v; return v;', ('assignment', 'Expected int32_t*, got int32_t')),
+            ('return *v;', ("'*' requires a pointer", 'int32_t')),
+            ('return v % 2.5;', ("'%'", 'integer operands', 'int32_t and double')),
+            ('return;', ("'twice'", 'return a value', 'int32_t')),
+            ('return + ;', ("unexpected ';'", 'expected an identifier')),
+            ('struct S s; return s.bad;', ("struct S has no member 'bad'", 'Available members: x')),
+            ('struct S *s; return s.x;', ('struct S*', "Use '->x'")),
+            ('struct S s; return s->x;', ('struct S', "Use '.x'")),
+            ('struct S **p; return p->x;', ('struct S**', 'Dereference', "'->x'")),
+            ('struct S **p; p->x = v; return 1;', ('struct S**', 'Dereference')),
+            ('struct S **p; p->x++; return 1;', ('struct S**', 'Dereference')),
+            ('struct S **p; int *q = &p->x; return 1;', ('struct S**', 'Dereference')),
+            ('return helper(v);', ("argument 1 of 'helper'", 'Expected int32_t*, got int32_t')),
+        ):
+            with self.subTest(body=body):
+                source.write_text('struct S { int x; };\nint helper(int *p) { return 0; }\n'
+                                  'int twice(int v) {\n   ' + body + '\n}\n')
+                log = self.invoke(BIN/'cm1', source.name, 'twice.cfg', 'out.c', 'out.cm1', status=1)
+                self.check_error(log, source.name, 4, *details)
+
+    def test_cm1_header_and_preprocessor_errors(self):
+        source = self.work/'twice.c'
+        header = self.work/'subdir'/'bad header.h'
+        source.write_text('#include "subdir/bad header.h"\n')
+        for code, row, details in (
+            ('int twice(int v) { return + ; }', 2, ("unexpected ';'",)),
+            ('#include "absent.h"', 2, ('absent.h', 'not found')),
+            ('#include <broken', 2, ('Unterminated', '#include')),
+            ('#define F(x,x) x', 2, ("Duplicate macro parameter 'x'",)),
+            ('#define F(x) x\nint x = F(1,2);', 3, ("Macro 'F' expects 1 argument, got 2",)),
+            ('#ifdef F\nint x;', 2, ('Unterminated conditional', '#endif')),
+            ('#else', 2, ('#else', 'matching #if')),
+            ('#if (1 + )\n#endif', 2, ('Invalid #if',)),
+            ('#error unsupported platform', 2, ('#error unsupported platform',)),
+            ('/* comment\nnot closed', 2, ('Unterminated block comment', '*/')),
+            ('char *p = "abc;', 2, ('Unterminated string literal',)),
+        ):
+            with self.subTest(code=code):
+                header.write_text('\n' + code + '\n')
+                log = self.invoke(BIN/'cm1', source.name, 'twice.cfg', 'out.c', 'out.cm1', status=1)
+                self.check_error(log, 'subdir/bad header.h', row, *details)
+
+    def test_cp1_capacity_errors(self):
+        cases = [
+            ('call', '   f(' + ', '.join(['1']*65) + ')\n', 'Too many call arguments (limit 64)'),
+            ('loop', '   loop 1 {\n'*65 + '   }\n'*65, '64 nested loops'),
+            ('if', '   if true {\n'*257 + '   }\n'*257, "256 nested 'if'"),
+            ('switch', '   switch 1 {\n   case 1 {\n'*65 + '   }\n   }\n'*65, "64 nested 'switch'"),
+        ]
+        for name, body, message in cases:
+            with self.subTest(kind=name):
+                file = self.work/'nested.cp1'
+                file.write_text("main()'cint {\n" + body + "   return 0\n}\n")
+                log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', file.name, status=1)
+                row = {'call': 2, 'loop': 66, 'if': 258, 'switch': 130}[name]
+                self.check_error(log, file.name, row, message)
+
+    def test_option_diagnostics(self):
+        for flag, reason in [('-z', 'Unknown compiler option'), ('-c', 'Missing value')]:
+            log = self.invoke(BIN/'cp1-compile', flag, status=1)
+            self.assertIn(reason, log)
+            self.assertIn(flag, log)
+        log = self.invoke(BIN/'cm1', 'twice.c', 'twice.cfg', 'bad.c', 'bad.cm1', '-I', status=1)
+        self.assertIn("<arguments>:1:1: error: Missing value for option '-I'", log)
 
     def test_cm1(self):
         (self.work/'include').mkdir()

@@ -39,9 +39,13 @@ using 'expr-i {
          return
       }
       if e.type == #nil {
+         if e.val.type == #nil {
+            'c1.stdout{"A conversion to the base type needs an enum value. This expression returns no value.\n"}
+            return
+         }
          at' = e.val.type.ptr()
          if at.def != #enum {
-            'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Operator ':base' was used but the type of expression was not an enum\n"}
+            'c1.stdout{"A conversion to the base type needs an enum, got " type-name(e.val.type) ".\n"}
             return
          }
          e.type = at.decl.enumm.ptr().base-type
@@ -54,7 +58,7 @@ using 'expr-i {
          at' = e.type.ptr()
          if at.type == #basic {
          } elif at.def == #undefined {
-            'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Type '" at.name.id "' was not found\n"}
+            'c1.stdout{"Cannot convert to undefined type '" at.name.id "'. Check the spelling and imports.\n"}
             return
          }
          e.type.output(.ctx-func.file, .ctx-begin-row, .ctx-begin-col)

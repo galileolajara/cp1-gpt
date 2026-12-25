@@ -69,8 +69,21 @@ static int eval(JSContext *ctx, const char *source, size_t len,
       JSValue error = JS_GetException(ctx);
       const char *message = JS_ToCString(ctx, error);
       if (message) {
+         gp_record("JavaScript exception: ", sizeof "JavaScript exception: " - 1);
          gp_record(message, strlen(message));
          JS_FreeCString(ctx, message);
+      }
+      if (JS_IsError(ctx, error)) {
+         JSValue stack = JS_GetPropertyStr(ctx, error, "stack");
+         if (JS_IsString(stack)) {
+            const char *frames = JS_ToCString(ctx, stack);
+            if (frames) {
+               gp_record("\n", 1);
+               gp_record(frames, strlen(frames));
+               JS_FreeCString(ctx, frames);
+            }
+         }
+         JS_FreeValue(ctx, stack);
       }
       JS_FreeValue(ctx, error);
    }
@@ -86,7 +99,7 @@ int cp1_qjs(char *path, const char *source, size_t len) {
       "globalThis.std = std; globalThis.os = os;\n";
    JSRuntime *rt = JS_NewRuntime();
    if (!rt) {
-      fprintf(stderr, "Cannot allocate QuickJS runtime\n");
+      gp_record("Cannot allocate QuickJS runtime", sizeof "Cannot allocate QuickJS runtime" - 1);
       return 1;
    }
    js_std_set_worker_new_context_func(new_context);
@@ -109,8 +122,11 @@ int cp1_qjs(char *path, const char *source, size_t len) {
          JSValue value = JS_GetPropertyStr(ctx, global, "__cp1_result");
          size_t size;
          const char *text = JS_ToCStringLen(ctx, &size, value);
-         if (!text || !JS_IsString(value)) failed = 1;
-         else if (size + 64 > gp_room()) {
+         if (!text || !JS_IsString(value)) {
+            const char *reason = "Expected the JavaScript template to produce a string";
+            gp_record(reason, strlen(reason));
+            failed = 1;
+         } else if (size + 64 > gp_room()) {
             gp_record("JavaScript result exceeds workspace", 35);
             failed = 1;
          } else gp_js_result((char *)text, size);
@@ -119,7 +135,7 @@ int cp1_qjs(char *path, const char *source, size_t len) {
          JS_FreeValue(ctx, global);
       }
    } else {
-      fprintf(stderr, "Cannot allocate QuickJS context\n");
+      gp_record("Cannot allocate QuickJS context", sizeof "Cannot allocate QuickJS context" - 1);
    }
    js_std_free_handlers(rt);
    if (ctx) JS_FreeContext(ctx);

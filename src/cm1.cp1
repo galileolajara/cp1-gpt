@@ -246,6 +246,7 @@ parse(in-path'char @const[]) {
    loop {
       tok.i32.row = next-row
       tok.i32.col = next-col
+      update-position(next-row, next-col)
       t' = lex.scan()
       // lex-start'char[] = lex.start
       if true {
@@ -309,7 +310,7 @@ parse(in-path'char @const[]) {
             }
             if r1.p1[0] != ''  {
                "line_number_error:;"
-               'c1.stdout{"Error in reading the syntax of line info\n"}
+               'c1.stdout{"Invalid line marker. Expected a line number and a quoted file name after '#'.\n"}
                'c.exit(#failure)
             }
             r1.pos++
@@ -328,7 +329,7 @@ parse(in-path'char @const[]) {
                r2.pos++
             }
             r2.p1[0] = ''\0
-            // path-len'u32 = r2.pos - r1.pos
+            update-source(path, num, 1)
             .input-path = path
             tok.id.path = path
             next-row = num - 1
@@ -645,7 +646,7 @@ stmt-alloc(size'usz, type'stmt-type, li'line-info)'ref {
    r.ref = .cm1-data-mem
    r.pos += .cm1-data-pos
    if (size + 7) > ((32 * 1024 * 1024) - .cm1-data-pos) {
-      'c1.stdout{"CM1 function exceeds the 32 MiB syntax tree limit\n"}
+      'c1.stdout{li ": CM1 function exceeds the 32 MiB syntax tree limit\n"}
       'c.exit(#failure)
    }
    .cm1-data-pos += (size + 7) & (0xffffffff ^ 7) // Align to 8 bytes
@@ -661,7 +662,7 @@ decl-ptr-v'ref[#decl-limit]
 decl-c'u32
 new-decl()'u32 {
    if .decl-c >= #decl-limit {
-      'c1.stdout{"Too many declarations in this translation unit\n"}
+      'c1.stdout{"Too many declarations in this translation unit (limit " #decl-limit ")\n"}
       'c.exit(#failure)
    }
    return .decl-c++
@@ -675,7 +676,7 @@ enum-slot'u32[#id-limit]
 global-slot'u32[#id-limit]
 new-type()'type {
    if .type-c >= #type-limit {
-      'c1.stdout{"Too many types in one translation unit\n"}
+      'c1.stdout{"Too many types in one translation unit (limit " #type-limit ")\n"}
       'c.exit(#failure)
    }
    return .type-v[.type-c++]
@@ -689,11 +690,11 @@ gvar-v'gvar.[#gvar-limit]
 gvar-c'u32
 gvar-decl(type'type, stars'stars, extern'bool, name'id, array-dims'u32[], array-dim-c'u32, li'line-info) @process @real-name(cm1_act_gvar_decl) {
    "#ifdef __EMSCRIPTEN__"
-   'c1.stdout{li ": Global variables are not supported yet in web builds but works on builds for Linux, FreeBSD, Windows, Android, macOS and iOS.\n"}
+   'c1.stdout{li ": CM1 web builds do not support global variables. Move this declaration into a function.\n"}
    'c.exit(#failure)
    "#endif"
    if .gvar-c >= #gvar-limit {
-      'c1.stdout{li ": Too many global variables\n"}
+      'c1.stdout{li ": Too many global variables (limit " #gvar-limit ")\n"}
       'c.exit(#failure)
    }
    gvar' = .gvar-v[.gvar-c++]
@@ -740,7 +741,7 @@ field-max-size'u32
 field-max-align'u32
 field(type'type, stars'stars, name'id, array-dims'u32[], array-dim-c'u32, li'line-info) {
    if .field-c >= #field-limit {
-      'c1.stdout{li ": Too many fields in one struct or union\n"}
+      'c1.stdout{li ": Too many fields in one struct or union (limit " #field-limit ")\n"}
       'c.exit(#failure)
    }
    field' = .field-v[.field-c++]
@@ -815,7 +816,7 @@ aggregate-end() @process @real-name(cm1_act_aggregate_end) {
    type' = .current-type
    // Keep the cursor in elements, just like the array subscript.
    if field-c > (#field-mem-limit - .field-mem-c) {
-      'c1.stdout{"Too many aggregate fields in this translation unit\n"}
+      'c1.stdout{"Too many aggregate fields in this translation unit (limit " #field-mem-limit ")\n"}
       'c.exit(#failure)
    }
    field-v'field.[] = &.field-mem-v[.field-mem-c]
@@ -888,7 +889,7 @@ enum-member(name'id, explicit-value'i64, explicit'bool, li'line-info) @process @
       'c.exit(#failure)
    }
    if .enum-member-c == #enum-member-limit {
-      'c1.stdout{li ": Too many enumerators\n"}
+      'c1.stdout{li ": Too many enumerators (limit " #enum-member-limit ")\n"}
       'c.exit(#failure)
    }
    member' = .enum-member-v[.enum-member-c++]
@@ -1228,6 +1229,10 @@ bc-scalar-to-bool(type'type, stars'stars) {
 }
 scalar-convert-assignment(src-type'type, src-stars'stars, src-null'bool,
    des-type'type, des-stars'stars, li'line-info) {
+      convert-value(src-type, src-stars, src-null, des-type, des-stars, li, null, -1)
+   }
+   convert-value(src-type'type, src-stars'stars, src-null'bool,
+      des-type'type, des-stars'stars, li'line-info, func'func, index'i32) {
    if (&&, src-stars == #0, des-stars == #0) {
       if (&&, src-type.is-arithmetic(), des-type.is-arithmetic()) {
          bc-number-convert(src-type, des-type)
@@ -1244,13 +1249,19 @@ scalar-convert-assignment(src-type'type, src-stars'stars, src-null'bool,
       return
    }
    if (||, src-type != des-type, src-stars != des-stars) {
-      'c1.stdout{li ": Type mismatch\n"}
-      'c.exit(#failure)
+      if func == null {
+         mismatch(li, "assignment", des-type, des-stars, src-type, src-stars)
+      } elif index < 0 {
+         'c1.stdbuf{li ": Type mismatch in return value of '" func.name "'. Expected "}
+      } else {
+         'c1.stdbuf{li ": Type mismatch in argument " index + 1 " of '" func.name "' declared at " func.info ". Expected "}
+      }
+      expected-type(des-type, des-stars, src-type, src-stars)
    }
 }
 bc-arithmetic-compound(op'assign-op, lhs-type'type, rhs-type'type, li'line-info) {
    if (||, !lhs-type.is-arithmetic(), !rhs-type.is-arithmetic()) {
-      'c1.stdout{li ": Compound assignment requires arithmetic operands\n"}
+      'c1.stdout{li ": Operator '" assignment-symbol(op) "' requires arithmetic operands, got " lhs-type.kind " and " rhs-type.kind ".\n"}
       'c.exit(#failure)
    }
    if (||, lhs-type.is-floating(), rhs-type.is-floating()) {
@@ -1261,7 +1272,7 @@ bc-arithmetic-compound(op'assign-op, lhs-type'type, rhs-type'type, li'line-info)
          case #mul { bc-float-binary(#mul, lhs-type, rhs-type, result-type) }
          case #div { bc-float-binary(#div, lhs-type, rhs-type, result-type) }
          default {
-            'c1.stdout{li ": This compound operator requires integer operands\n"}
+            'c1.stdout{li ": Operator '" assignment-symbol(op) "' requires integer operands, got " lhs-type.kind " and " rhs-type.kind ".\n"}
             'c.exit(#failure)
          }
       }
@@ -1374,7 +1385,7 @@ type-storage-align(type'type, stars'stars, li'line-info)'u32 {
 }
 array-decl(type'type, stars'stars, array-dims'u32[], array-dim-c'u32, li'line-info, out-start'u32&, out-size'u32&) {
    if array-dim-c > (#array-dim-limit - .array-dim-count) {
-      'c1.stdout{li ": Too many array dimensions\n"}
+      'c1.stdout{li ": Too many array dimensions (limit " #array-dim-limit ")\n"}
       'c.exit(#failure)
    }
    out-start = .array-dim-count
@@ -1573,7 +1584,7 @@ cm1-string-intern-candidate(start'u32, pos'u32, li'line-info, out-len'u32&)'u32 
       }
    }
    if .cm1-string-count == #string-limit {
-      'c1.stdout{li ": Too many unique string literals\n"}
+      'c1.stdout{li ": Too many unique string literals (limit " #string-limit ")\n"}
       'c.exit(#failure)
    }
    .cm1-bytecode.str[pos++] = ''\0
@@ -1862,6 +1873,7 @@ clear-memory() {
    .cm1-string-pos = 0
    .cm1-string-count = 0
 }
+update-source(path'char @const[], row'u32, col'u32) @no-decl(gp_location)
 update-position(row'u32, col'u32) @real-name(gp_position)
 syntax-error(token'char[], bad'u32, expected'char[][], count'u32) @real-name(gp_syntax)
 // One frontend supplies standalone bindings and CP1's template VM.
@@ -2306,13 +2318,13 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
          func' = .func-v[i]
          if !func.cm1 { continue }
          if func.code == null {
-            'c1.stdout{func.info ": The function '" func.name "' has no code.\n"}
+            'c1.stdout{func.info ": Function '" func.name "' is selected for CM1 bytecode but has no definition. Provide a function body or configure it as a C function.\n"}
             i++
             loop ; i < .func-c; i++ {
                func = .func-v[i]
                if !func.cm1 { continue }
                if func.code != null { continue }
-               'c1.stdout{func.info ": The function '" func.name "' has no code.\n"}
+               'c1.stdout{func.info ": Function '" func.name "' is selected for CM1 bytecode but has no definition. Provide a function body or configure it as a C function.\n"}
             }
             'c.exit(#failure)
          }
@@ -2346,7 +2358,7 @@ using 'libcp1 {
          }
       }
       f-reserve<id'cm1'stars>(fmt'this, f'f-cstr) {
-         stars' = "************************************************************************"
+         stars' = "***************************************************************************************************************************************************************************************************************************************************************"
          fmt.f-reserve-arr<stars>('base(id), f)
       }
       f-reserve<op'cm1'op>(fmt'this, f'f-cstr) {

@@ -43,21 +43,21 @@ using 'expr-i {
       e'expr-fvar = expr
       type-i' = e.expr.type()
       if type-i == #nil {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col " Cannot get member '." e.member "' from an expression of unknown type\n"}
+         'c1.stdout{"Cannot access '." e.member "' on an expression with no known type.\n"}
          return
       }
       type' = type-i.ptr()
       if type.def != #struct {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col " Cannot get member '." e.member "' because the type is not a struct or union\n"}
+         'c1.stdout{"Cannot access '." e.member "' on " type-name(type-i) ". Field access requires a struct or union.\n"}
          return
       }
       if !e.expr.value(1 - type-i.pointer(), true, e.val) { return }
       if e.val.info.array-c > 0 {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col " Cannot get member '." e.member "' because the expression is an array(" e.val.info.array-c ")\n"}
+         'c1.stdout{"Index the array before accessing '." e.member "'. Remaining dimensions: " e.val.info.array-c ".\n"}
          return
       }
       if type.decl.structt == #nil {
-         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col " Cannot get member '." e.member "' because the type '/" type.name.id "' was not defined\n"}
+         'c1.stdout{"Cannot access '." e.member "' because '" type.name.id "' has no definition. Import its definition first.\n"}
          return
       }
       struct-i' = type.decl.structt
@@ -71,7 +71,16 @@ using 'expr-i {
             return
          }
       }
-      'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col " Cannot find member named '." e.member "' from type '/" type.name.id "'\n"}
+      'c1.stdbuf{"Type '" type.name.id "' has no field '" e.member "'."}
+      if structt.fvar-c != 0 {
+         'c1.stdbuf{" Available fields: "}
+         loop i' = 0; structt.fvar-c; i++ {
+            if i == 5 { 'c1.stdbuf{", ..."} break }
+            if i != 0 { 'c1.stdbuf{", "} }
+            'c1.stdbuf{structt.fvar-v[i].decl.name}
+         }
+      }
+      'c1.stdout{''\n}
    }
 }
 

@@ -29,12 +29,18 @@ main()'cint {
       if !check(ctx, cp1-parse(ctx, "syntax.cp1", "bad.cp1-b"), 1, "syntax.cp1:2:11:") { return 2 }
       if cp1-parse(ctx, "integers.cp1", "session.cp1-b") != 0 { return 3 }
       if ctx.diagnostic[0] != ''\0 { return 4 }
+      cp[2] = "missing-branch.cp1"
+      if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing-branch.cp1:7:9: error: 'elif'") { return 13 }
       cp[2] = "cm1-error.cp1"
       if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing_symbol") { return 5 }
       cm1[0] = "broken.c"
       if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "broken.c:2:") { return 6 }
       cm1[0] = "invalid.c"
       if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "invalid.c:2:") { return 12 }
+      cm1[0] = "directive.c"
+      if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "directive.c:2:1: error: Unterminated conditional") { return 14 }
+      cm1[0] = "pointer.c"
+      if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "CM1 does not support '+=' on int32_t*") { return 15 }
       cm1[0] = "twice.c"
       if cm1-compile(ctx, 4, cm1) != 0 { return 7 }
       cp[2] = "js-error.cp1"

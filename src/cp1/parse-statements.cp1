@@ -6,7 +6,7 @@ stmt-break(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @proce
    quick-alloc-one(s)
    stmt-push(s.base, begin-row, begin-col, end-row, end-col, #break)
    if .nest-stack-c <= 0 {
-      'c1.stdout{.input-path '': begin-row '': begin-col ": Cannot have a break because it:S not inside a loop\n"}
+      'c1.stdout{.input-path '': begin-row '': begin-col ": 'break' can only be used inside a loop.\n"}
       'c.exit(#failure)
    }
    s.nest = .nest-stack-c - 1
@@ -17,7 +17,7 @@ stmt-continue(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @pr
    quick-alloc-one(s)
    stmt-push(s.base, begin-row, begin-col, end-row, end-col, #continue)
    if .nest-stack-c <= 0 {
-      'c1.stdout{.input-path '': begin-row '': begin-col ": Cannot have a continue because it:S not inside a loop\n"}
+      'c1.stdout{.input-path '': begin-row '': begin-col ": 'continue' can only be used inside a loop.\n"}
       'c.exit(#failure)
    }
    s.nest = .nest-stack-c - 1
@@ -47,10 +47,10 @@ stmt-elif-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u3
    stmt-space-begin()
 }
 
-stmt-else-set() @process @real-name(cp1_act_stmt_else_set) {
+stmt-else-set(row'u32, col'u32) @process @real-name(cp1_act_stmt_else_set) {
    s'stmt-if-else
    quick-alloc-one(s)
-   stmt-push(s.base, 0, 0, 0, 0, #if-else)
+   stmt-push(s.base, row, col, row, col + 3, #if-else)
    stmt-space-begin()
 }
 
@@ -81,6 +81,10 @@ stmt-loop-begin() @process @real-name(cp1_act_stmt_loop_begin) {
 stmt-loop-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, continu'stmt-space) @process @real-name(cp1_act_stmt_loop_set) {
    s'stmt-loop
    quick-alloc-one(s)
+   if .nest-stack-c >= #loop-limit {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": More than " #loop-limit " nested loops. Move the inner loops into a function.\n"}
+      'c.exit(#failure)
+   }
    .nest-stack-id-v[.nest-stack-c] = .nest-id++
    .nest-stack-ptr-v[.nest-stack-c].do = s
    .nest-stack-c++

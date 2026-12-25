@@ -64,7 +64,7 @@ using 'expr-i {
       switch e.type {
          case #not {
             if e.val.type != basic-type(#bool) {
-               'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Error, the expression used for '!' operator is not a boolean type\n"}
+               'c1.stdout{"Operator '!' requires bool, got " type-name(e.val.type) ".\n"}
                return
             }
          }

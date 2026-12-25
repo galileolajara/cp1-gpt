@@ -40,12 +40,14 @@ using 'stmt {
                return
             }
          } else {
-            'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": return statement must have a value\n"}
+            'c1.stdbuf{"Function '" .ctx-func.decl.name "' must return a value of type "}
+            describe(.ctx-func.decl.type, .ctx-func.decl.type-info.star-c)
+            'c1.stdout{''\n}
             return
          }
       } else {
          if s.expr != #nil {
-            'c1.stdbuf{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": return statement must not have a value\n"}
+            'c1.stdout{"Function '" .ctx-func.decl.name "' has no return type. Use a bare 'return' or declare a return type.\n"}
             return
          }
       }

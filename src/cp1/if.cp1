@@ -1,3 +1,4 @@
+'c = 'libc
 'c1 = 'libcp1
 using 'cp1 {
 using 'stmt-space {
@@ -5,14 +6,19 @@ using 'stmt-space {
       s'stmt-if = stmt
       s.expr.wr(w, header)
    }
-   if-stack-v'stmt-if[256]
-   if-stack-c'u8
+   #if-limit = 256
+   if-stack-v'stmt-if[#if-limit]
+   if-stack-c'u16
    rd-if(space'stmt-space, r'rdr) @case.rd() @inline {
       s'stmt-if
       quick-alloc-one(s)
       s.expr.rd(r)
       s.overload-type = #nil
       space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #if)
+      if .if-stack-c >= #if-limit {
+         'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": More than " #if-limit " nested 'if' statements. Split the inner branches into a function.\n"}
+         'c.exit(#failure)
+      }
       .if-stack-v[.if-stack-c] = s
       .if-stack-c++
    }
@@ -31,7 +37,7 @@ using 'stmt-space {
    rd-if-else(space'stmt-space, r'rdr) @case.rd() @inline {
       s'stmt-if-else
       quick-alloc-one(s)
-      space.stmt-push(s.base, 0, 0, 0, 0, #if-else)
+      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #if-else)
       s.expr = #nil
       s.if-begin = .if-stack-v[.if-stack-c - 1] // .if-else = s
    }
@@ -63,6 +69,10 @@ using 'stmt {
       if !s.expr.value(1, false, s.val) {
          return
       }
+      if s.val.type == #nil {
+         condition-error("if", s.val)
+         return
+      }
       type-ptr' = s.val.type.ptr()
       if type-ptr.def == #enum {
          en' = type-ptr.decl.enumm.ptr()
@@ -88,7 +98,7 @@ using 'stmt {
          }
       }
       if s.val.type != basic-type(#bool) {
-         'c1.stdout{.ctx-func.file '': s.base.begin-row '': s.base.begin-col ": Error, the expression used for 'if' is not a boolean type\n"}
+         condition-error("if", s.val)
          return
       }
       ok = true
@@ -112,32 +122,34 @@ using 'stmt {
       if !s.expr.value(1, false, s.val) {
          return
       }
+      if s.val.type == #nil {
+         condition-error("elif", s.val)
+         return
+      }
       type' = s.val.type
       type-ptr' = type.ptr()
       if type-ptr.def == #enum {
          en' = type-ptr.decl.enumm.ptr()
          f-idx' = en.overload-if-begin
          if f-idx != #nil {
-            if true {
-               f-idx2' = en.overload-if-else
-               if f-idx2 != #nil {
-                  f' = f-idx2.ptr()
-                  e-func' = 'expr-i.alloc()
-                  group-v'u8[1]
-                  group-v[0] = 1
-                  carg-v'expr-i[1]
-                  e-bool' = 'expr-i.alloc()
-                  'expr-i.set-bool(e-bool, true)
-                  carg-v[0] = e-bool
-                  'expr-i.set-func(e-func, type, f.decl.name, false, 1, group-v, 1, carg-v)
-                  s.expr-else = e-func
-                  if !s.expr-else.process() {
-                     return
-                  }
-               } else {
-                  'c1.stdout{"Error 2796\n"}
+            f-idx2' = en.overload-if-else
+            if f-idx2 != #nil {
+               f' = f-idx2.ptr()
+               e-func' = 'expr-i.alloc()
+               group-v'u8[1]
+               group-v[0] = 1
+               carg-v'expr-i[1]
+               e-bool' = 'expr-i.alloc()
+               'expr-i.set-bool(e-bool, true)
+               carg-v[0] = e-bool
+               'expr-i.set-func(e-func, type, f.decl.name, false, 1, group-v, 1, carg-v)
+               s.expr-else = e-func
+               if !s.expr-else.process() {
                   return
                }
+            } else {
+               branch-error("elif", type)
+               return
             }
             f' = f-idx.ptr()
             e-method' = 'expr-i.alloc()
@@ -158,7 +170,7 @@ using 'stmt {
          }
       }
       if s.val.type != basic-type(#bool) {
-         'c1.stdout{.ctx-func.file '': s.base.begin-row '': s.base.begin-col ": Error, the expression used for 'if' is not a boolean type\n"}
+         condition-error("elif", s.val)
          return
       }
       ok = true
@@ -179,21 +191,21 @@ using 'stmt {
       if overload-type != #nil {
          en' = overload-type.ptr().decl.enumm.ptr()
          f-idx' = en.overload-if-else
-         if f-idx != #nil {
-            f' = f-idx.ptr()
-            e-func' = 'expr-i.alloc()
-            group-v'u8[1]
-            group-v[0] = 1
-            carg-v'expr-i[1]
-            e-bool' = 'expr-i.alloc()
-            'expr-i.set-bool(e-bool, false)
-            carg-v[0] = e-bool
-            'expr-i.set-func(e-func, overload-type, f.decl.name, false, 1, group-v, 1, carg-v)
-            s.expr = e-func
-            if !s.expr.process() {
-               return
-            }
-            ok = true
+         if f-idx == #nil {
+            branch-error("else", overload-type)
+            return
+         }
+         f' = f-idx.ptr()
+         e-func' = 'expr-i.alloc()
+         group-v'u8[1]
+         group-v[0] = 1
+         carg-v'expr-i[1]
+         e-bool' = 'expr-i.alloc()
+         'expr-i.set-bool(e-bool, false)
+         carg-v[0] = e-bool
+         'expr-i.set-func(e-func, overload-type, f.decl.name, false, 1, group-v, 1, carg-v)
+         s.expr = e-func
+         if !s.expr.process() {
             return
          }
       }

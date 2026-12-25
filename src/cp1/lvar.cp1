@@ -18,8 +18,8 @@ enum 'lvar[#nil = -1, #0]'i32 {
             // let it be, it is a compile-time generated variable that wasn't used
             return true
          }
-            'c1.stdout{.ctx-func.file '': lvar.row '': lvar.col ": local variable '" lvar.decl.name "' doesn't have a type or a value\n"}
-            return false
+         'c1.stdout{.ctx-func.file '': lvar.row '': lvar.col ": Cannot infer a type for local variable '" lvar.decl.name "'. Specify its type or give it an initial value.\n"}
+         return false
       }
       return lvar.decl.process(.ctx-func.file, lvar.row, lvar.col, .ctx-func.at)
    }

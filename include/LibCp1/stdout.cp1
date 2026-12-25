@@ -14,6 +14,11 @@ using 'libcp1 {
    }
    using 'fmt {
       f-reserve-stdout(fmt'this) @inline {
+         "#ifdef LIBCP1_ON_STDOUT"
+         if fmt.cap > (#stdout-buf-size - .stdout-buf-len) {
+            "gp_fail(\"Diagnostic exceeds the 4096-byte formatting buffer\");"
+         }
+         "#endif"
          fmt.len = .stdout-buf-len
          fmt.ptr = .stdout-buf-data
       }

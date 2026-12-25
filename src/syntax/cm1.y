@@ -33,8 +33,12 @@
 %left SHL SHR.
 %left PLUS MINUS.
 %left STAR SLASH PERCENT.
-%stack_overflow { gp_fail("Parser stack exhausted"); }
-%parse_failure { gp_fail("Incomplete input"); }
+%stack_overflow {
+   gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
+}
+%parse_failure {
+   gp_fail("Incomplete input. Check for an unfinished declaration or unclosed delimiter.");
+}
 %syntax_error {
    REPORT_SYNTAX(CM1_TOKEN_END);
 }
