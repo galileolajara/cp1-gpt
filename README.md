@@ -1,16 +1,52 @@
 # cp1-gpt
 
-This checkout builds the CP1 compiler, parser, native metaprogram runner and CM1 compiler as
-standalone commands and one embeddable library. It includes its own language
-sources, grammars, bootstrap, standard headers, Lemon and QuickJS. Building
-does not require an installed CP1 or CM1 compiler, any sibling repositories,
-network access or a Git checkout.
+## CP1 and CM1
 
-The compiler parses CP1 files, expands native templates with CM1, and runs
-JavaScript templates with QuickJS in the calling process. Successful expansions
-stay in memory. The standalone parser can also write both CP1 image files.
+**CP1** is a statically typed language that compiles to C. You can build the
+generated C with your usual C compiler. **CM1** compiles a subset of C to
+bytecode and runs it in an embeddable interpreter.
+
+The two work together at compile time. To expand a native `meta` template,
+CP1 translates the generator to C and uses CM1 to run it. The resulting
+CP1 source becomes part of the program. You can also use CM1 independently
+to call bytecode functions from a C program.
+
+The CP1 compiler, parser, metaprogram runner and CM1 compiler are available
+as [standalone commands](#commands). The compilers and parser also share
+one [embeddable library](#embedding).
+
+## CP1 top features
+
+* **Methods and overloads.** Define [methods on structs](tests/cases/methods.cp1)
+  and [overload functions](tests/cases/functions.cp1) by argument count.
+* **Structure-of-arrays access.** Use an enum as a row index into separate
+  arrays. In the [columns example](tests/cases/soa.cp1), `r[]x` and `r[]y`
+  select the same row in the `x` and `y` arrays.
+* **Compile-time code generation.** Write [templates in CP1](tests/cases/templates.cp1)
+  or use JavaScript with QuickJS. With [reflection](tests/cases/reflection.cp1),
+  a JavaScript template can inspect declared types before generating code.
+  Successful expansions stay in memory.
+* **Standalone parsing.** Use `cp1-parse` to produce both `.cp1-b` and `.cp1-h`
+  images without compiling the program to C.
+
+## CM1 top features
+
+* **Built-in C preprocessor.** Include headers, expand macros and pass
+  include paths and definitions with `-I` and `-D`.
+* **C types and expressions.** Use structs, enums, pointers and arrays.
+  CM1 evaluates constant expressions such as array bounds at compile time.
+* **Generated C bindings.** List the functions you want to call in a
+  configuration file. CM1 generates typed C wrappers and bundles the
+  interpreter with them.
+* **Runtime loading and error reporting.** Load or replace bytecode with
+  `cm1_init()`. If a call fails, the interpreter returns control to the host,
+  which can inspect the message with `cm1_last_error()`.
 
 ## Build
+
+This checkout includes the language sources, grammars, bootstrap, standard
+headers, Lemon and QuickJS. Building does not require an installed CP1 or CM1
+compiler, any sibling repositories, network access or a Git checkout.
 
 Use a POSIX system with Clang, GNU Make, Python 3 and re2c. The tested
 platform is Apple silicon macOS. From the root of this checkout run
