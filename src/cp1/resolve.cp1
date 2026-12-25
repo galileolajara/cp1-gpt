@@ -70,8 +70,29 @@ resolve-inputs() {
       }
    }
 }
+// Reflection observes all units loaded so far, including earlier expansions.
+// Hash each retained image once, only when a generator requests reflection.
+// This lets hits skip both the JS object construction and the interpreter.
+image-crc(seed'u32, bytes'ref, size'u32)'u32 @real-name(gp_image_crc)
+reflected-files'file
+reflection-key'u32
+reflection-context()'u32 {
+   loop .reflected-files < .file-count {
+      id' = .reflected-files++
+      file' = id.ptr()
+      .reflection-key = image-crc(.reflection-key, file.data, file.image-size)
+   }
+   return .reflection-key
+}
 expand(template'template-code-data, instance'template-inst-data) {
-   meta-begin(template.file.path(), template.name.str(), template.row, instance.arg-crc32c)
+   context' = 'u32(0)
+   if template.with-reflection && !template.no-cache { context = reflection-context() }
+   // The original directory key concatenates -D values. Also record their
+   // boundaries so e.g. -Da=1 -Db=2 and -Da=1b=2 cannot share a result.
+   context = crc32c(context, .definition-lengths, .definition-count * 'u16['usz])
+   if meta-begin(template.file.path(), template.name.str(), template.row,
+                 instance.arg-crc32c, template.code-crc32c, context,
+                 template.js, template.no-cache, instance.require) { return }
    .script-length = 0
    if .script-capacity == 0 {
       .script-capacity = 4096

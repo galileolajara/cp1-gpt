@@ -172,8 +172,11 @@ chmod +x "$target"
         tmp = self.work/'cp1-tmp'
         self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
         self.invoke(compiler, '-c', 'out.c', 'syntax.cp1', status=1)
-        # The successful parse leaves only its two images and metadata.
-        self.assertEqual(sorted(p.name for p in tmp.rglob('*') if p.is_file()),
+        # Successful templates retain their results. A failed parse leaves
+        # no reusable entry or generator script.
+        results = set(tmp.glob('*/templates.cp1-*.cp1.cp1'))
+        self.assertEqual(len(results), 3)
+        self.assertEqual(sorted(p.name for p in tmp.rglob('*') if p.is_file() and p not in results),
                          ['templates.cp1-b', 'templates.cp1-h', 'templates.cp1.cache'])
 
         source = self.work/'test-meta.cp1'
@@ -193,7 +196,7 @@ chmod +x "$target"
         self.assertEqual(self.invoke(BIN/'cp1-meta', path.with_suffix('')), updated)
         files = {p: p.stat().st_mtime_ns for p in tmp.rglob('*')}
         self.assertEqual({p for p in files if p.suffix == '.cp1'},
-                         {self.work/path, self.work/path.with_suffix('')})
+                         results | {self.work/path, self.work/path.with_suffix('')})
         self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
         self.assertEqual({p: p.stat().st_mtime_ns for p in tmp.rglob('*')}, files)
 
@@ -228,6 +231,8 @@ chmod +x "$target"
 
     def test_unavailable_template_directory(self):
         (self.work/'cp1-tmp').write_text('keep')
+        self.invoke(BIN/'cp1-compile', '-c', 'out.c', 'templates.cp1')
+        self.execute('out.c')
         log = self.invoke(BIN/'cp1-compile', '-c', 'out.c', 'native-error.cp1', status=1)
         self.assertIn('missing-helper', log)
         self.assertIn('could not save template', log)
@@ -380,6 +385,11 @@ chmod +x "$target"
         self.execute('run.c')
 
     def test_embedded_session(self):
+        # The capacity sweep deliberately exercises the nested compiler on
+        # every call. The session tests cache hits separately afterwards.
+        source = (self.work/'templates.cp1').read_text()
+        (self.work/'uncached.cp1').write_text(
+            re.sub(r'(?m)^(meta #\S+) \{', r'\1 @no-cache {', source))
         shutil.copy(HERE/'session.cp1', self.work)
         shutil.copy(ROOT/'src/api.cp1', self.work)
         self.invoke(BIN/'cp1-compile', '-c', 'host.c', 'session.cp1', 'api.cp1')
@@ -408,7 +418,7 @@ chmod +x "$target"
         self.invoke(BIN/'cp1-reuse', 'many.cp1', 'a.c', 'many.cp1', 'b.c')
         self.assertEqual((self.work/'a.c').read_bytes(), (self.work/'b.c').read_bytes())
         self.execute('a.c')
-        # Only the disk-backed source is cached. No virtual template files.
+        # Every template in this fixture explicitly opts out of result caching.
         self.assertEqual(sorted(p.name for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()),
                          ['many.cp1-b', 'many.cp1-h', 'many.cp1.cache'])
 
@@ -481,6 +491,113 @@ main()'cint { return answer() - 42 }
         self.assertEqual(image.stat().st_mtime_ns, mtime)
         self.assertNotEqual((self.work/'out.c').read_bytes(), original)
         self.execute('out.c')
+
+    def test_template_definition_boundaries(self):
+        # These flag sequences share a directory checksum in the original
+        # naming scheme. Their definition lists are different.
+        (self.work/'flags.cp1').write_text('''meta #choose @js {
+   value()'i32 { return ${D.answer === "42" ? 42 : 41} }
+}
+#choose{}
+main()'cint { return value() - 42 }
+''')
+        command = (BIN/'cp1-compile', '-c', 'out.c', 'flags.cp1')
+        self.invoke(*command, '-Danswer=42b=2')
+        self.assertIn('41', (self.work/'out.c').read_text())
+        self.invoke(*command, '-Danswer=42', '-Db=2')
+        self.execute('out.c')
+
+    def test_template_result_cache(self):
+        # Each argument list has its own entry. Damage and delete different
+        # results, leaving the third untouched even with an old timestamp.
+        expected = self.compile('templates.cp1')
+        entries = sorted((self.work/'cp1-tmp').glob('*/templates.cp1-*.cp1.cp1'))
+        self.assertEqual(len(entries), 3)
+        original = [p.read_bytes() for p in entries]
+        entries[0].unlink()
+        entries[1].write_bytes(original[1].replace(b'return', b'broken'))
+        os.utime(entries[2], (1, 1))
+        self.assertEqual(self.compile('templates.cp1'), expected)
+        self.assertEqual([p.read_bytes() for p in entries], original)
+        self.assertEqual(entries[2].stat().st_mtime, 1)
+
+        # Changing the body keeps the path but invalidates that result.
+        source = self.work/'templates.cp1'
+        source.write_text(source.read_text().replace('return 3', 'return 4').replace('- 6', '- 7'))
+        self.assertNotEqual(self.compile('templates.cp1'), expected)
+        self.assertIn('return 4', entries[0].read_text())
+
+    def test_template_opt_out(self):
+        (self.work/'opt.cp1').write_text("""meta #fresh @js @no-cache {
+#  print("always")
+   fresh()'i32 { return 10 }
+}
+#fresh{}
+meta #per-call @js {
+#  print(arg.name)
+   value-${arg.name}()'i32 { return 10 }
+}
+#per-call{name:"once"}
+#per-call{name:"again",cp1_no_cache:true}
+meta #native {
+   native()'i32 { return 12 }
+}
+#native{.no-cache = true}
+main()'cint { return (fresh() + value-once() + value-again() + native()) - 42 }
+""")
+        command = (BIN/'cp1-compile', '-c', 'program.c', 'opt.cp1')
+        self.assertEqual(self.invoke(*command).splitlines(), ['always', 'once', 'again'])
+        self.assertEqual(self.invoke(*command).splitlines(), ['always', 'again'])
+        self.execute('program.c')
+        result, = (self.work/'cp1-tmp').glob('*/opt.cp1-*.cp1')
+        self.assertIn('value-once', result.read_text())
+        # Switching an existing cacheable template to @no-cache must take
+        # effect even though its body and arguments still match.
+        source = self.work/'opt.cp1'
+        source.write_text(source.read_text().replace('#per-call @js {', '#per-call @js @no-cache {'))
+        self.assertEqual(self.invoke(*command).splitlines(), ['always', 'once', 'again'])
+
+    def test_cached_reflection(self):
+        (self.work/'reflect.cp1').write_text("""require "types.cp1"
+meta #inspect @js @reflection {
+#  print("inspected")
+   value()'i32 { return ${"extra" in cp1_refl.root.types ? 42 : 41} }
+}
+#inspect{}
+main()'cint { return value() - 42 }
+""")
+        types = self.work/'types.cp1'
+        types.write_text("struct 'first[x'i32]\n")
+        command = (BIN/'cp1-compile', '-c', 'program.c', 'reflect.cp1')
+        self.assertIn('inspected', self.invoke(*command))
+        self.assertEqual(self.invoke(*command), '')
+        types.write_text("struct 'extra[x'i32]\n")
+        self.assertIn('inspected', self.invoke(*command))
+        self.assertEqual(self.invoke(*command), '')
+        self.execute('program.c')
+
+    def test_native_generator_import(self):
+        # An import used by the generator must be checked even when its
+        # template definition and the arguments remain unchanged.
+        (self.work/'outer.cp1').write_text("""meta #select {
+^  require "helper.cp1"
+#  if helper() == 42 {
+   generated()'i32 { return 42 }
+#  } else {
+   generated()'i32 { return 41 }
+#  }
+}
+#select{}
+main()'cint { return generated() - 42 }
+""")
+        helper = self.work/'helper.cp1'
+        helper.write_text("helper()'i32 { return 41 }\n")
+        command = (BIN/'cp1-compile', '-c', 'program.c', 'outer.cp1')
+        self.invoke(*command)
+        self.assertIn('41', (self.work/'program.c').read_text())
+        helper.write_text("helper()'i32 { return 42 }\n")
+        self.invoke(*command)
+        self.execute('program.c')
 
     def test_large_groups_and_fields(self):
         fields = ', '.join(f"f{i}'i32" for i in range(200))

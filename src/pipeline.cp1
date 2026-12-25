@@ -89,7 +89,7 @@ using 'engine {
    cache-write(path'char[], build'u32, stamp'u64[], body'ref, body-size'usz,
                header'ref, header-size'usz) @real-name(gp_cache_write)
    // File-backed units share the original compiler's body/header cache.
-   // Generated template inputs stay in memory and always use fresh data.
+   // Generated inputs arrive in memory from the interpreter or result cache.
    load-unit(path'char[], require'bool)'ref @process @real-name(gp_load_unit) {
       mark' = .used
       job' = .jobs[.depth]
@@ -102,6 +102,11 @@ using 'engine {
          if require { parse(path, &copy[1], size, 1) }
          else { parse(path, &copy[1], size, 2) }
       } else {
+         // A native generator can itself import files. Its output then
+         // depends on more than the template body and arguments.
+         if (.depth != 0) && (.history-len != 0) {
+            .history[.history-len - 1].reusable = false
+         }
          fd' = open-input(path, true)
          // Probe the actual open file, including when -I resolved the path.
          // Leave room for the arena header and sentinel on a hit.
@@ -130,19 +135,41 @@ using 'engine {
       .jobs[.depth].generated.data = data
       .jobs[.depth].generated.len = len
    }
-   // Keep the active buffers available to the diagnostic until untrace().
-   // Successful expansions never need to write their intermediate files.
-   meta-begin(path'char[], name'char[], row'u32, arg'u32) @process @real-name(gp_meta_begin) {
+   result-read(path'char[], key'u32, context'u32, buffer'ref, capacity'usz)'usz @real-name(gp_result_read)
+   result-write(path'char[], key'u32, context'u32, data'ref, size'usz) @real-name(gp_result_write)
+   // Probe before constructing either generator. Hits take the same parser,
+   // import and declaration path as newly generated CP1.
+   meta-begin(path'char[], name'char[], row'u32, arg'u32, code'u32, context'u32,
+              js'bool, no-cache'bool, require'bool)'bool @process @real-name(gp_meta_begin) {
       job' = .jobs[.depth]
       n' = format(job.name, 256, "meta-%s-%08x.cp1", name, arg)
       trace(path, row, job.name, name, arg)
       if (n < 0) || (n >= 256) { fail("Generated template file name exceeds 255 bytes") }
+      if no-cache { return false }
+      frame' = .history[.history-len - 1]
+      ext'char[] = "cp1"
+      if js { ext = "js" }
+      n = format(frame.cache-path, 544, "%s-%s-%08x.%s.cp1", path, name, arg, ext)
+      if (n < 0) || (n >= 544) { return false }
+      frame.cache-key = .template-key
+      if .depth != 0 { frame.cache-key = build-crc32c() }
+      frame.code = code
+      frame.context = crc(crc(context, &code, 4), &row, 4)
+      frame.reusable = true
+      if room() < 32 { return false }
+      buffer'ref = &.start.bytes[.used + 16]
+      len' = result-read(frame.cache-path, frame.cache-key, frame.context, buffer, room() - 32)
+      if len == 0 { return false }
+      .result = buffer
+      .result-len = len
+      consume(job, require, .used, true)
+      return true
    }
    hex(buf'char[], crc'u32)'u32 @process @real-name(gp_hex) {
       format(buf, 13, "// %08x ", crc)
       return 12
    }
-   consume(job'job, require'bool, mark'usz) {
+   consume(job'job, require'bool, mark'usz, hit'bool) {
       // Reclaiming the VM workspace also invalidates its generated C.
       frame' = .history[.history-len - 1]
       frame.stage.data = null
@@ -153,6 +180,18 @@ using 'engine {
       frame.stage.len = job.source.len
       frame.suffix = ".cp1"
       read-generated(job.name, 'c.strlen(job.name), true, require)
+      // Both backends emit XXXXXXXX instead of the code checksum for
+      // per-invocation opt-outs. Admit only successfully parsed output.
+      if frame.reusable && !hit {
+         expected'char[13]
+         hex(expected, frame.code)
+         frame.reusable = (job.source.len >= 12) && ('c.memcmp(expected, job.source.data, 12) == 0)
+         if frame.reusable {
+            result-write(frame.cache-path, frame.cache-key, frame.context, job.source.data, job.source.len)
+         }
+      }
+      // An outer cache hit must never hide a nested opt-out or file read.
+      if !frame.reusable && (.history-len > 1) { .history[.history-len - 2].reusable = false }
       untrace()
    }
    js-end(data'char[], len'u32, require'bool) @process @real-name(gp_js_end) {
@@ -160,7 +199,7 @@ using 'engine {
       mark' = .used
       trace-program(data, len, ".js")
       expand-js(job.name, data, len)
-      consume(job, require, mark)
+      consume(job, require, mark, false)
    }
    // cp1-meta reads a file. An embedded template supplies its source in memory.
    run-meta(path'char[], data'char[], len'u32) {
@@ -193,6 +232,6 @@ using 'engine {
       parent' = .jobs[.depth]
       trace-program(data, len, ".cp1")
       run-meta(parent.name, data, len)
-      consume(parent, require, mark)
+      consume(parent, require, mark, false)
    }
 }

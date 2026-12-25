@@ -13,6 +13,7 @@ using 'engine {
       origin'site., virtual'char[], name'char[], arg'u32,
       program'span., extension'char[], stage'span., suffix'char[],
       saved'char[256],
+      cache-path'char[544], cache-key'u32, context'u32, code'u32, reusable'bool,
    ]
    history'expansion.[#depth-limit]
    history-len'u32

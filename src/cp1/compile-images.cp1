@@ -20,6 +20,7 @@ struct 'file-data[
    path'char[],
    path-len'u16,
    data'ref,
+   image-size'u32,
    image-identifiers'id[],
    image-scopes'at[],
    image-constants'cvar[],
@@ -78,6 +79,7 @@ read(source-path'char[], path-length'u16, copy-path'bool, require'bool) {
    read-structs(reader, file-id)
    read-functions(reader, file-id, image.pos)
    read-dependencies(reader, file-id, require)
+   file.image-size = reader.pos - image.pos
 }
 
 read-identifiers(reader'rdr, file'file-data) {

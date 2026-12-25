@@ -25,7 +25,7 @@ one [embeddable library](#embedding).
 * **Compile-time code generation.** Write [templates in CP1](tests/cases/templates.cp1)
   or use JavaScript with QuickJS. With [reflection](tests/cases/reflection.cp1),
   a JavaScript template can inspect declared types before generating code.
-  Successful expansions stay in memory.
+  CP1 reuses [template results](#template-result-cache) across builds.
 * **Incremental compilation.** Reuse [cached parser images](#parser-cache)
   for unchanged source files on subsequent builds.
 * **Standalone parsing.** Use `cp1-parse` to produce both `.cp1-b` and `.cp1-h`
@@ -134,13 +134,35 @@ input and its includes again, so `-I` search order and `-g` dependencies
 stay current. On a hit CP1 reads just the requested image and skips parsing.
 The file check uses the device, inode, size, modification time and change
 time of the opened source. A different compiler build gets a separate
-directory. Templates still run with the current `-D` values and generate
-their inputs in memory.
+directory. CP1 also checks the template cache before running a generator.
 
 CP1 can compile without a writable cache. A missing or damaged entry is
 rebuilt on demand. Keep `cp1-tmp/` private to the project and out of version
 control. You can delete it between builds to force a fresh parse. Copy any
 [template diagnostics](#inspecting-failed-templates) you want to keep first.
+
+### Template result cache
+
+CP1 saves successfully parsed template output in `cp1-tmp/<checksum>/`.
+The directory checksum includes the compiler build and the ordered `-D`
+definitions. A native template named `emit` in `src/player.cp1` with empty
+arguments produces `src/player.cp1-emit-00000000.cp1.cp1`. Its JavaScript
+counterpart ends in `.js.cp1`. The eight digits identify the arguments.
+
+On a hit CP1 skips the generator and reads the saved CP1 through the
+normal parser, so imports in the generated code are still resolved.
+The last comment in the file checks the result and its inputs. CP1 removes
+that comment before parsing. It replaces stale or damaged results with an
+atomic rename. A reflection template also depends on the parser images
+loaded before the expansion, including earlier generated declarations.
+
+Use `@no-cache` on a template that reads external files, uses the clock or
+needs to run for its side effects. To opt out for one invocation, set
+`.no-cache = true` in native template arguments or include `cp1_no_cache`
+in JavaScript arguments. CP1 executes these templates each build and
+leaves their results out of the reusable cache. Native generators that
+load files during their own compilation also run each time. An enclosing
+native generator inherits a nested opt-out.
 
 ### Inspecting failed templates
 
@@ -274,8 +296,8 @@ to pending length fields valid. Expression IDs remain compact across
 table growth, and statement lists use direct pointers to stable nodes.
 Each expression records whether it is unseen, being processed or complete.
 After parsing, the compiler retains the serialized image and reclaims parser
-scratch space. A nested compiler switches to a fresh frame. Templates execute
-on every compilation.
+scratch space. A nested compiler switches to a fresh frame. Template cache
+hits bypass the nested compiler or QuickJS interpreter.
 
 Current limits include 16 MiB source files, 255-byte CP1 input names,
 16 compiler frames including the root, 131,072 CM1 identifiers, 32 MiB
@@ -288,7 +310,8 @@ CP1 permits integer conversions by value. A scalar integer passed through
 
 `make test` compiles and executes the CP1 feature cases, CM1 bindings and the
 embedded host. Tests cover overloaded calls, operator chains, import graphs,
-nested and mixed templates, 64 native expansions twice in one process, CM1
+nested and mixed templates, result reuse and invalidation, 64 uncached
+native expansions twice in one process, CM1
 constants and scopes, large struct tables, malformed inputs and recovery after
 errors. Diagnostic tests check source locations, excerpts, operator spellings,
 expected and actual types, and the absence of duplicate errors. The
@@ -315,7 +338,7 @@ python3 tests/benchmark.py
 python3 tests/benchmark.py --stress
 ```
 
-The benchmark measures startup and compilation of the 64-template fixture in
+The benchmark measures startup and compilation of 64 `@no-cache` templates in
 fresh directories. It discards one warm-up and reports the median of eight
 runs. Add `--stress` to measure 6,000 CP1 constants and locals, 3,000 methods,
 and 12,000 expansions of 1,800 CM1 macros. Pass `--baseline /path/to/cp1-compile`

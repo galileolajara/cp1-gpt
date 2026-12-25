@@ -17,7 +17,7 @@ main()'cint {
    cp'char[3][]
    cp[0] = "-c"
    cp[1] = "session.c"
-   cp[2] = "templates.cp1"
+   cp[2] = "uncached.cp1"
    cm1'char[4][]
    cm1[1] = "twice.cfg"
    cm1[2] = "binding.c"
@@ -51,7 +51,14 @@ main()'cint {
          }
       }
    }
-   peak' = 'usz(0)
+   // Measure a cold expansion separately. All subsequent calls should
+   // reuse the results without reserving the generator's VM workspace.
+   cp[2] = "templates.cp1"
+   if cp1-compile(ctx, 3, cp) != 0 { return 26 }
+   cold' = ctx.peak-bytes
+   if cp1-compile(ctx, 3, cp) != 0 { return 27 }
+   peak' = ctx.peak-bytes
+   if peak >= cold { return 28 }
    loop i' = 0; 24; i++ {
       if !check(ctx, cp1-parse(ctx, "syntax.cp1", "bad.cp1-b"), 1, "syntax.cp1:2:11:") { return 2 }
       if cp1-parse(ctx, "integers.cp1", "session.cp1-b") != 0 { return 3 }
@@ -81,7 +88,6 @@ main()'cint {
       cp[2] = "templates.cp1"
       if cp1-compile(ctx, 3, cp) != 0 { return 9 }
       if (ctx.diagnostic[0] != ''\0) || (ctx.peak-bytes > #capacity) { return 10 }
-      if i == 0 { peak = ctx.peak-bytes }
       if peak != ctx.peak-bytes { return 11 }
    }
    'c.printf("24 rounds, templates.cp1 peak %u bytes\n", 'u32(peak))

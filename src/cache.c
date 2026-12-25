@@ -1,4 +1,4 @@
-// File comparisons and best-effort parser image caching. A failed cache
+// File comparisons and best-effort parser and template caching. A failed cache
 // read falls back to the normal parser and never sets a job diagnostic.
 #if defined(__ARM_FEATURE_CRC32)
 #include <arm_acle.h>
@@ -16,8 +16,8 @@ extern uint32_t crc32c(uint32_t, uint8_t *, uint32_t);
 
 // Large images are checked on every cache hit. Process eight bytes per
 // instruction where available, using the same CRC32C as the portable path.
-static uint32_t image_checksum(uint8_t *data, uint32_t size) {
-    uint32_t seed = 0;
+uint32_t gp_image_crc(uint32_t seed, void *bytes, uint32_t size) {
+    uint8_t *data = bytes;
 #if defined(__ARM_FEATURE_CRC32) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
     uint32_t value = ~seed;
     while (size >= 8) {
@@ -30,6 +30,10 @@ static uint32_t image_checksum(uint8_t *data, uint32_t size) {
     seed = ~value;
 #endif
     return crc32c(seed, data, size);
+}
+
+static uint32_t image_checksum(void *data, uint32_t size) {
+    return gp_image_crc(0, data, size);
 }
 
 static bool matches_bytes(int fd, const uint8_t *data, size_t size) {
@@ -105,15 +109,15 @@ static bool cache_path(char *name, const char *path, uint32_t build, bool create
     return true;
 }
 
-static bool read_entry(const char *path, void *data, size_t size) {
+static size_t read_entry(const char *path, void *data, size_t capacity) {
     int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
-    if (fd < 0) return false;
+    if (fd < 0) return 0;
     struct stat st;
     bool ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
-              !(st.st_mode & 0022) && (uintmax_t)st.st_size == size &&
-              read(fd, data, size) == (ssize_t)size;
+              !(st.st_mode & 0022) && (uintmax_t)st.st_size <= capacity &&
+              read(fd, data, st.st_size) == st.st_size;
     close(fd);
-    return ok;
+    return ok ? (size_t)st.st_size : 0;
 }
 
 size_t gp_cache_read(char *path, int fd, bool body, uint32_t build, uint64_t *stamp,
@@ -127,25 +131,30 @@ size_t gp_cache_read(char *path, int fd, bool body, uint32_t build, uint64_t *st
     char *suffix = name + strlen(name);
     strcpy(suffix, ".cache");
     struct cache_info info;
-    if (!read_entry(name, &info, sizeof info) || info.magic != 0x43503101 ||
+    if (read_entry(name, &info, sizeof info) != sizeof info || info.magic != 0x43503101 ||
         info.build != build || memcmp(info.stamp, stamp, sizeof info.stamp)) return 0;
     struct image_info image = body ? info.body : info.header;
     strcpy(suffix, body ? "-b" : "-h");
-    if (!image.size || image.size > capacity || !read_entry(name, buffer, image.size) ||
+    if (!image.size || image.size > capacity || read_entry(name, buffer, image.size) != image.size ||
         image_checksum(buffer, image.size) != image.checksum) return 0;
     return image.size;
 }
 
-static bool write_entry(char *name, void *data, size_t size) {
-    if (gp_same_output(name, data, size, NULL, 0)) return true;
+static bool write_parts(char *name, void *data, size_t size, char *tail, size_t extra) {
+    if (gp_same_output(name, data, size, tail, extra)) return true;
     char temp[PATH_CAP];
     snprintf(temp, sizeof temp, "%s.tmp.XXXXXX", name);
     int fd = mkstemp(temp);
     if (fd < 0) return false;
-    bool ok = write(fd, data, size) == (ssize_t)size;
+    bool ok = write(fd, data, size) == (ssize_t)size &&
+              (!extra || write(fd, tail, extra) == (ssize_t)extra);
     if (!close(fd) && ok && !rename(temp, name)) return true;
     unlink(temp);
     return false;
+}
+
+static bool write_entry(char *name, void *data, size_t size) {
+    return write_parts(name, data, size, NULL, 0);
 }
 
 void gp_cache_write(char *path, uint32_t build, uint64_t *stamp, void *body,
@@ -168,4 +177,34 @@ void gp_cache_write(char *path, uint32_t build, uint64_t *stamp, void *body,
     memcpy(info.stamp, stamp, sizeof info.stamp);
     strcpy(suffix, ".cache");
     write_entry(name, &info, sizeof info);
+}
+
+// Keep the generated CP1 readable and commit its validation data in the
+// same rename. Strip the final comment on read so the parser always sees
+// the exact bytes the generator emitted, including its original line count.
+enum { FOOTER_SIZE = sizeof("\n// cp1-result 00000000 00000000\n") - 1 };
+
+static void result_footer(char *footer, char *path, uint32_t key, uint32_t context,
+                          void *data, uint32_t size) {
+    uint32_t identity = crc32c(key, (uint8_t *)path, strlen(path));
+    identity = crc32c(identity, (uint8_t *)&context, sizeof context);
+    snprintf(footer, FOOTER_SIZE + 1, "\n// cp1-result %08x %08x\n",
+             identity, image_checksum(data, size));
+}
+
+size_t gp_result_read(char *path, uint32_t key, uint32_t context, void *buffer, size_t capacity) {
+    char name[PATH_CAP], footer[FOOTER_SIZE + 1];
+    if (!cache_path(name, path, key, false)) return 0;
+    size_t total = read_entry(name, buffer, capacity);
+    if (total <= FOOTER_SIZE || total - FOOTER_SIZE > UINT32_MAX) return 0;
+    size_t size = total - FOOTER_SIZE;
+    result_footer(footer, path, key, context, buffer, size);
+    return memcmp((char *)buffer + size, footer, FOOTER_SIZE) ? 0 : size;
+}
+
+void gp_result_write(char *path, uint32_t key, uint32_t context, void *data, size_t size) {
+    char name[PATH_CAP], footer[FOOTER_SIZE + 1];
+    if (size > UINT32_MAX || !cache_path(name, path, key, true)) return;
+    result_footer(footer, path, key, context, data, size);
+    write_parts(name, data, size, footer, FOOTER_SIZE);
 }
