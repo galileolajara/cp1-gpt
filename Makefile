@@ -32,7 +32,7 @@ build/runtime.stamp: runtime/cm1.h runtime/cm1.c prepare.py | build
 	touch $@
 build/%.o: vendor/quickjs/%.c $(wildcard vendor/quickjs/*.h) | build
 	$(CC) $(FLAGS) $(JS) -Wno-implicit-const-int-float-conversion -c $< -o $@
-build/js.o: src/js.c vendor/quickjs/quickjs.h vendor/quickjs/quickjs-libc.h | build
+build/js.o: src/js.c cp1.h vendor/quickjs/quickjs.h vendor/quickjs/quickjs-libc.h | build
 	$(CC) $(FLAGS) $(JS) -c $< -o $@
 build/runtime.o build/vm.o: build/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c | build
 	$(CC) $(FLAGS) $(INC) -c $< -o $@

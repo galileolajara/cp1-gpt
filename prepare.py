@@ -175,6 +175,20 @@ def compiler_frame():
     write(unit, text[:start]+frame+text[stop:])
 
 
+def build_crc32c(paths):
+    """CRC32C of the compiler sources in build order, as in the original CP1."""
+    table = []
+    for value in range(256):
+        for _ in range(8):
+            value = (value >> 1) ^ (0x82f63b78 if value & 1 else 0)
+        table.append(value)
+    crc = 0xffffffff
+    for path in paths:
+        for byte in path.read_bytes():
+            crc = table[(crc ^ byte) & 255] ^ (crc >> 8)
+    return crc ^ 0xffffffff
+
+
 def generate(compiler):
     def compile_cp1(output, *sources):
         subprocess.run([compiler, '-I', 'include', '-c', BUILD/output, *sources], check=True)
@@ -196,8 +210,13 @@ def generate(compiler):
     actions('cm1', BUILD/'cm1', BUILD/'cm1/frontend.inc', cm1)
     compile_cp1('host.c', *['src/'+n+'.cp1' for n in
                 ('options','files','arena','pipeline','bindings','diagnostics')])
-    checked_returns([BUILD/'host.c', BUILD/'parser.inc', BUILD/'compiler.inc',
-                     BUILD/'cm1/frontend.inc'])
+    passes = [BUILD/'host.c', BUILD/'parser.inc', BUILD/'compiler.inc', BUILD/'cm1/frontend.inc']
+    checked_returns(passes)
+    # Hash the generated passes before embedding their checksum in the host.
+    parsers = [BUILD/lang/name for lang in ('cp1', 'cm1') for name in (lang+'.c', 'lex.c')]
+    build_id = build_crc32c(passes + parsers)
+    host = BUILD/'host.c'
+    write(host, f'#define GP_BUILD_CRC32C 0x{build_id:08x}u\n' + host.read_text())
     for name in ('cli', 'reuse'):
         compile_cp1(name+'.c', 'src/'+name+'.cp1', 'src/api.cp1')
 

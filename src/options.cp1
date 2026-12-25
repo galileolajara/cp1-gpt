@@ -108,6 +108,7 @@ using 'engine {
             if opt == ''I { add-include(value)
             } elif opt == ''D {
                if 'c.strlen(value) > 255 { fail("Definition exceeds 255 bytes") }
+               .template-key = crc(.template-key, value, 'c.strlen(value))
                defs[dc++] = value
             } elif opt == ''c { output = value
             } elif opt == ''g { deps = value
@@ -152,6 +153,7 @@ using 'engine {
    }
    dispatch(tool'cint, n'cint, args'char[][]) @process @real-name(gp_dispatch) {
       .depth = 0
+      .template-key = build-crc32c()
       .inc-c = 0
       .deps = null
       'c.memset-arr(.jobs, #depth-limit)

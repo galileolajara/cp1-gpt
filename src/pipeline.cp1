@@ -94,12 +94,12 @@ using 'engine {
       .jobs[.depth].generated.data = data
       .jobs[.depth].generated.len = len
    }
-   // A template's input, generated C, VM output and parsed result all stay
-   // in memory. Only the final parser image lives as long as the outer job.
+   // Keep the active buffers available to the diagnostic until untrace().
+   // Successful expansions never need to write their intermediate files.
    meta-begin(path'char[], name'char[], row'u32, arg'u32) @process @real-name(gp_meta_begin) {
       job' = .jobs[.depth]
       n' = format(job.name, 256, "meta-%s-%08x.cp1", name, arg)
-      trace(path, row)
+      trace(path, row, job.name, name, arg)
       if (n < 0) || (n >= 256) { fail("Generated template file name exceeds 255 bytes") }
    }
    hex(buf'char[], crc'u32)'u32 @process @real-name(gp_hex) {
@@ -107,15 +107,22 @@ using 'engine {
       return 12
    }
    consume(job'job, require'bool, mark'usz) {
+      // Reclaiming the VM workspace also invalidates its generated C.
+      frame' = .history[.history-len - 1]
+      frame.stage.data = null
       job.virtual-path = job.name
       job.source.len = .result-len
       job.source.data = keep(mark, .result, .result-len)
+      frame.stage.data = job.source.data
+      frame.stage.len = job.source.len
+      frame.suffix = ".cp1"
       read-generated(job.name, 'c.strlen(job.name), true, require)
       untrace()
    }
    js-end(data'char[], len'u32, require'bool) @process @real-name(gp_js_end) {
       job' = .jobs[.depth]
       mark' = .used
+      trace-program(data, len, ".js")
       expand-js(job.name, data, len)
       consume(job, require, mark)
    }
@@ -136,12 +143,19 @@ using 'engine {
       .depth--
       if !ok { return }
       code' = keep(mark, child.generated.data, child.generated.len)
+      if data != null {
+         frame' = .history[.history-len - 1]
+         frame.stage.data = code
+         frame.stage.len = child.generated.len
+         frame.suffix = ".c"
+      }
       reset-vm()
       expand-native(path, code, child.generated.len)
    }
    meta-end(data'char[], len'u32, require'bool) @process @real-name(gp_meta_end) {
       mark' = .used
       parent' = .jobs[.depth]
+      trace-program(data, len, ".cp1")
       run-meta(parent.name, data, len)
       consume(parent, require, mark)
    }

@@ -119,12 +119,86 @@ class Programs(DiagnosticCases, unittest.TestCase):
                     self.assertNotIn('JavaScript template failed', log)
                 if name not in ('syntax','unknown','type-error'):
                     self.assertIn('expanding template', log)
+                    path, row, _ = log.split(':', 2)
+                    self.assertTrue(path.startswith('cp1-tmp/'), log)
+                    saved = (self.work/path).read_text()
+                    if name == 'js-error':
+                        self.assertTrue(path.endswith('.js'))
+                        self.assertIn(f'({path}:{row}:', log)
+                    if name == 'cm1-error':
+                        self.assertTrue(path.endswith('.c'))
+                    if name in ('native-error', 'cm1-error', 'js-error', 'js-exit'):
+                        self.assertIn(reason, saved.splitlines()[int(row) - 1])
                 else:
                     self.assertIn('^', log)
                 self.assertEqual(dest.read_text(), 'previous output')
         for args in (['-c'], ['-I'], ['-D'], ['-z', 'value'], ['-c', 'keep.c', 'absent.cp1']):
             self.assertIn('error:', self.invoke(BIN/'cp1-compile', *args, status=1))
         self.assertFalse(list(self.work.glob('*.tmp.*')))
+
+    def test_failed_expansion_files(self):
+        compiler = BIN/'cp1-compile'
+        tmp = self.work/'cp1-tmp'
+        self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
+        self.invoke(compiler, '-c', 'out.c', 'syntax.cp1', status=1)
+        self.assertFalse(tmp.exists())
+
+        source = self.work/'test-meta.cp1'
+        source.write_text("meta #hello {\n   x\n}\n#hello{}\nmain()'cint {\n   return 0\n}\n")
+        log = self.invoke(compiler, '-c', 'out.c', source.name, status=1)
+        self.assertRegex(log, r'^cp1-tmp/[0-9a-f]{8}/test-meta\.cp1-hello-00000000\.cp1\.cp1:3:1: error: syntax error')
+        self.assertIn('test-meta.cp1:1:1: note: while expanding template', log)
+        path = Path(log.split(':', 1)[0])
+        generated = (self.work/path).read_text()
+        self.assertEqual(generated, '// 3e643dc6 CRC32C\nx\n')
+        self.assertEqual(self.invoke(BIN/'cp1-meta', path.with_suffix('')), generated)
+        source.write_text(source.read_text().replace('   x', '   y'))
+        again = self.invoke(compiler, '-c', 'another.c', source.name, status=1)
+        self.assertEqual(again.split(':', 1)[0], str(path))
+        updated = (self.work/path).read_text()
+        self.assertTrue(updated.endswith('\ny\n'))
+        self.assertEqual(self.invoke(BIN/'cp1-meta', path.with_suffix('')), updated)
+        files = {p: p.stat().st_mtime_ns for p in tmp.rglob('*')}
+        self.assertEqual(len(files), 3)  # One directory, generator and output.
+        self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
+        self.assertEqual({p: p.stat().st_mtime_ns for p in tmp.rglob('*')}, files)
+
+    def test_template_path_keys(self):
+        def failure(source, *flags):
+            log = self.invoke(BIN/'cp1-compile', '-c', 'out.c', *flags, source, status=1)
+            path = Path(log.split(':', 1)[0])
+            self.assertTrue((self.work/path).is_file(), log)
+            return path
+
+        text = 'meta #hello {\n   x\n}\n#hello{.no-cache = true}\n'
+        for name in ('input.cp1', 'subdir/input.cp1'):
+            (self.work/name).write_text(text)
+        plain = failure('input.cp1')
+        self.assertEqual(plain.name, 'input.cp1-hello-a7b14b42.cp1.cp1')
+        self.assertEqual(failure('subdir/input.cp1'), plain.parent/'subdir'/plain.name)
+        defined = failure('input.cp1', '-Dmode=fast', '-Da=1')
+        self.assertNotEqual(plain.parent, defined.parent)
+        self.assertEqual(defined, failure('input.cp1', '-D', 'mode=fast', '-Da=1'))
+        self.assertEqual(plain, failure('input.cp1'))
+
+    def test_nested_expansion_files(self):
+        (self.work/'nested.cp1').write_text(
+            'meta #outer {\n^  meta #inner {\n^     x\n^  }\n^  #inner{}\n}\n#outer{}\n')
+        log = self.invoke(BIN/'cp1-compile', '-c', 'out.c', 'nested.cp1', status=1)
+        paths = re.findall(r'^(cp1-tmp/[^:]+):\d+:\d+:', log, re.M)
+        self.assertEqual(len(paths), 2, log)
+        self.assertEqual(paths[0], f'{Path(paths[1]).parent}/{paths[1]}-inner-00000000.cp1.cp1')
+        self.assertTrue((self.work/paths[0]).read_text().endswith('\nx\n'))
+        self.assertIn('meta #inner', (self.work/paths[1]).read_text())
+        self.assertIn('nested.cp1:1:1: note: while expanding template', log)
+
+    def test_unavailable_template_directory(self):
+        (self.work/'cp1-tmp').write_text('keep')
+        log = self.invoke(BIN/'cp1-compile', '-c', 'out.c', 'native-error.cp1', status=1)
+        self.assertIn('missing-helper', log)
+        self.assertIn('could not save template', log)
+        self.assertIn('while expanding template', log)
+        self.assertEqual((self.work/'cp1-tmp').read_text(), 'keep')
 
     def check_error(self, log, path, row, *details):
         self.assertRegex(log, rf'^{re.escape(path)}:{row}:[1-9][0-9]*: error: ')

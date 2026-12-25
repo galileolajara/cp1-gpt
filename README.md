@@ -7,9 +7,8 @@ does not require an installed CP1 or CM1 compiler, any sibling repositories,
 network access or a Git checkout.
 
 The compiler parses CP1 files, expands native templates with CM1, and runs
-JavaScript templates with QuickJS in the calling process. Parsed images and
-template results stay in memory. The standalone parser can also write both
-CP1 image files.
+JavaScript templates with QuickJS in the calling process. Successful expansions
+stay in memory. The standalone parser can also write both CP1 image files.
 
 ## Build
 
@@ -76,6 +75,25 @@ stdout. The second writes it to `build/generated.cp1`, appending `.cp1` to
 the supplied prefix as in the original runner. For a regular CP1 program
 containing `meta` blocks, `cp1-compile` already runs those blocks automatically.
 
+### Inspecting failed templates
+
+Only a failure during template expansion writes files under `cp1-tmp/` in
+the working directory. Open the path in the error message at the reported
+line and column. The `while expanding template` note points back to the
+template definition.
+
+Repeated failures update the same paths under `cp1-tmp/<checksum>/`.
+As in the original compiler, the directory key starts with the compiler's
+build CRC32C and incorporates the `-D` definitions in order. The two compilers
+have different build checksums. The relative source path, template name and
+argument CRC32C determine the filename.
+
+For example, `example.cp1-hello-00000000.cp1.cp1` is the output of
+`example.cp1-hello-00000000.cp1`. Run the latter with `bin/cp1-meta` to
+print the output again. JavaScript generators use `.js` and CM1 diagnostics
+use a stable `.cp1.c` suffix. These files are for inspection only and can
+be deleted. If the directory is unwritable, the original error is still reported.
+
 To generate a C binding and CM1 bytecode, supply the target mode on the
 first configuration line and one function name per following line.
 
@@ -122,8 +140,9 @@ int main(void) {
   a path, line and column, a source excerpt when available, and template
   expansion notes. CP1 semantic errors usually mark the start of the
   enclosing statement or condition. CM1 preprocessing errors mark the
-  source line, including errors inside headers. Generated code has a
-  virtual filename. Internal errors use the last known source position.
+  source line, including errors inside headers. Failed template expansions
+  also save [diagnostic files](#inspecting-failed-templates). Internal errors
+  use the last known source position.
 - Calls are synchronous. Reuse them sequentially. CM1 and the generated
   lexers retain shared storage. Overlapping public calls return `CP1_BUSY`
   without changing the active job. Normal completion returns `CP1_OK`,

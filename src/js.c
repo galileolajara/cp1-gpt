@@ -1,4 +1,4 @@
-#include <stddef.h>
+#include "../cp1.h"
 extern void gp_record(const void *, size_t);
 extern void gp_js_result(char *, size_t);
 extern size_t gp_room(void);
@@ -28,6 +28,30 @@ extern size_t gp_room(void);
  */
 #include <string.h>
 #include "quickjs-libc.h"
+
+extern void gp_location(char *, uint32_t, uint32_t);
+
+/* The script keeps its virtual name during evaluation (including relative
+ * imports). Only a failed evaluation has a saved file for its stack frames. */
+char *gp_js_stack(char *message, char *name, char *saved) {
+   static char text[sizeof(((Cp1Context *)0)->diagnostic)];
+   size_t used = 0, len = strlen(name);
+   const char *start = message, *match;
+   while ((match = strstr(start, name))) {
+      const char *position = match + len;
+      unsigned row, col = 1;
+      if (sscanf(position, ":%u:%u", &row, &col) < 1) break;
+      if (!used) gp_location(saved, row, col);
+      int n = snprintf(text + used, sizeof text - used, "%.*s%s",
+                       (int)(match - start), start, saved);
+      if (n < 0 || (size_t)n >= sizeof text - used) return message;
+      used += n;
+      start = position;
+   }
+   if (!used) return message;
+   snprintf(text + used, sizeof text - used, "%s", start);
+   return text;
+}
 
 #ifdef __TINYC__
 void *alloca(size_t size) {
