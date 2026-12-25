@@ -26,7 +26,7 @@ using 'engine {
    cm1-command(n'cint, args'char[][]) {
       if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
       if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
-      cfg'char[] = load(args[1], len?, false)
+      cfg'char[] = load(args[1], len?)
       cfg[len++] = ''\n
       names'char[][]
       names = reserve(8192 * 'ref['usz])

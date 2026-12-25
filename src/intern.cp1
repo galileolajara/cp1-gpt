@@ -40,6 +40,7 @@ id-get(ptr'char @const[], lensz'usz)'id {
    .enum-slot[id] = 0
    .global-slot[id] = 0
    .local-slot[id] = 0
+   .label-slot[id] = 0
    id[]crc32c = hash
    id[]len = len
    id[]ptr = ptr

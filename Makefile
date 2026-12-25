@@ -9,7 +9,7 @@ CM1 = -Dinput_path=cm1_input_path -Dcurrent_type=cm1_current_type \
      -D_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2=cm1_fmt_reserve_id
 JS = -D_GNU_SOURCE -DCP1_EMBED -DCONFIG_VERSION=\"2024-04-26\" -Ivendor/quickjs
 JSOBJ = $(addprefix build/,js.o quickjs.o quickjs-libc.o dtoa.o libregexp.o libunicode.o cutils.o)
-COMMON = $(addprefix build/,runtime.o vm.o $(notdir $(JSOBJ)))
+COMMON = $(addprefix build/,runtime.o cache.o vm.o $(notdir $(JSOBJ)))
 UNITS = host.o compiler.o parser.o lexer.o cm1.o cm1parse.o
 OBJECTS = $(COMMON) $(addprefix build/,$(UNITS))
 SEED = $(addprefix build/seed-,$(UNITS) cli.o)
@@ -34,7 +34,7 @@ build/%.o: vendor/quickjs/%.c $(wildcard vendor/quickjs/*.h) | build
 	$(CC) $(FLAGS) $(JS) -Wno-implicit-const-int-float-conversion -c $< -o $@
 build/js.o: src/js.c cp1.h vendor/quickjs/quickjs.h vendor/quickjs/quickjs-libc.h | build
 	$(CC) $(FLAGS) $(JS) -c $< -o $@
-build/runtime.o build/vm.o: build/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c | build
+build/runtime.o build/cache.o build/vm.o: build/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c | build
 	$(CC) $(FLAGS) $(INC) -c $< -o $@
 
 # Both generations use the same glue and interpreter. The seed consumes

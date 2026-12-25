@@ -350,9 +350,9 @@ read-functions(reader'rdr, file-id'file, image-base'usz) {
       }
       group-count' = reader.n1()
       function.group-count = group-count
-      loop i' = 0; group-count; i++ {
-         function.group-sizes[i] = reader.n1()
-      }
+      // These bytes are immutable for the lifetime of the retained image.
+      function.group-sizes = reader.p1
+      reader.pos += group-count
       function.flags.rd(reader)
       if (function.flags & #real-name) != #0 {
          function.real-name.rd(reader)

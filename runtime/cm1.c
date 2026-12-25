@@ -203,6 +203,25 @@ static union cm1_stack_item cm1_number_convert(
 }
 
 #ifndef CP1_TEMPLATE_VM
+#ifndef CM1_NO_STACK_RAND
+// Initialize only pages reached since the last load. SplitMix64 at slot
+// i depends solely on i, so skipping live arguments preserves its sequence.
+static uint32_t cm1_stack_ready;
+static void cm1_prepare_stack(uint32_t end) {
+   uint32_t limit = (end + 511u) & ~511u;
+   if (limit > CM1_STACK_LIMIT) limit = CM1_STACK_LIMIT;
+   uint32_t first = cm1_stack_ready;
+   if (first < cm1_stack_pos) first = cm1_stack_pos;
+   for (uint32_t i = first; i < limit; i++) {
+      uint64_t z = (i + 1) * UINT64_C(0x9E3779B97F4A7C15);
+      z = (z ^ (z >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);
+      z = (z ^ (z >> 27)) * UINT64_C(0x94D049BB133111EB);
+      cm1_stack_v[i].u64 = z ^ (z >> 31);
+   }
+   cm1_stack_ready = limit;
+}
+#endif
+
 bool cm1_init(const char* cm1_path) {
    if (cm1_running) {
       cm1_failure("Cannot load CM1 bytecode during execution");
@@ -234,15 +253,9 @@ bool cm1_init(const char* cm1_path) {
    cm1_bytecode = data;
    cm1_bytecode_size = size;
    cm1_stack_pos = cm1_lvar_pos = 0;
-   #ifndef CM1_NO_STACK_RAND
-   uint64_t splitmix64_state = 0;
-   for (uint32_t i = 0; i < CM1_STACK_LIMIT; i++) {
-      uint64_t z = (splitmix64_state += UINT64_C(0x9E3779B97F4A7C15));
-      z = (z ^ (z >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);
-      z = (z ^ (z >> 27)) * UINT64_C(0x94D049BB133111EB);
-      cm1_stack_v[i].i64 = z ^ (z >> 31);
-   }
-   #endif
+#ifndef CM1_NO_STACK_RAND
+   cm1_stack_ready = 0;
+#endif
    return true;
 }
 
@@ -255,6 +268,8 @@ static bool cm1_reserve_frame(uint32_t count) {
    }
 #ifdef CP1_TEMPLATE_VM
    memset(cm1_stack_v + cm1_stack_pos, 0, count * sizeof *cm1_stack_v);
+#elif !defined(CM1_NO_STACK_RAND)
+   if (cm1_stack_pos + count > cm1_stack_ready) cm1_prepare_stack(cm1_stack_pos + count);
 #endif
    return true;
 }
@@ -359,7 +374,16 @@ static void cm1_interpret(uint16_t function_index, unsigned depth) {
    }
    for (;;) {
       if (cm1_failed()) return;
-      if (cm1_stack_pos > CM1_STACK_LIMIT - 2) { cm1_failure("CM1 stack exhausted"); return; }
+      // A single opcode can push two operands. Combine the usual stack
+      // bound check with the lazy initialization boundary on standalone VMs.
+#if !defined(CP1_TEMPLATE_VM) && !defined(CM1_NO_STACK_RAND)
+      if (cm1_stack_pos + 2 > cm1_stack_ready) {
+         if (cm1_stack_pos + 2 > CM1_STACK_LIMIT) { cm1_failure("CM1 stack exhausted"); return; }
+         cm1_prepare_stack(cm1_stack_pos + 2);
+      }
+#else
+      if (cm1_stack_pos + 2 > CM1_STACK_LIMIT) { cm1_failure("CM1 stack exhausted"); return; }
+#endif
       uint8_t op = *cursor++;
       #ifdef CM1_DEBUG_STACK
       printf("op %u, stack:", op);

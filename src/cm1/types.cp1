@@ -6,7 +6,10 @@ using 'cm1 {
 enum 'type-kind[#void, #char, #i8, #u8, #i16, #u16, #i32, #u32, #i64, #u64, #f32, #f64, #struct, #typedef, #union, #enum]'u8 {
    cp1-name(e'this)'char @const[] @cp1-name
 }
-struct 'field[name'id, declared-depth'stars, resolved-depth'stars, declared-type'type, resolved-type'type, offset'u32, array-dim-start'u32, dimension-count'u32, array-size'u32] {
+// Wide aggregates use the field rows themselves as a chained hash table.
+// Both links store index + 1. The field order stays unchanged for layout.
+#linear-field-limit = 12
+struct 'field[name'id, declared-depth'stars, resolved-depth'stars, bucket'u16, next-field'u16, declared-type'type, resolved-type'type, offset'u32, array-dim-start'u32, dimension-count'u32, array-size'u32] {
    copy-from(destination-value'this, source-value'field) {
       destination-value.name = source-value.name
       destination-value.declared-depth = source-value.declared-depth
@@ -20,6 +23,21 @@ struct 'field[name'id, declared-depth'stars, resolved-depth'stars, declared-type
    }
 }
 struct 'type[name'id, kind'type-kind, field-count'u16, align'u8, size'u32, fields'field.[], enum-member-start'u32] {
+   find-field(type'this, name'id)'field {
+      if type.field-count <= #linear-field-limit {
+         loop i' = 0; type.field-count; i++ {
+            if type.fields[i].name == name { return type.fields[i] }
+         }
+      } else {
+         slot' = type.fields['u32(name) % type.field-count].bucket
+         loop slot != 0 {
+            field' = type.fields[slot - 1]
+            if field.name == name { return field }
+            slot = field.next-field
+         }
+      }
+      return null
+   }
    is-aggregate(type'this)'bool {
       return (||, type.kind == #struct, type.kind == #union)
    }

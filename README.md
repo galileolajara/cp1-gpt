@@ -26,6 +26,8 @@ one [embeddable library](#embedding).
   or use JavaScript with QuickJS. With [reflection](tests/cases/reflection.cp1),
   a JavaScript template can inspect declared types before generating code.
   Successful expansions stay in memory.
+* **Incremental compilation.** Reuse [cached parser images](#parser-cache)
+  for unchanged source files on subsequent builds.
 * **Standalone parsing.** Use `cp1-parse` to produce both `.cp1-b` and `.cp1-h`
   images without compiling the program to C.
 
@@ -61,7 +63,8 @@ The first build compiles the generated C in [bootstrap/](bootstrap/) into a
 temporary compiler. [prepare.py](prepare.py) runs the bundled Lemon generator
 and the installed re2c, then runs that compiler on the local CP1 sources. The
 resulting executables and library come from the newly generated code.
-All ordinary build products go under `build/`, `bin/` and `lib/`.
+Build products go under `build/`, `bin/` and `lib/`. The compiler keeps
+its parser cache under `cp1-tmp/`.
 During a rebuild, the linker writes `bin/cp1-compile.tmp`. A successful link
 renames it to `bin/cp1-compile` in the same directory. Other projects can
 keep invoking the previous compiler while the link runs or if it fails.
@@ -114,12 +117,37 @@ stdout. The second writes it to `build/generated.cp1`, appending `.cp1` to
 the supplied prefix as in the original runner. For a regular CP1 program
 containing `meta` blocks, `cp1-compile` already runs those blocks automatically.
 
+### Parser cache
+
+CP1 automatically uses `cp1-tmp/<build-checksum>/` in the working directory.
+No configuration is needed. For example, compiling `src/player.cp1` saves
+three files under the checksum directory.
+
+| File | Purpose |
+| --- | --- |
+| `src/player.cp1-b` | Full body for explicit inputs and `require` |
+| `src/player.cp1-h` | Interface and inline bodies for `import` |
+| `src/player.cp1.cache` | Source file identity, timestamps, image sizes and checksums |
+
+The two images match the output of `cp1-parse`. Each build resolves the
+input and its includes again, so `-I` search order and `-g` dependencies
+stay current. On a hit CP1 reads just the requested image and skips parsing.
+The file check uses the device, inode, size, modification time and change
+time of the opened source. A different compiler build gets a separate
+directory. Templates still run with the current `-D` values and generate
+their inputs in memory.
+
+CP1 can compile without a writable cache. A missing or damaged entry is
+rebuilt on demand. Keep `cp1-tmp/` private to the project and out of version
+control. You can delete it between builds to force a fresh parse. Copy any
+[template diagnostics](#inspecting-failed-templates) you want to keep first.
+
 ### Inspecting failed templates
 
-Only a failure during template expansion writes files under `cp1-tmp/` in
-the working directory. Open the path in the error message at the reported
-line and column. The `while expanding template` note points back to the
-template definition.
+When template expansion fails, CP1 saves the generator and available
+intermediate output under `cp1-tmp/`. Open the path in the error message
+at the reported line and column. The `while expanding template` note
+points back to the template definition.
 
 Repeated failures update the same paths under `cp1-tmp/<checksum>/`.
 As in the original compiler, the directory key starts with the compiler's
@@ -144,6 +172,8 @@ bin/cm1 build/twice.c build/twice.cfg build/binding.c build/binding.cm1
 
 In a generated binding, check the Boolean result of `cm1_init(path)` before
 calling a wrapper. Loading a new image replaces the previous one on success.
+The standalone VM initializes stack storage in 512-slot chunks as execution
+reaches them. It preserves the deterministic initial values across reloads.
 The VM reports errors to stderr and returns control to the caller. A failed
 wrapper returns zero, a null pointer, a zero-initialized aggregate or no
 value, depending on its declared type. Check `cm1_last_error()` to distinguish
@@ -193,8 +223,9 @@ int main(void) {
   `cm1_include_dir` when moving the library away from the checkout.
 - Inputs are trusted programs. Templates can run code with host privileges.
   The error boundary handles reported failures. It cannot recover arbitrary
-  machine faults or undo arbitrary template side effects. Each output file
-  is published by rename. Multi-file results are published individually.
+  machine faults or undo arbitrary template side effects. Unchanged outputs
+  retain their timestamps. Each changed file is published by atomic rename.
+  Multi-file results are published individually.
 
 ## Language implementation
 
@@ -235,7 +266,11 @@ int main(void) {
   switching and QuickJS integration. See
   [vendor/README.md](vendor/README.md) for third-party code.
 
-The arena stores aligned syntax nodes. Expression IDs remain compact across
+The arena stores aligned syntax nodes. Each call node stores one byte per
+argument group in the same arena block as the arguments. A declaration
+loaded from a parser image uses the group sizes in that image directly.
+Image writers extend the workspace in place as needed, keeping pointers
+to pending length fields valid. Expression IDs remain compact across
 table growth, and statement lists use direct pointers to stable nodes.
 Each expression records whether it is unseen, being processed or complete.
 After parsing, the compiler retains the serialized image and reclaims parser
@@ -285,5 +320,19 @@ fresh directories. It discards one warm-up and reports the median of eight
 runs. Add `--stress` to measure 6,000 CP1 constants and locals, 3,000 methods,
 and 12,000 expansions of 1,800 CM1 macros. Pass `--baseline /path/to/cp1-compile`
 to alternate runs between builds. The CM1 comparison uses the `cm1` executable
-next to the baseline compiler when available. The benchmark builds and runs
+next to the baseline compiler when available. Add `--warm` to reuse the
+same files across separate compiler processes. The benchmark builds and runs
 each warm-up program outside the timed samples.
+
+To compare the compiler APIs with a saved release library, run
+
+```sh
+python3 tests/benchmark_optimizations.py --baseline /path/to/previous/libcp1.a
+```
+
+The script alternates between builds in five fresh directories per build
+and reports medians for the first call and three repeat calls per directory.
+It also reports peak workspace use and counts output file replacements.
+It compares generated C, parser images and CM1 bytecode, and runs generated
+programs outside the compiler timings. The separate reload measurement
+includes `cm1_init` and one call to the loaded function.

@@ -1,19 +1,11 @@
 'c = 'libc
 'c1 = 'libcp1
 using 'cm1 {
-emit-conditional(node'expr, result-depth'stars&, stack-depth'stars&)'type {
-   expr'expr-conditional = node
-
-   // Determine both branch types without retaining their bytecode so
-   // the selected branch can be converted to one common result type.
-   saved-pos' = .code-cursor.pos
-   .expr-discard-bytecode-depth++
-   then-type' = expr.then-expr.output(then-depth?, then-stack-depth?)
-   .code-cursor.pos = saved-pos
-   false-type' = expr.false-expr.output(false-depth?, false-stack-depth?)
-   .expr-discard-bytecode-depth--
-   .code-cursor.pos = saved-pos
-
+// Resolve each conditional once. Nested probes reuse the result so a
+// chain of ?: operators visits each branch a bounded number of times.
+resolve-conditional(node'expr, expr'expr-conditional) {
+   then-type' = expr.then-expr.infer(then-depth?, then-stack-depth?)
+   false-type' = expr.false-expr.infer(false-depth?, false-stack-depth?)
    result-type'type = null
    common-depth'stars = #0
    common-stack-depth'stars = #0
@@ -57,29 +49,41 @@ emit-conditional(node'expr, result-depth'stars&, stack-depth'stars&)'type {
       reject()
    }
 
+   expr.common-type = result-type
+   expr.common-depth = common-depth
+   expr.common-stack-depth = common-stack-depth
+   expr.arithmetic = arithmetic-result
+}
+
+emit-conditional(node'expr, result-depth'stars&, stack-depth'stars&)'type {
+   expr'expr-conditional = node
+   if expr.common-type == null { resolve-conditional(node, expr) }
+   result-depth = expr.common-depth
+   stack-depth = expr.common-stack-depth
+
+   // The condition still needs checking inside an unevaluated sizeof.
    condition-type' = expr.condition.output(condition-depth?, condition-stack-depth?)
    if (&&, condition-depth == #0, !condition-type.is-arithmetic()) {
       requires-type(expr.condition.info, "Ternary condition requires a number or pointer", condition-type, condition-depth)
    }
+   if .expr-discard-bytecode-depth != 0 { return expr.common-type }
    bc-scalar-to-bool(condition-type, condition-depth)
    false-jump-ptr' = bc-jump-begin(#jump-if-zero)
 
    actual-then-type' = expr.then-expr.output(actual-then-depth?, actual-then-stack-depth?)
-   if arithmetic-result {
-      bc-number-convert(actual-then-type, result-type)
+   if expr.arithmetic {
+      bc-number-convert(actual-then-type, expr.common-type)
    }
    end-jump-ptr' = bc-jump-begin(#jump)
    bc-jump-end(false-jump-ptr)
 
    actual-false-type' = expr.false-expr.output(actual-false-depth?, actual-false-stack-depth?)
-   if arithmetic-result {
-      bc-number-convert(actual-false-type, result-type)
+   if expr.arithmetic {
+      bc-number-convert(actual-false-type, expr.common-type)
    }
    bc-jump-end(end-jump-ptr)
 
-   result-depth = common-depth
-   stack-depth = common-stack-depth
-   return result-type
+   return expr.common-type
 }
 
 emit-logical(node'expr, result-depth'stars&, stack-depth'stars&)'type {

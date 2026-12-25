@@ -15,6 +15,7 @@ using 'engine {
    body'span.
    header'span.
    image-limit'usz
+   image-offset'usz
    parse(path'char[], data'u8[], len'usz, mode'u8) @real-name(gp_parser)
    compile(paths'char[][], count'u16, defines'char[][], defs'u16, watermark'bool,
            all'bool, debug'char[], comment'char[], keyword'char[], native'bool)'bool @real-name(gp_backend)
@@ -39,7 +40,24 @@ using 'engine {
    }
    image-buffer(size'usz)'ref @process @real-name(gp_image_buffer) {
       .image-limit = size
-      return reserve(.image-limit)
+      buffer' = reserve(size)
+      .image-offset = .used - size
+      return buffer
+   }
+   // Serialization owns the workspace tail. Grow in place because the
+   // writer keeps pointers to length fields that are filled in later.
+   grow-image(pos'usz, size'usz)'usz @process @real-name(gp_grow_image) {
+      start' = .start.pos + .image-offset
+      end' = start + .image-limit
+      if (||, pos > end, pos < start, .used != (.image-offset + .image-limit)) {
+         fail("Parser image is no longer at the workspace tail")
+      }
+      needed' = size - (end - pos)
+      extra' = .image-limit
+      if (extra < needed) || (extra > room()) { extra = needed }
+      advance(extra)
+      .image-limit = .used - .image-offset
+      return start + .image-limit
    }
    save-image(header'bool, data'ref, len'usz) @process @real-name(gp_save_image) {
       if len > .image-limit { fail("Parser image exceeds its reserved capacity") }
@@ -59,35 +77,53 @@ using 'engine {
          fail("Output must end with .cp1-b or .cp1-h")
       }
       output' = clone(dest)
-      data' = load(path, size?, false)
+      data' = load(path, size?)
       parse(path, data, size, 0)
       output[n - 1] = ''b
       save(output, .body.data, .body.len)
       output[n - 1] = ''h
       save(output, .header.data, .header.len)
    }
-   // Rewind every temporary allocation made by the lexer and parser.
-   // The caller retains only the serialized bytes needed by the reader.
+   cache-read(path'char[], fd'x'fd, body'bool, build'u32, stamp'u64[],
+              buffer'ref, capacity'usz)'usz @real-name(gp_cache_read)
+   cache-write(path'char[], build'u32, stamp'u64[], body'ref, body-size'usz,
+               header'ref, header-size'usz) @real-name(gp_cache_write)
+   // File-backed units share the original compiler's body/header cache.
+   // Generated template inputs stay in memory and always use fresh data.
    load-unit(path'char[], require'bool)'ref @process @real-name(gp_load_unit) {
       mark' = .used
       job' = .jobs[.depth]
-      data'u8[]
-      size'usz
       if (job.virtual-path != null) && ('c.strcmp(path, job.virtual-path) == 0) {
-         size = job.source.len
+         size' = job.source.len
          copy'u8[] = alloc(size + 64)
-         data = &copy[1]
-         'c.memcpy(data, job.source.data, size)
+         'c.memcpy(&copy[1], job.source.data, size)
          job.virtual-path = null
          location(path, 1, 1)
+         if require { parse(path, &copy[1], size, 1) }
+         else { parse(path, &copy[1], size, 2) }
       } else {
-         data = load(path, size, true)
+         fd' = open-input(path, true)
+         // Probe the actual open file, including when -I resolved the path.
+         // Leave room for the arena header and sentinel on a hit.
+         stamp'u64[7]
+         if room() < 32 {
+            fd.close()
+            fail("Insufficient workspace to load this file. Increase workspace_size")
+         }
+         buffer'ref = &.start.bytes[.used + 16]
+         length' = cache-read(path, fd, require, build-crc32c(), stamp, buffer, room() - 32)
+         if length != 0 {
+            fd.close()
+            if .depth == 0 { dependency(.current.path) }
+            return keep(mark, buffer, length)
+         }
+         data' = read-input(fd, size?)
+         if .depth == 0 { dependency(.current.path) }
+         parse(path, data, size, 0)
+         cache-write(path, build-crc32c(), stamp, .body.data, .body.len, .header.data, .header.len)
       }
-      if require {
-         parse(path, data, size, 1)
-         return keep(mark, .body.data, .body.len)
-      }
-      parse(path, data, size, 2)
+      // Discard the whole parser workspace except the selected image.
+      if require { return keep(mark, .body.data, .body.len) }
       return keep(mark, .header.data, .header.len)
    }
    compiled(data'ref, len'usz) @process @real-name(gp_compiled) {

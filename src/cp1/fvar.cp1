@@ -2,6 +2,27 @@
 'c1 = 'libcp1
 using 'cp1 {
 enum 'fvar[#nil = -1, #0]'i32
+find-field(record'struct-data, name'id)'fvar {
+   if record.field-count <= 12 {
+      loop i' = 'fvar(0); record.field-count; i++ {
+         if record.fields[i].decl.name == name { return i }
+      }
+      return #nil
+   }
+   // Allocate the index only for wide records whose fields are accessed.
+   if record.field-index == null {
+      quick-alloc-one(record.field-index)
+      table' = record.field-index
+      capacity' = grow(record.field-count * 2)
+      quick-alloc-arr(table.slots, capacity)
+      table.mask = capacity - 1
+      loop i' = 0; record.field-count; i++ {
+         key' = record.fields[i].decl.name
+         if table.lookup-name(key) == -1 { table.bind-name(key, i) }
+      }
+   }
+   return 'fvar(record.field-index.lookup-name(name))
+}
 using 'expr-i {
    wr-fvar(expr'expr, writer'wtr, header'bool) @case.wr() @inline {
       node'expr-fvar = expr
@@ -63,13 +84,10 @@ using 'expr-i {
       struct-i' = type.decl.struct-id
       struct-i.output()
       struct-id' = struct-i.ptr()
-      member' = node.member
-      loop i' = 'fvar(0); struct-id.field-count; i++ {
-         if struct-id.fields[i].decl.name == member {
-            node.fvar = i
-            ok = true
-            return
-         }
+      node.fvar = find-field(struct-id, node.member)
+      if node.fvar != #nil {
+         ok = true
+         return
       }
       'c1.stdbuf{"Type '" type.name.id "' has no field '" node.member "'."}
       if struct-id.field-count != 0 {

@@ -130,7 +130,8 @@ expr-pop-func(at'at, func-name'id, angle'bool)'expr-i @process @real-name(cp1_ac
    call-index' = .call-depth -= 1
    argument-count' = .call-argument-counts[call-index]
    node'expr-func
-   quick-alloc-plus(node, 'carg['usz] * argument-count)
+   quick-alloc-plus(node, group-extra('carg['usz], argument-count, .call-group-counts[call-index]))
+   node.group-sizes = group-tail(node.arguments, 'carg['usz] * argument-count)
    expression-id' = expr-push(node.base, #func)
    node.at = at
    node.func-name = func-name
@@ -151,7 +152,8 @@ expr-pop-method(this'expr-i, func-name'id, angle'bool)'expr-i @process @real-nam
    call-index' = .call-depth -= 1
    argument-count' = .call-argument-counts[call-index]
    node'expr-method
-   quick-alloc-plus(node, 'carg['usz] * argument-count)
+   quick-alloc-plus(node, group-extra('carg['usz], argument-count, .call-group-counts[call-index]))
+   node.group-sizes = group-tail(node.arguments, 'carg['usz] * argument-count)
    expression-id' = expr-push(node.base, #method)
    node.this = this
    node.func-name = func-name
@@ -200,7 +202,8 @@ pop-meta-call(kind'expr-type, scope'at, receiver'expr-i, name'id)'expr-i {
    index' = .call-depth -= 1
    count' = .call-argument-counts[index]
    call'meta-call
-   quick-alloc-plus(call, 'meta-argument['usz] * count)
+   quick-alloc-plus(call, group-extra('meta-argument['usz], count, .call-group-counts[index]))
+   call.group-sizes = group-tail(call.arguments, 'meta-argument['usz] * count)
    expression-id' = expr-push(call.base, kind)
    call.scope = scope
    call.receiver = receiver

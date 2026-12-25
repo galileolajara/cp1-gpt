@@ -2,6 +2,14 @@
 'c1 = 'libcp1
 using 'cm1 {
 struct 'expr[info'line-info., type'expr-type] {
+   // Share validation with emission. Bytecode writes and jump patching
+   // are disabled for the entire probe, including nested sizeof operands.
+   infer(node'this, result-depth'stars&, stack-depth'stars&)'type {
+      .expr-discard-bytecode-depth++
+      type' = node.output(result-depth, stack-depth)
+      .expr-discard-bytecode-depth--
+      return type
+   }
    // Aggregates are C values but travel on the VM stack by address.
    // Return both pointer depths to preserve that distinction.
    output(node'this, result-depth'stars&, stack-depth'stars&)'type {

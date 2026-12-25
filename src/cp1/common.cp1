@@ -22,6 +22,18 @@ quick-alloc-plus(destination'ref, plus'i32)
    @inline {
    quick-alloc(0)
 }
+// The node already contains one inline argument. Append any remaining
+// arguments and exactly one byte per group in the same workspace block.
+group-extra(width'usz, count'u8, groups'u8)'usz @inline {
+   if count == 0 { return groups }
+   return (width * (count - 1)) + groups
+}
+group-tail(items'ref, bytes'usz)'u8[] @inline {
+   tail'rdr.
+   tail.ref = items
+   tail.pos += bytes
+   return tail.p1
+}
 malloc(destination'ref)
    @no-body
    @decl('<# destination = malloc(sizeof(destination[0]))>)

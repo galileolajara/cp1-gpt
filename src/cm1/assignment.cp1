@@ -76,9 +76,8 @@ emit-assign(node'expr, result-depth'stars&, stack-depth'stars&)'type {
          member'expr-field = target
          owner' = member.obj.output(depth?, representation?)
          check-member(target.info, owner, depth, member.field-name, member.arrow)
-         loop i' = 0; owner.field-count; i++ {
-            field' = owner.fields[i]
-            if field.name != member.field-name { continue }
+         field' = owner.find-field(member.field-name)
+         if field != null {
             if field.dimension-count != 0 {
                'c1.stdout{node ": Arrays are not assignable\n"}
                reject()

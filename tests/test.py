@@ -63,7 +63,7 @@ class Programs(DiagnosticCases, unittest.TestCase):
     def compile(self, *args, output='program.c'):
         self.invoke(BIN/'cp1-compile', '-c', output, *args)
         self.execute(output)
-        self.assertFalse((self.work/'cp1-tmp').exists())
+        self.assertFalse(list((self.work/'cp1-tmp').rglob('*.tmp.*')))
         return (self.work/output).read_bytes()
 
     def test_compiler_replacement(self):
@@ -172,7 +172,9 @@ chmod +x "$target"
         tmp = self.work/'cp1-tmp'
         self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
         self.invoke(compiler, '-c', 'out.c', 'syntax.cp1', status=1)
-        self.assertFalse(tmp.exists())
+        # The successful parse leaves only its two images and metadata.
+        self.assertEqual(sorted(p.name for p in tmp.rglob('*') if p.is_file()),
+                         ['templates.cp1-b', 'templates.cp1-h', 'templates.cp1.cache'])
 
         source = self.work/'test-meta.cp1'
         source.write_text("meta #hello {\n   x\n}\n#hello{}\nmain()'cint {\n   return 0\n}\n")
@@ -190,7 +192,8 @@ chmod +x "$target"
         self.assertTrue(updated.endswith('\ny\n'))
         self.assertEqual(self.invoke(BIN/'cp1-meta', path.with_suffix('')), updated)
         files = {p: p.stat().st_mtime_ns for p in tmp.rglob('*')}
-        self.assertEqual(len(files), 3)  # One directory, generator and output.
+        self.assertEqual({p for p in files if p.suffix == '.cp1'},
+                         {self.work/path, self.work/path.with_suffix('')})
         self.invoke(compiler, '-c', 'out.c', 'templates.cp1')
         self.assertEqual({p: p.stat().st_mtime_ns for p in tmp.rglob('*')}, files)
 
@@ -405,7 +408,128 @@ chmod +x "$target"
         self.invoke(BIN/'cp1-reuse', 'many.cp1', 'a.c', 'many.cp1', 'b.c')
         self.assertEqual((self.work/'a.c').read_bytes(), (self.work/'b.c').read_bytes())
         self.execute('a.c')
-        self.assertFalse((self.work/'cp1-tmp').exists())
+        # Only the disk-backed source is cached. No virtual template files.
+        self.assertEqual(sorted(p.name for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()),
+                         ['many.cp1-b', 'many.cp1-h', 'many.cp1.cache'])
+
+    def test_parser_cache(self):
+        # A normal compile should emit exactly the standalone parser's two
+        # images, including for files found under an include directory.
+        lib = self.work/'lib'
+        lib.mkdir()
+        source = lib/'value.cp1'
+        source.write_text("value()'i32 @inline { return 41 }\n")
+        root = self.work/'app.cp1'
+        root.write_text('require "value.cp1"\n' + "main()'cint { return value() - 41 }\n")
+        command = (BIN/'cp1-compile', '-c', 'out.c', '-I', 'lib', '-g', 'out.d', 'app.cp1')
+        self.invoke(*command)
+        self.invoke(BIN/'cp1-parse', 'lib/value.cp1', 'check.cp1-b')
+        body, = (self.work/'cp1-tmp').glob('????????/value.cp1-b')
+        header = body.with_suffix('.cp1-h')
+        for image in (body, header):
+            self.assertEqual(image.read_bytes(), (self.work/('check' + image.suffix)).read_bytes())
+        outputs = [body, header, self.work/'out.c', self.work/'out.d']
+        def stamps():
+            return [(p.stat().st_ino, p.stat().st_mtime_ns) for p in outputs]
+        original = stamps()
+        self.invoke(*command)
+        self.assertEqual(stamps(), original)
+        self.assertEqual(outputs[-1].read_text(), 'out.c: app.cp1 lib/value.cp1\n')
+
+        # Switch modes without reparsing the imported file.
+        root.write_text(root.read_text().replace('require', 'import'))
+        self.invoke(*command)
+        self.assertEqual(stamps()[:2], original[:2])
+        self.execute('out.c')
+        good = header.read_bytes()
+        header.write_bytes(bytes([good[0] ^ 1]) + good[1:])
+        self.invoke(*command)
+        self.assertEqual(header.read_bytes(), good)
+        self.execute('out.c')
+        # Preserve size and mtime. The changed inode/ctime must invalidate.
+        old = source.stat()
+        source.write_text(source.read_text().replace('41', '42'))
+        os.utime(source, ns=(old.st_atime_ns, old.st_mtime_ns))
+        self.invoke(*command)
+        self.assertNotEqual(header.read_bytes(), good)
+        self.assertIn('42', outputs[2].read_text())
+        # The logical import name stays the same when the search path changes.
+        other = self.work/'other'
+        other.mkdir()
+        (other/'value.cp1').write_text(source.read_text().replace('42', '43'))
+        self.invoke(*(arg if arg != 'lib' else 'other' for arg in command))
+        self.assertIn('43', outputs[2].read_text())
+        self.assertIn('other/value.cp1', outputs[3].read_text())
+        source.unlink()
+        self.assertIn('Cannot open input', self.invoke(*command, status=1))
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_warm_template_inputs(self):
+        # Changing definitions affects template execution on an image hit.
+        (self.work/'choose.cp1').write_text('''meta #choose @js {
+   answer()'i32 { return ${D.answer} }
+}
+#choose{}
+main()'cint { return answer() - 42 }
+''')
+        command = (BIN/'cp1-compile', '-c', 'out.c', 'choose.cp1')
+        self.invoke(*command, '-Danswer=41')
+        image, = (self.work/'cp1-tmp').glob('????????/choose.cp1-b')
+        mtime = image.stat().st_mtime_ns
+        original = (self.work/'out.c').read_bytes()
+        self.invoke(*command, '-Danswer=42')
+        self.assertEqual(image.stat().st_mtime_ns, mtime)
+        self.assertNotEqual((self.work/'out.c').read_bytes(), original)
+        self.execute('out.c')
+
+    def test_large_groups_and_fields(self):
+        fields = ', '.join(f"f{i}'i32" for i in range(200))
+        groups = '()' * 125
+        (self.work/'groups.cp1').write_text(
+            f"struct 'row[{fields}]\n" +
+            f"add(a'i32){groups}(b'i32)'i32 {{ return a + b }}\n" +
+            "main()'cint {\n   r'row.\n" +
+            f"   r.f199 = add(17){groups}(25)\n   return r.f199 - 42\n}}\n")
+        self.compile('groups.cp1')
+        self.compile('groups.cp1')
+
+    def test_cm1_optimized_paths(self):
+        source = self.work/'twice.c'
+        args = (BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        fields = ''.join(f'int f{i};' for i in range(64))
+        nested = 'x < 0 ? 0 : ' * 48 + 'x'
+        source.write_text(f'struct Row {{ {fields} }};\n'
+                          'int twice(int x) { struct Row r; int *p; int a[3000];\n'
+                          'goto calc; return 0; calc: r.f63 = x; p = &r.f63; r.f63++;\n'
+                          'if (sizeof(x ? ++x : 0) != sizeof(int)) return 0;\n'
+                          f'a[2999] = {nested};\n'
+                          'return *p - 1 + a[2999]; }\n')
+        self.invoke(*args)
+        (self.work/'run.c').write_text('#include "binding.c"\n'
+            'int main(void) { for (int i=0; i<4; ++i) {\n'
+            '  if (!cm1_init("binding.cm1") || twice(21)!=42) return 1;\n'
+            '} return 0; }\n')
+        self.execute('run.c')
+        self.execute('run.c', '-DCM1_NO_STACK_RAND')
+        source.write_text('int twice(int x) { same: x++; same: return x; }\n')
+        self.assertIn('already defined', self.invoke(*args, status=1))
+        source.write_text('int twice(int x) { goto same; return x; }\n')
+        self.assertIn('undefined label', self.invoke(*args, status=1))
+
+    def test_cm1_unchanged_outputs(self):
+        source = self.work/'twice.c'
+        args = (BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        source.write_text('int twice(int x) { char *s = "A"; return x + s[0] - 44; }\n')
+        self.invoke(*args)
+        binding, code = self.work/'binding.c', self.work/'binding.cm1'
+        previous = (binding.stat().st_ino, code.stat().st_ino)
+        self.invoke(*args)
+        self.assertEqual((binding.stat().st_ino, code.stat().st_ino), previous)
+        original = code.read_bytes()
+        source.write_text(source.read_text().replace('"A"', '"B"'))
+        self.invoke(*args)
+        self.assertEqual(len(code.read_bytes()), len(original))
+        self.assertNotEqual(code.read_bytes(), original)
 
     def test_imports_and_nested_meta(self):
         shutil.copy(FIXTURES/'nested.cp1', self.work)
@@ -429,7 +553,7 @@ chmod +x "$target"
 
         # Older compilers emitted @no-decl on all five VM builtins and
         # passed the same path as input and output prefix.
-        (self.work/'cp1-tmp').mkdir()
+        (self.work/'cp1-tmp').mkdir(exist_ok=True)
         name = 'cp1-tmp/file.cp1-example-00000000.cp1'
         declarations, body = source.split('main()', 1)
         (self.work/name).write_text(declarations.replace('\n', ' @no-decl\n') + 'main()' + body)

@@ -202,10 +202,8 @@ using 'expr-i {
       'id.rd(func-name?, reader)
       angle' = reader.n1() != 0
       group-count' = reader.n1()
-      group-sizes'u8[#expr-carg-group-limit]
-      loop i' = 0; group-count; i++ {
-         group-sizes[i] = reader.n1()
-      }
+      group-sizes' = reader.p1
+      reader.pos += group-count
       argument-count' = reader.n1()
       arguments'expr-i[256]
       loop i' = 0; argument-count; i++ {
@@ -215,7 +213,8 @@ using 'expr-i {
    }
    set-method(expression-id'expr-i, this-expr'expr-i, func-name'id, angle'bool, group-count'u8, group-sizes'u8[], argument-count'u8, arguments'expr-i[]) {
       call'expr-method
-      quick-alloc-plus(call, 'carg['usz] * argument-count)
+      quick-alloc-plus(call, group-extra('carg['usz], argument-count, group-count))
+      call.group-sizes = group-tail(call.arguments, 'carg['usz] * argument-count)
       expression-id.set(call.base, #method)
       call.this = this-expr
       call.func-name = func-name
@@ -293,10 +292,8 @@ using 'expr-i {
       'id.rd(func-name?, reader)
       angle' = reader.n1() != 0
       group-count' = reader.n1()
-      group-sizes'u8[#expr-carg-group-limit]
-      loop i' = 0; group-count; i++ {
-         group-sizes[i] = reader.n1()
-      }
+      group-sizes' = reader.p1
+      reader.pos += group-count
       argument-count' = reader.n1()
       arguments'expr-i[256]
       loop i' = 0; argument-count; i++ {
@@ -306,7 +303,8 @@ using 'expr-i {
    }
    set-func(expression-id'expr-i, scope-id'at, func-name'id, angle'bool, group-count'u8, group-sizes'u8[], argument-count'u8, arguments'expr-i[]) {
       call'expr-func
-      quick-alloc-plus(call, 'carg['usz] * argument-count)
+      quick-alloc-plus(call, group-extra('carg['usz], argument-count, group-count))
+      call.group-sizes = group-tail(call.arguments, 'carg['usz] * argument-count)
       expression-id.set(call.base, #func)
       call.at = scope-id
       call.func-name = func-name

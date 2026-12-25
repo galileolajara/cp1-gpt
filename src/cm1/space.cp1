@@ -118,6 +118,7 @@ bc-jump-begin(op'op)'u32[] {
    return ptr
 }
 bc-jump-set(ptr'u32[], target'usz) {
+   if .expr-discard-bytecode-depth != 0 { return }
    r'rdr. = ?
    r.p4 = ptr
    r.pos += 'u32['usz]
@@ -136,21 +137,22 @@ struct 'named-label-entry[name'id, info'line-info., bytecode-pos'usz]
 struct 'goto-jump-entry[name'id, info'line-info., jump-ptr'u32[]]
 labels'named-label-entry.[#named-label-limit]
 label-count'u32
+label-slot'u16[#id-limit]
 pending-gotos'goto-jump-entry.[#goto-jump-limit]
 goto-count'u32
 stmt-named-label-output(stmt'stmt-named-label) {
-   loop i' = 0; .label-count; i++ {
-      label' = .labels[i]
-      if label.name == stmt.name {
-         'c1.stdout{stmt.base.info ": Label '" stmt.name "' was already defined at " label.info "\n"}
-         reject()
-      }
+   slot' = .label-slot[stmt.name]
+   if slot != 0 {
+      label' = .labels[slot - 1]
+      'c1.stdout{stmt.base.info ": Label '" stmt.name "' was already defined at " label.info "\n"}
+      reject()
    }
    if .label-count == #named-label-limit {
       'c1.stdout{stmt.base.info ": Too many labels in function (limit " #named-label-limit ")\n"}
       reject()
    }
    label' = .labels[.label-count++]
+   .label-slot[stmt.name] = .label-count
    label.name = stmt.name
    label.info.copy-from(stmt.base.info)
    label.bytecode-pos = .code-cursor.pos
@@ -168,20 +170,15 @@ stmt-goto-output(stmt'stmt-goto) {
 stmt-goto-resolve() {
    loop i' = 0; .goto-count; i++ {
       jump' = .pending-gotos[i]
-      found'bool = false
-      loop j' = 0; .label-count; j++ {
-         label' = .labels[j]
-         if label.name == jump.name {
-            bc-jump-set(jump.jump-ptr, label.bytecode-pos)
-            found = true
-            break
-         }
-      }
-      if !found {
+      slot' = .label-slot[jump.name]
+      if slot == 0 {
          'c1.stdout{jump.info ": Goto references undefined label '" jump.name "'\n"}
          reject()
       }
+      bc-jump-set(jump.jump-ptr, .labels[slot - 1].bytecode-pos)
    }
+   // Labels are function-local even when the next function reuses IDs.
+   loop i' = 0; .label-count; i++ { .label-slot[.labels[i].name] = 0 }
    .label-count = 0
    .goto-count = 0
 }

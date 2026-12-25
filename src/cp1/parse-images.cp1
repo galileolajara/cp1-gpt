@@ -172,11 +172,13 @@ write-struct(writer'wtr, header'bool) {
       }
    }
 }
-// A compiler request needs only the body or the interface. The standalone
-// parser emits both. Return the chosen image directly to the caller.
+// Disk-backed inputs publish both images. Virtual template inputs only
+// need the image the current compiler pass will consume.
 save-image(header'bool, data'ref, size'usz) @real-name(gp_save_image)
 image-buffer(size'usz)'ref {
-   bytes' = (size * 8) + 4096
+   // Cap the initial reservation even for very large, sparse inputs.
+   bytes' = (size + 1024 + 15) & (-1 ^ 15)
+   if bytes > 16384 { bytes = 16384 }
    start'wtr.
    start.ref = reserve-image(bytes)
    .image-end = start.pos + bytes
@@ -186,7 +188,7 @@ reserve-image(size'usz)'ref @real-name(gp_image_buffer)
 
 // Body serialization discovers the compact name map used by the header.
 // A body-only request never needs the map. A header-only request reuses
-// the body buffer after discovery. The standalone parser keeps both.
+// the body buffer after discovery. File-backed requests keep both.
 emit-images(size'usz, mode'u8) {
    if mode != 1 {
       malloc-arr(.header-identifier-index, .identifier-count)

@@ -36,8 +36,8 @@ using 'expr-i {
 read-meta-call(index'expr-i, reader'rdr, scope'at, receiver'expr-i) {
    'id.rd(name?, reader)
    group-count' = reader.n1()
-   sizes'u8[#expr-carg-group-limit]
-   loop i' = 0; group-count; i++ { sizes[i] = reader.n1() }
+   sizes' = reader.p1
+   reader.pos += group-count
    count' = reader.n1()
    call'meta-call
    quick-alloc-plus(call, 'meta-argument['usz] * count)
@@ -46,7 +46,7 @@ read-meta-call(index'expr-i, reader'rdr, scope'at, receiver'expr-i) {
    call.receiver = receiver
    call.name = name
    call.group-count = group-count
-   loop i' = 0; group-count; i++ { call.group-sizes[i] = sizes[i] }
+   call.group-sizes = sizes
    call.argument-count = count
    loop i' = 0; count; i++ {
       call.arguments[i].expr.rd(reader)

@@ -199,27 +199,6 @@ at-begin-relative() @process @real-name(cp1_act_at_begin_relative) {
       .build-at = #relative
    }
 }
-// Identifier IDs are unique within a parse, so the full ID is the key.
-using 'index {
-   identifier-slot(table'this, name'id)'u32 {
-      slot' = 'u32(name) & table.mask
-      loop table.slots[slot].row != 0 {
-         if table.slots[slot].hash == 'u32(name) { break }
-         slot = (slot + 1) & table.mask
-      }
-      return slot
-   }
-   lookup-name(table'this, name'id)'i32 {
-      if table.count == 0 { return -1 }
-      return 'i32(table.slots[table.identifier-slot(name)].row) - 1
-   }
-   bind-name(table'this, name'id, index'i32) {
-      table.ensure()
-      table.insert(table.identifier-slot(name), 'u32(name), index + 1)
-      table.count++
-   }
-}
-
 struct 'alias[target'at, row'u32, col'u32]
 aliases'alias.[]
 alias-index'index.

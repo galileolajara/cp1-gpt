@@ -16,10 +16,11 @@ using 'cp1 {
    grow(capacity'i32&, count'i32) { capacity = grow(count) }
    codec-error(message'char[]) @real-name(gp_fail)
    image-end'usz
+   grow-image(pos'usz, size'usz)'usz @real-name(gp_grow_image)
    using 'wtr {
       check(writer'this, size'usz) @inline {
          if (writer.pos > .image-end) || (size > (.image-end - writer.pos)) {
-            codec-error("Parser output exceeds reserved image space")
+            .image-end = grow-image(writer.pos, size)
          }
       }
       n1(writer'this, byte'u8) @inline {

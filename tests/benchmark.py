@@ -1,4 +1,4 @@
-"""Measure fresh-directory compilation including CLI startup."""
+"""Measure first and repeat compilation including CLI startup."""
 import argparse
 import statistics
 import subprocess
@@ -31,23 +31,29 @@ def many_macros(count, uses):
             f'   return x - {total};\n}}\n')
 
 
-def measure(name, source, compilers, cm1=False):
+def measure(name, source, compilers, cm1=False, warm=False):
     samples = {path: [] for path in compilers}
     with tempfile.TemporaryDirectory(dir=ROOT/'build') as tmp:
         for iteration in range(9):
             # Alternate order to spread any changes in system load.
             for tool in compilers[::1 if iteration % 2 else -1]:
-                work = Path(tmp)/f'run-{iteration}-{compilers.index(tool)}'
-                work.mkdir()
-                if cm1:
-                    (work/'input.c').write_text(source)
-                    (work/'sum.cfg').write_text('CM1\nsum\n')
-                    args = ['input.c', 'sum.cfg', 'binding.c', 'sum.cm1']
-                else:
-                    (work/'input.cp1').write_text(source)
-                    args = ['-c', 'program.c', 'input.cp1']
+                directory = 0 if warm else iteration
+                work = Path(tmp)/f'run-{directory}-{compilers.index(tool)}'
+                # In warm mode keep the source identity and prior outputs
+                # across processes. Each build has its own cache directory.
+                if not work.exists():
+                    work.mkdir()
+                    (work/('input.c' if cm1 else 'input.cp1')).write_text(source)
+                    if cm1:
+                        (work/'sum.cfg').write_text('CM1\nsum\n')
+                args = (['input.c', 'sum.cfg', 'binding.c', 'sum.cm1'] if cm1 else
+                        ['-c', 'program.c', 'input.cp1'])
                 start = time.perf_counter()
-                subprocess.run([tool, *args], cwd=work, check=True, timeout=45)
+                # POSIX wait(timeout) polls with exponentially longer sleeps,
+                # distorting short builds. Bound the warm-up, then block on
+                # the child directly for the timed runs of the same input.
+                subprocess.run([tool, *args], cwd=work, check=True,
+                               timeout=None if iteration else 45)
                 elapsed = (time.perf_counter() - start) * 1000
                 if iteration:
                     samples[tool].append(elapsed)
@@ -66,19 +72,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--baseline', type=Path, help='Optional cp1-compile for comparison')
     parser.add_argument('--stress', action='store_true', help='Also exercise name, method and macro lookup')
+    parser.add_argument('--warm', action='store_true', help='Repeat builds in the same directory')
     args = parser.parse_args()
     compilers = [BIN/'cp1-compile']
     if args.baseline:
         compilers.append(args.baseline.absolute())
-    measure('templates', many_templates(32), compilers)
+    measure('templates', many_templates(32), compilers, warm=args.warm)
     if args.stress:
-        measure('names', many_names(6000), compilers)
-        measure('methods', many_methods(3000), compilers)
+        measure('names', many_names(6000), compilers, warm=args.warm)
+        measure('methods', many_methods(3000), compilers, warm=args.warm)
         cm1 = [compiler.with_name('cm1') for compiler in compilers]
         if len(cm1) == 2 and not cm1[1].is_file():
             print(f'No baseline CM1 executable at {cm1[1]}, measuring current CM1 only.')
             cm1.pop()
-        measure('macros', many_macros(1800, 12000), cm1, cm1=True)
+        measure('macros', many_macros(1800, 12000), cm1, cm1=True, warm=args.warm)
 
 
 if __name__ == '__main__':

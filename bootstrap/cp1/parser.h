@@ -146,6 +146,8 @@
 #define _Tcp1_Tdecl_var_data_Fcopy_from_2 parser__Tcp1_Tdecl_var_data_Fcopy_from_2
 #define _Tcp1_Tcvar_Fptr_1 parser__Tcp1_Tcvar_Fptr_1
 #define _Tcp1_Fappend_parameter_0 parser__Tcp1_Fappend_parameter_0
+#define _Tcp1_Fgroup_extra_3 parser__Tcp1_Fgroup_extra_3
+#define _Tcp1_Fgroup_tail_2 parser__Tcp1_Fgroup_tail_2
 #define _Tcp1_Tfarg_Fcopy_from_2 parser__Tcp1_Tfarg_Fcopy_from_2
 #define _Tcp1_Tid_Flen_1 parser__Tcp1_Tid_Flen_1
 #define _Tcp1_Tid_Fstr_1 parser__Tcp1_Tid_Fstr_1

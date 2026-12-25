@@ -97,52 +97,49 @@ emit-field(node'expr, result-depth'stars&, stack-depth'stars&)'type {
    expr'expr-field = node
    type' = expr.obj.output(pointer-depth?, value-depth?)
    check-member(node.info, type, pointer-depth, expr.field-name, expr.arrow)
-   fields' = type.fields
    field-name' = expr.field-name
-   loop i' = 0; type.field-count; i++ {
-      field' = fields[i]
-      if field.name == field-name {
-         field-type' = field.resolved-type
-         bc-push-i32(field.offset)
-         expr.array-dim-start = field.array-dim-start
-         expr.dimension-count = field.dimension-count
-         expr.array-size = field.array-size
-         if field.dimension-count != 0 {
-            bc-op(#addr-add)
-            result-depth = field.resolved-depth + 'stars(1)
-            stack-depth = field.resolved-depth + 'stars(1)
-            return field-type
-         } elif field.resolved-depth == #0 {
-            if field-type.is-arithmetic() {
-               bc-push-mem-arithmetic(field-type)
-               result-depth = #0
-               stack-depth = #0
-               return field-type
-            }
-            switch field-type.kind {
-               case #struct {
-                  bc-op(#addr-add)
-                  result-depth = #0
-                  stack-depth = #1
-                  return field-type
-               }
-               case #union {
-                  bc-op(#addr-add)
-                  result-depth = #0
-                  stack-depth = #1
-                  return field-type
-               }
-               default {
-                  'c1.stdout{node ": Cannot read member '" field-name "' of type " field-type.kind ".\n"}
-                  reject()
-               }
-            }
-         } else {
-            bc-op(#push-mem-ptr)
-            result-depth = field.resolved-depth
-            stack-depth = field.resolved-depth
+   field' = type.find-field(field-name)
+   if field != null {
+      field-type' = field.resolved-type
+      bc-push-i32(field.offset)
+      expr.array-dim-start = field.array-dim-start
+      expr.dimension-count = field.dimension-count
+      expr.array-size = field.array-size
+      if field.dimension-count != 0 {
+         bc-op(#addr-add)
+         result-depth = field.resolved-depth + 'stars(1)
+         stack-depth = field.resolved-depth + 'stars(1)
+         return field-type
+      } elif field.resolved-depth == #0 {
+         if field-type.is-arithmetic() {
+            bc-push-mem-arithmetic(field-type)
+            result-depth = #0
+            stack-depth = #0
             return field-type
          }
+         switch field-type.kind {
+            case #struct {
+               bc-op(#addr-add)
+               result-depth = #0
+               stack-depth = #1
+               return field-type
+            }
+            case #union {
+               bc-op(#addr-add)
+               result-depth = #0
+               stack-depth = #1
+               return field-type
+            }
+            default {
+               'c1.stdout{node ": Cannot read member '" field-name "' of type " field-type.kind ".\n"}
+               reject()
+            }
+         }
+      } else {
+         bc-op(#push-mem-ptr)
+         result-depth = field.resolved-depth
+         stack-depth = field.resolved-depth
+         return field-type
       }
    }
    unknown-member(node.info, type, field-name)

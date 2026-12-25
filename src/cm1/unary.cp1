@@ -40,20 +40,17 @@ emit-unary(node'expr, result-depth'stars&, stack-depth'stars&)'type {
                field-expr'expr-field = e-base
                obj-type' = field-expr.obj.output(object-depth?, object-stack-depth?)
                check-member(node.info, obj-type, object-depth, field-expr.field-name, field-expr.arrow)
-               fields' = obj-type.fields
-               loop i' = 0; obj-type.field-count; i++ {
-                  field' = fields[i]
-                  if field.name == field-expr.field-name {
-                     if field.dimension-count != 0 {
-                        'c1.stdout{node ": Taking the address of an array member is not supported\n"}
-                        reject()
-                     }
-                     bc-push-i32(field.offset)
-                     bc-op(#addr-add)
-                     result-depth = field.resolved-depth + 'stars(1)
-                     stack-depth = field.resolved-depth + 'stars(1)
-                     return field.resolved-type
+               field' = obj-type.find-field(field-expr.field-name)
+               if field != null {
+                  if field.dimension-count != 0 {
+                     'c1.stdout{node ": Taking the address of an array member is not supported\n"}
+                     reject()
                   }
+                  bc-push-i32(field.offset)
+                  bc-op(#addr-add)
+                  result-depth = field.resolved-depth + 'stars(1)
+                  stack-depth = field.resolved-depth + 'stars(1)
+                  return field.resolved-type
                }
                unknown-member(node.info, obj-type, field-expr.field-name)
             }
@@ -170,12 +167,7 @@ emit-size-align(node'expr, result-depth'stars&, stack-depth'stars&)'type {
    if expr.operand == null {
       type = expr.declared-type.final-type(expr.declared-depth, pointer-depth)
    } else {
-      // Type-check the operand, then discard its bytecode because sizeof does not evaluate it.
-      bc-pos' = .code-cursor.pos
-      .expr-discard-bytecode-depth++
-      type = expr.operand.output(pointer-depth, value-depth)
-      .expr-discard-bytecode-depth--
-      .code-cursor.pos = bc-pos
+      type = expr.operand.infer(pointer-depth, value-depth)
       array-size = expr-array-size(expr.operand)
    }
    value'u32 = 0

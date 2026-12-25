@@ -52,7 +52,6 @@
 #define _Tcp1_Tinclude_error_Ccp1 (_Tcp1_Tinclude_error_Cnone + 6)
 #define _Tcp1_Tinclude_error_Cspace (_Tcp1_Tinclude_error_Cnone + 7)
 #define _Tcp1_Ctype_info_star_limit (8)
-#define _Tcp1_Cexpr_carg_group_limit (256)
 #define _Tcp1_Tfunc_flags_Creal_name (64)
 #define _Tcp1_Toverload_Cnil 0
 #define _Tcp1_Tfunc_flags_Cprocess (4)
@@ -175,6 +174,7 @@
 #define _Tcp1_Tunary_Cinc (_Tcp1_Tunary_Cneg + 1)
 #define _Tcp1_Tunary_Cdec (_Tcp1_Tunary_Cneg + 2)
 #define _Tcp1_Tunary_Cnot (_Tcp1_Tunary_Cneg + 3)
+#define _Tcp1_Tfvar_Cnil (-1)
 #define _Tcp1_Tassign_Cplus_eq (_Tcp1_Tassign_Ceq + 2)
 #define _Tcp1_Tassign_Cminus_eq (_Tcp1_Tassign_Ceq + 3)
 #define _Tcp1_Tassign_Cmul_eq (_Tcp1_Tassign_Ceq + 4)
@@ -272,6 +272,9 @@ struct _Tcp1_Tat_data {
 _Tcp1_Tname_type _Mtype;
 _Tcp1_Tat _Mparent;
 union _Tcp1_Tat_name _Mname;
+_Tcp1_Tat _Mfirst_child;
+_Tcp1_Tat _Mlast_child;
+_Tcp1_Tat _Mnext_sibling;
 int32_t _Mfunction_count;
 int32_t _Mfunction_capacity;
 _Tcp1_Tfunc* _Mfunction_list;
@@ -427,7 +430,7 @@ uint32_t _Mbody_file_pos;
 int8_t _Mreceiver_index;
 int8_t _Mreceiver_group;
 int8_t _Mgroup_count;
-int8_t _Mgroup_sizes[_Tcp1_Cexpr_carg_group_limit];
+uint8_t* _Mgroup_sizes;
 uint8_t _Mparameter_count;
 struct _Tcp1_Tfarg _Mparameters[1];
 };
@@ -490,6 +493,7 @@ struct _Tcp1_Tdecl_var_data _Mdecl;
 };
 struct _Tcp1_Tstruct_data;
 struct _Tcp1_Tstruct_data {
+struct _Tcp1_Tindex* _Mfield_index;
 _Tcp1_Tfile _Mfile;
 uint32_t _Mbegin_row;
 uint32_t _Mbegin_col;
@@ -699,7 +703,7 @@ bool _Mangle;
 _Tcp1_Tfunc _Mfunction_index;
 struct _Tcp1_Tvalue _Mthis_value;
 uint8_t _Mgroup_count;
-uint8_t _Mgroup_sizes[_Tcp1_Cexpr_carg_group_limit];
+uint8_t* _Mgroup_sizes;
 uint8_t _Margument_count;
 struct _Tcp1_Tcarg _Marguments[1];
 };
@@ -711,7 +715,7 @@ _Tcp1_Tid _Mfunc_name;
 bool _Mangle;
 _Tcp1_Tfunc _Mfunction_index;
 uint8_t _Mgroup_count;
-uint8_t _Mgroup_sizes[_Tcp1_Cexpr_carg_group_limit];
+uint8_t* _Mgroup_sizes;
 uint8_t _Margument_count;
 struct _Tcp1_Tcarg _Marguments[1];
 };
@@ -799,7 +803,7 @@ _Tcp1_Texpr_i _Mreceiver;
 _Tcp1_Tid _Mname;
 _Tcp1_Texpr_i _Mcontext;
 uint8_t _Mgroup_count;
-uint8_t _Mgroup_sizes[_Tcp1_Cexpr_carg_group_limit];
+uint8_t* _Mgroup_sizes;
 uint8_t _Margument_count;
 uint16_t _Mstep_count;
 _Tcp1_Texpr_i* _Msteps;
@@ -971,6 +975,7 @@ uint32_t _Tcp1_Gstatement_end_column;
 struct _Tcp1_Tindex _Tcp1_Gfunctions;
 struct _Tcp1_Tindex _Tcp1_Ginstances;
 _Tcp1_Ttemplate_inst _Tcp1_Ginstance_capacity;
+_Tcp1_Tat _Tcp1_Gindexed_scopes;
 uint16_t _Tcp1_Tstmt_space_Gif_depth;
 struct _Tcp1_Tstmt_if* _Tcp1_Tstmt_space_Gif_stack[_Tcp1_Tstmt_space_Cif_limit];
 int32_t _Tcp1_Genclosing_labels[_Tcp1_Cloop_limit];
@@ -1093,6 +1098,7 @@ static struct gp_frame *frame;
 #define _Tcp1_Gfunctions (frame->_Tcp1_Gfunctions)
 #define _Tcp1_Ginstances (frame->_Tcp1_Ginstances)
 #define _Tcp1_Ginstance_capacity (frame->_Tcp1_Ginstance_capacity)
+#define _Tcp1_Gindexed_scopes (frame->_Tcp1_Gindexed_scopes)
 #define _Tcp1_Tstmt_space_Gif_depth (frame->_Tcp1_Tstmt_space_Gif_depth)
 #define _Tcp1_Tstmt_space_Gif_stack (frame->_Tcp1_Tstmt_space_Gif_stack)
 #define _Tcp1_Genclosing_labels (frame->_Tcp1_Genclosing_labels)
@@ -1253,6 +1259,7 @@ bool _Tcp1_Ftemplate_inst_1(struct _Tcp1_Ttemplate_inst_data* _Linstance_0);
 void _Tcp1_Fjscode_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
 void _Tlibcp1_Tfmt_Ff_reserve_jscode_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
 void _Tlibcp1_Tfmt_Ff_jscode_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
+void _Tcp1_Findex_children_0();
 void _Tcp1_Tat_Fjscode_write_1(_Tcp1_Tat _Lscope_id_0);
 void _Tcp1_Tat_Fjscode_write_name_1(_Tcp1_Tat _Lscope_id_0);
 void _Tcp1_Fjscode_reserve_1(uint32_t _Llen_0);
@@ -1577,6 +1584,8 @@ static inline void _Tcp1_Texpr_i_Ftype_ref_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1
 static inline void _Tcp1_Texpr_i_Ftype_size_of_type_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat* _Lat_1);
 static inline void _Tcp1_Texpr_i_Ftype_soa_field_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat* _Lat_1);
 static inline void _Tcp1_Texpr_i_Ftype_unary_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat* _Lat_1);
+static inline size_t _Tcp1_Fgroup_extra_3(size_t _Lwidth_0, uint8_t _Lcount_1, uint8_t _Lgroups_2);
+static inline uint8_t* _Tcp1_Fgroup_tail_2(void* _Litems_0, size_t _Lbytes_1);
 static inline void _Tcp1_Texpr_i_Ftry_deduce_cvar_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat _Lat_1);
 static inline void _Tcp1_Texpr_i_Ftry_deduce_math_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat _Lat_1);
 static inline bool _Tcp1_Texpr_i_Fprocess_case_func_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tfunc _Lindex_1);
@@ -1595,6 +1604,7 @@ bool _Tcp1_Fbind_arguments_4(_Tcp1_Tfunc _Lindex_0, struct _Tcp1_Tcarg* _Largume
 void _Tcp1_Fcall_error_4(struct _Tcp1_Tdecl_func* _Lfunction_0, uint32_t _Lcount_1, uint32_t _Lgroups_2, _Tcp1_Tat _Lreceiver_3);
 _Tcp1_Tid _Tcp1_Tcompare_Fsymbol_1(_Tcp1_Tcompare _Loperator_0);
 bool _Tcp1_Fcomparable_4(_Tcp1_Tat _Lsource_0, uint8_t _Lsource_depth_1, _Tcp1_Tat _Ltarget_2, uint8_t _Ltarget_depth_3);
+_Tcp1_Tfvar _Tcp1_Ffind_field_2(struct _Tcp1_Tstruct_data* _Lrecord_0, _Tcp1_Tid _Lname_1);
 bool _Tcp1_Tgvar_Fprocess_1(_Tcp1_Tgvar _Lglobal_id_0);
 _Tcp1_Tid _Tcp1_Tmath_Fsymbol_1(_Tcp1_Tmath _Loperator_0);
 bool _Tcp1_Fcheck_math_3(_Tcp1_Tmath _Loperator_0, struct _Tcp1_Tvalue* _Lleft_1, struct _Tcp1_Tvalue* _Lright_2);
@@ -1604,9 +1614,12 @@ void _Tcp1_Fescaped_2(char _Lc_0, char _Lquote_1);
 _Tcp1_Texpr_i _Tcp1_Fconversion_3(_Tcp1_Tfunc _Lfirst_0, _Tcp1_Tat _Lsource_1, _Tcp1_Texpr_i _Loperand_2);
 static inline bool _Tcp1_Finteger_type_1(_Tcp1_Tat _Ltype_0);
 bool _Tcp1_Fcheck_argument_6(_Tcp1_Texpr_i* _Loperand_0, int8_t _Lreference_1, struct _Tcp1_Tvalue* _Lresult_2, struct _Tcp1_Tdecl_var_data* _Lparameter_3, int32_t _Lposition_4, _Tcp1_Tid _Lfunction_name_5);
+int32_t _Tcp1_Tindex_Flookup_name_2(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1);
+void _Tcp1_Tindex_Fbind_name_3(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1, int32_t _Lindex_2);
 bool _Tcp1_Tmeta_call_Flower_group_5(struct _Tcp1_Tmeta_call* _Lcall_0, struct _Tcp1_Tdecl_func* _Lfunction_1, uint8_t _Lgroup_2, uint8_t _Loffset_3, bool _Lsave_4);
 bool _Tcp1_Tmeta_call_Fadd_method_8(struct _Tcp1_Tmeta_call* _Lcall_0, _Tcp1_Texpr_i _Lreceiver_1, _Tcp1_Tid _Lname_2, bool _Ltyped_3, uint8_t _Lgroup_count_4, uint8_t* _Lsizes_5, uint8_t _Lcount_6, _Tcp1_Texpr_i* _Larguments_7);
 size_t _Tcp1_Finteger_bytes_1(_Tcp1_Tat _Ltype_0);
+uint32_t _Tcp1_Tindex_Fidentifier_slot_2(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1);
 uint32_t _Tcp1_Texpr_str_Flen_1(struct _Tcp1_Texpr_str* _Lstring_0);
 _Tcp1_Texpr_i _Tcp1_Fexpr_push_2(struct _Tcp1_Texpr* _Lnode_0, _Tcp1_Texpr_type _Lkind_1);
 int gp_compile_unit(char** _Linput_paths_0, uint16_t _Linput_count_1, char** _Ldefinitions_2, uint16_t _Lcount_3, bool _Lwatermark_4, bool _Lprocess_all_5, char* _Ldebug_6, char* _Lcomment_for_func_7, char* _Lkeyword_for_gvar_8, bool _Lnative_9) {
@@ -2310,12 +2323,12 @@ _Lpos_4 = ((_Lpos_4 + 1) & (*_Ltable_3)._Mmask);
 continue_0:;
 }
 break_0:;
-uint32_t ret_93_4 = _Lpos_4;
-return ret_93_4;
+uint32_t ret_114_4 = _Lpos_4;
+return ret_114_4;
 }
 uint32_t _Tcp1_Fname_hash_2(_Tcp1_Tat _Lscope_0, _Tcp1_Tid _Lname_1) {
-uint32_t ret_81_4 = (((uint32_t)(_Lscope_0)) * 16777619) ^ (((uint32_t)(_Lname_1)) * 16777633);
-return ret_81_4;
+uint32_t ret_102_4 = (((uint32_t)(_Lscope_0)) * 16777619) ^ (((uint32_t)(_Lname_1)) * 16777633);
+return ret_102_4;
 }
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tid_1_2(_Tcp1_Tid _Lid_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lformat_2) {
 _Tlibcp1_Tfmt_Ff_reserve_cstr_4(_Lfmt_1, _Tcp1_Tid_Fstr_1(_Lid_0), _Tcp1_Tid_Flen_1(_Lid_0), _Lformat_2);
@@ -4334,7 +4347,7 @@ break_0:;
 void _Tcp1_Fread_functions_3(union _Tcp1_Trdr* _Lreader_0, _Tcp1_Tfile _Lfile_id_1, size_t _Limage_base_2) {
 _Tcp1_Tfunc _Lfunction_count_3;
 _Tcp1_Tfunc _Lfirst_function_id_4;
-_Tcp1_Tfunc _Lentry_point_14;
+_Tcp1_Tfunc _Lentry_point_13;
 _Lfunction_count_3 = ((_Tcp1_Tfunc)(((_Tcp1_Tfunc)(_Tcp1_Trdr_Fn_1(_Lreader_0)))));
 _Lfirst_function_id_4 = ((_Tcp1_Tfunc)(_Tcp1_Gfunction_count));
 _Tcp1_Gfunction_count += _Lfunction_count_3;
@@ -4383,15 +4396,8 @@ if(_Lreceiver_index_10 != -1) {
 }
 _Lgroup_count_11 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_0)));
 (*_Lfunction_7)._Mgroup_count = _Lgroup_count_11;
-int32_t _Li_12;
-_Li_12 = ((int32_t)(0));
-for(int i = _Lgroup_count_11; i > 0; ) {
-i --;
-(*_Lfunction_7)._Mgroup_sizes[_Li_12] = _Tcp1_Trdr_Fn1_1(_Lreader_0);
-continue_2:;
-_Li_12++;
-}
-break_2:;
+(*_Lfunction_7)._Mgroup_sizes = (*_Lreader_0)._Mp1;
+(*_Lreader_0)._Mpos += _Lgroup_count_11;
 _Tcp1_Tfunc_flags_Frd_2(&(*_Lfunction_7)._Mflags, _Lreader_0);
 if(((*_Lfunction_7)._Mflags & _Tcp1_Tfunc_flags_Creal_name) != _Tcp1_Tfunc_flags_C0) {
 _Tcp1_Tid_Frd_2(&(*_Lfunction_7)._Mreal_name, _Lreader_0);
@@ -4407,13 +4413,13 @@ if(((*_Lfunction_7)._Mflags & _Tcp1_Tfunc_flags_Ccase) != _Tcp1_Tfunc_flags_C0) 
 _Tcp1_Tid_Frd_2(&(*_Lfunction_7)._Mcas, _Lreader_0);
 }
 if(((*_Lfunction_7)._Mflags & _Tcp1_Tfunc_flags_Cdecl) != _Tcp1_Tfunc_flags_C0) {
-uint32_t _Llen_13;
-_Llen_13 = ((uint32_t)(_Tcp1_Trdr_Fn_1(_Lreader_0)));
-(*_Lfunction_7)._Mdecl_len = _Llen_13;
-(*_Lfunction_7)._Mdecl_str = GP_VALUE((void)0, qalloc,_Llen_13 + 1);
-memcpy((*_Lfunction_7)._Mdecl_str, (*_Lreader_0)._Mref, _Llen_13);
-(*_Lfunction_7)._Mdecl_str[_Llen_13] = 0;
-(*_Lreader_0)._Mpos += _Llen_13;
+uint32_t _Llen_12;
+_Llen_12 = ((uint32_t)(_Tcp1_Trdr_Fn_1(_Lreader_0)));
+(*_Lfunction_7)._Mdecl_len = _Llen_12;
+(*_Lfunction_7)._Mdecl_str = GP_VALUE((void)0, qalloc,_Llen_12 + 1);
+memcpy((*_Lfunction_7)._Mdecl_str, (*_Lreader_0)._Mref, _Llen_12);
+(*_Lfunction_7)._Mdecl_str[_Llen_12] = 0;
+(*_Lreader_0)._Mpos += _Llen_12;
 }
 (*_Lfunction_7)._Moverload = ((_Tcp1_Toverload)(_Tcp1_Trdr_Fn1_1(_Lreader_0)));
 GP_TRY((void)0, _Tcp1_Fbind_function_1,_Lfunction_id_5);
@@ -4421,87 +4427,87 @@ continue_0:;
 _Lfunction_id_5++;
 }
 break_0:;
-_Tcp1_Tfunc_Frd_2(&_Lentry_point_14, _Lreader_0);
-if(_Lentry_point_14 != _Tcp1_Tfunc_Cnil) {
-_Lentry_point_14 += _Lfirst_function_id_4;
+_Tcp1_Tfunc_Frd_2(&_Lentry_point_13, _Lreader_0);
+if(_Lentry_point_13 != _Tcp1_Tfunc_Cnil) {
+_Lentry_point_13 += _Lfirst_function_id_4;
 if(_Tcp1_Gentry_point != _Tcp1_Tfunc_Cnil) {
-struct _Tcp1_Tdecl_func* _Lfirst_15;
-struct _Tcp1_Tdecl_func* _Lsecond_16;
-struct _Tlibcp1_Tfmt_Tf_cstr _L_17 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_18 = {0};
-struct _Tlibcp1_Tfmt_Tf_u32 _L_19 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_20 = {0};
-struct _Tlibcp1_Tfmt_Tf_u32 _L_21 = {0};
+struct _Tcp1_Tdecl_func* _Lfirst_14;
+struct _Tcp1_Tdecl_func* _Lsecond_15;
+struct _Tlibcp1_Tfmt_Tf_cstr _L_16 = {0};
+struct _Tlibcp1_Tfmt_Tf_char _L_17 = {0};
+struct _Tlibcp1_Tfmt_Tf_u32 _L_18 = {0};
+struct _Tlibcp1_Tfmt_Tf_char _L_19 = {0};
+struct _Tlibcp1_Tfmt_Tf_u32 _L_20 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_21 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_22 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_23 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_24 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_25 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_26 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_27 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_28 = {0};
-struct _Tlibcp1_Tfmt_Tf_u32 _L_29 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_30 = {0};
-struct _Tlibcp1_Tfmt_Tf_u32 _L_31 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_32 = {0};
-struct _Tlibcp1_Tfmt _L_33 = {0};
-_Lfirst_15 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Tfunc_Fptr_1(_Tcp1_Gentry_point)));
-_Lsecond_16 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Tfunc_Fptr_1(_Lentry_point_14)));
-_Tlibcp1_Fstdout_1(&_L_33);
-_Tlibcp1_Tfmt_Ff_reserve_Tfile_1_2(_Lfile_id_1, &_L_33, &_L_17);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_33, &_L_18);
-_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lsecond_16)._Mbegin_row, &_L_33, &_L_19);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_33, &_L_20);
-_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lsecond_16)._Mbegin_col, &_L_33, &_L_21);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_33, ": Duplicate entry point '", 25u, &_L_22);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lsecond_16)._Mdecl._Mname, &_L_33, &_L_23);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_33, "'. The first is '", 17u, &_L_24);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lfirst_15)._Mdecl._Mname, &_L_33, &_L_25);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_33, "' at ", 5u, &_L_26);
-_Tlibcp1_Tfmt_Ff_reserve_Tfile_1_2((*_Lfirst_15)._Mfile, &_L_33, &_L_27);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_33, &_L_28);
-_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lfirst_15)._Mbegin_row, &_L_33, &_L_29);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_33, &_L_30);
-_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lfirst_15)._Mbegin_col, &_L_33, &_L_31);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2('\012', &_L_33, &_L_32);
-GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_17, &_L_33);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_18, &_L_33);
-_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_19, &_L_33);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_20, &_L_33);
-_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_21, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_22, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_23, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_24, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_25, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_26, &_L_33);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_27, &_L_33);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_28, &_L_33);
-_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_29, &_L_33);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_30, &_L_33);
-_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_31, &_L_33);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_32, &_L_33);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_33);
+struct _Tlibcp1_Tfmt_Tf_char _L_27 = {0};
+struct _Tlibcp1_Tfmt_Tf_u32 _L_28 = {0};
+struct _Tlibcp1_Tfmt_Tf_char _L_29 = {0};
+struct _Tlibcp1_Tfmt_Tf_u32 _L_30 = {0};
+struct _Tlibcp1_Tfmt_Tf_char _L_31 = {0};
+struct _Tlibcp1_Tfmt _L_32 = {0};
+_Lfirst_14 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Tfunc_Fptr_1(_Tcp1_Gentry_point)));
+_Lsecond_15 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Tfunc_Fptr_1(_Lentry_point_13)));
+_Tlibcp1_Fstdout_1(&_L_32);
+_Tlibcp1_Tfmt_Ff_reserve_Tfile_1_2(_Lfile_id_1, &_L_32, &_L_16);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_32, &_L_17);
+_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lsecond_15)._Mbegin_row, &_L_32, &_L_18);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_32, &_L_19);
+_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lsecond_15)._Mbegin_col, &_L_32, &_L_20);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_32, ": Duplicate entry point '", 25u, &_L_21);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lsecond_15)._Mdecl._Mname, &_L_32, &_L_22);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_32, "'. The first is '", 17u, &_L_23);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lfirst_14)._Mdecl._Mname, &_L_32, &_L_24);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_32, "' at ", 5u, &_L_25);
+_Tlibcp1_Tfmt_Ff_reserve_Tfile_1_2((*_Lfirst_14)._Mfile, &_L_32, &_L_26);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_32, &_L_27);
+_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lfirst_14)._Mbegin_row, &_L_32, &_L_28);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(':', &_L_32, &_L_29);
+_Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2((*_Lfirst_14)._Mbegin_col, &_L_32, &_L_30);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2('\012', &_L_32, &_L_31);
+GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_16, &_L_32);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_17, &_L_32);
+_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_18, &_L_32);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_19, &_L_32);
+_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_20, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_21, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_22, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_23, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_24, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_25, &_L_32);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_26, &_L_32);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_27, &_L_32);
+_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_28, &_L_32);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_29, &_L_32);
+_Tlibcp1_Tfmt_Tf_u32_Ff_2(&_L_30, &_L_32);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_31, &_L_32);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_32);
 GP_RETURN((void)0, gp_reject,);
 }
-_Tcp1_Gentry_point = _Lentry_point_14;
+_Tcp1_Gentry_point = _Lentry_point_13;
 }
-_Tcp1_Tfunc _Lfunction_id_34;
-_Lfunction_id_34 = ((_Tcp1_Tfunc)(_Lfirst_function_id_4));
+_Tcp1_Tfunc _Lfunction_id_33;
+_Lfunction_id_33 = ((_Tcp1_Tfunc)(_Lfirst_function_id_4));
 for(int i = _Lfunction_count_3; i > 0; ) {
 i --;
-struct _Tcp1_Tdecl_func* _Lfunction_35;
-uint32_t _Lsize_36;
-_Lfunction_35 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Gfunction_list[_Lfunction_id_34]));
-if(((*_Lfunction_35)._Mflags & _Tcp1_Tfunc_flags_Chas_body) == _Tcp1_Tfunc_flags_C0) {
-goto continue_3;
+struct _Tcp1_Tdecl_func* _Lfunction_34;
+uint32_t _Lsize_35;
+_Lfunction_34 = ((struct _Tcp1_Tdecl_func*)(_Tcp1_Gfunction_list[_Lfunction_id_33]));
+if(((*_Lfunction_34)._Mflags & _Tcp1_Tfunc_flags_Chas_body) == _Tcp1_Tfunc_flags_C0) {
+goto continue_2;
 }
-_Lsize_36 = ((uint32_t)(_Tcp1_Trdr_Fn4_1(_Lreader_0)));
-(*_Lfunction_35)._Mbody_file_pos = ((*_Lreader_0)._Mpos - _Limage_base_2);
-(*_Lreader_0)._Mpos += _Lsize_36;
-continue_3:;
-_Lfunction_id_34++;
+_Lsize_35 = ((uint32_t)(_Tcp1_Trdr_Fn4_1(_Lreader_0)));
+(*_Lfunction_34)._Mbody_file_pos = ((*_Lreader_0)._Mpos - _Limage_base_2);
+(*_Lreader_0)._Mpos += _Lsize_35;
+continue_2:;
+_Lfunction_id_33++;
 }
-break_3:;
+break_2:;
 }
 void _Tcp1_Fread_dependencies_3(union _Tcp1_Trdr* _Lreader_0, _Tcp1_Tfile _Lfile_id_1, bool _Lrequire_2) {
 _Tcp1_Ttemplate_code _Lfirst_template_5;
@@ -4806,6 +4812,7 @@ struct _Tlibcp1_Tfmt_Tf_cstr _L_26 = {0};
 struct _Tlibcp1_Tfmt _L_27 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_36 = {0};
 struct _Tlibcp1_Tfmt _L_37 = {0};
+_Tcp1_Findex_children_0();
 _Tcp1_Fjscode_1(&_L_25);
 _Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_25, "let cp1_refl = {\012"
 "\"root\":", 24u, &_L_24);
@@ -5298,12 +5305,12 @@ int32_t _Lmask_3;
 _Lbyte_index_2 = ((uint32_t)((_Lindex_1 >> 3)));
 _Lmask_3 = ((int32_t)((1 << (_Lindex_1 & 7))));
 if((_Lbits_0[_Lbyte_index_2] & _Lmask_3) != 0) {
-bool ret_48_40 = false;
-return ret_48_40;
+bool ret_60_40 = false;
+return ret_60_40;
 }
 _Lbits_0[_Lbyte_index_2] |= _Lmask_3;
-bool ret_50_4 = true;
-return ret_50_4;
+bool ret_62_4 = true;
+return ret_62_4;
 }
 bool _Tcp1_Tdecl_var_data_Fprocess_5(struct _Tcp1_Tdecl_var_data* _Ldeclaration_0, _Tcp1_Tfile _Lfile_1, uint32_t _Lrow_2, uint32_t _Lcol_3, _Tcp1_Tat _Lbase_at_4) {
 _Tcp1_Tat _Lscope_id_5;
@@ -6932,11 +6939,11 @@ break_1:;
 }
 static inline uint32_t _Tcp1_Trdr_Fn_1(union _Tcp1_Trdr* _Lreader_0) {
 if(((*_Lreader_0)._Mp1[0] & 1) != 0) {
-uint8_t ret_72_39 = _Tcp1_Trdr_Fn1_1(_Lreader_0) >> 1;
-return ret_72_39;
+uint8_t ret_73_39 = _Tcp1_Trdr_Fn1_1(_Lreader_0) >> 1;
+return ret_73_39;
 }
-uint32_t ret_73_10 = ((uint32_t)(_Tcp1_Trdr_FN_1(_Lreader_0)));
-return ret_73_10;
+uint32_t ret_74_10 = ((uint32_t)(_Tcp1_Trdr_FN_1(_Lreader_0)));
+return ret_74_10;
 }
 static inline uint8_t _Tcp1_Trdr_Fn1_1(union _Tcp1_Trdr* _Lreader_0) {
 uint8_t _Lbyte_1;
@@ -7270,8 +7277,8 @@ static inline void _Tcp1_Tfunc_Frd_2(_Tcp1_Tfunc* _Lfunction_0, union _Tcp1_Trdr
 static inline uint32_t _Tcp1_Trdr_Fn4_1(union _Tcp1_Trdr* _Lreader_0) {
 uint32_t _Lv_1 = {0};
 _Tcp1_Trdr_Fcopy_3(_Lreader_0, &_Lv_1, 4);
-uint32_t ret_103_10 = _Lv_1;
-return ret_103_10;
+uint32_t ret_104_10 = _Lv_1;
+return ret_104_10;
 }
 static inline bool _Tcp1_Trdr_Fb_1(union _Tcp1_Trdr* _Lreader_0) {
 bool ret_30_7 = _Tcp1_Trdr_Fn1_1(_Lreader_0) != 0;
@@ -7310,8 +7317,8 @@ if((*_Ltable_1)._Mslots[_Lpos_3]._Mhash == _Lhash_2) {
 struct _Tcp1_Ttemplate_inst_data* _Lold_4;
 _Lold_4 = ((struct _Tcp1_Ttemplate_inst_data*)((&_Tcp1_Gtemplate_instances[((*_Ltable_1)._Mslots[_Lpos_3]._Mrow - 1)])));
 if((((*_Lold_4)._Mat == (*_Linstance_0)._Mat) && ((*_Lold_4)._Mname == (*_Linstance_0)._Mname) && ((*_Lold_4)._Marg_len == (*_Linstance_0)._Marg_len) && (memcmp((*_Lold_4)._Marg, (*_Linstance_0)._Marg, (*_Linstance_0)._Marg_len) == 0))) {
-bool ret_118_77 = false;
-return ret_118_77;
+bool ret_139_77 = false;
+return ret_139_77;
 }
 }
 _Lpos_3 = ((_Lpos_3 + 1) & (*_Ltable_1)._Mmask);
@@ -7326,8 +7333,8 @@ GP_TRY(0, _Tlibc_Frealloc_arr_2,_Tcp1_Gtemplate_instances, ((uint32_t)(_Tcp1_Gin
 memcpy(&_Tcp1_Gtemplate_instances[_Li_5], _Linstance_0, sizeof(struct _Tcp1_Ttemplate_inst_data));
 _Tcp1_Tindex_Finsert_4(_Ltable_1, _Lpos_3, _Lhash_2, ((uint32_t)(_Li_5)) + 1);
 (*_Ltable_1)._Mcount++;
-bool ret_130_4 = true;
-return ret_130_4;
+bool ret_151_4 = true;
+return ret_151_4;
 }
 void _Tcp1_Fjscode_1(struct _Tlibcp1_Tfmt* _Lfmt_0) {
 (*_Lfmt_0)._Mcap = 0;
@@ -7339,6 +7346,25 @@ GP_TRY((void)0, _Tcp1_Fjscode_reserve_1,(*_Lfmt_0)._Mcap);
 }
 void _Tlibcp1_Tfmt_Ff_jscode_1(struct _Tlibcp1_Tfmt* _Lfmt_0) {
 _Tcp1_Gscript_length = (*_Lfmt_0)._Mlen;
+}
+void _Tcp1_Findex_children_0() {
+if(_Tcp1_Gindexed_scopes == _Tcp1_Tat_Croot) {
+_Tcp1_Gindexed_scopes = ((_Tcp1_Tat)(2));
+}
+while(_Tcp1_Gindexed_scopes < _Tcp1_Gscope_count) {
+_Tcp1_Tat _Lid_0;
+struct _Tcp1_Tat_data* _Lparent_1;
+_Lid_0 = ((_Tcp1_Tat)(_Tcp1_Gindexed_scopes++));
+_Lparent_1 = ((struct _Tcp1_Tat_data*)(_Tcp1_Tat_Fptr_1((*_Tcp1_Tat_Fptr_1(_Lid_0))._Mparent)));
+if((*_Lparent_1)._Mlast_child == _Tcp1_Tat_Croot) {
+(*_Lparent_1)._Mfirst_child = _Lid_0;
+} else {
+(*_Tcp1_Tat_Fptr_1((*_Lparent_1)._Mlast_child))._Mnext_sibling = _Lid_0;
+}
+(*_Lparent_1)._Mlast_child = _Lid_0;
+continue_0:;
+}
+break_0:;
 }
 void _Tcp1_Tat_Fjscode_write_1(_Tcp1_Tat _Lscope_id_0) {
 struct _Tlibcp1_Tfmt_Tf_cstr _L_1 = {0};
@@ -7360,12 +7386,10 @@ GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_jscode_1,&_L_2);
 _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_1, &_L_2);
 _Tlibcp1_Tfmt_Ff_jscode_1(&_L_2);
 _Tcp1_Tat _Lchild_id_3;
-_Lchild_id_3 = ((_Tcp1_Tat)(((_Tcp1_Tat)(2))));
-for(int i = _Tcp1_Gscope_count - ((_Tcp1_Tat)(2)); i > 0; ) {
-i --;
+_Lchild_id_3 = ((_Tcp1_Tat)((*_Tcp1_Tat_Fptr_1(_Lscope_id_0))._Mfirst_child));
+while(_Lchild_id_3 != _Tcp1_Tat_Croot) {
 struct _Tcp1_Tat_data* _Lchild_4;
 _Lchild_4 = ((struct _Tcp1_Tat_data*)(_Tcp1_Tat_Fptr_1(_Lchild_id_3)));
-if((*_Lchild_4)._Mparent == _Lscope_id_0) {
 if((*_Lchild_4)._Mtype == _Tcp1_Tname_type_Cbasic) {
 struct _Tlibcp1_Tfmt_Tf_char _L_5 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_6 = {0};
@@ -7395,9 +7419,8 @@ _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_10, &_L_12);
 _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_11, &_L_12);
 _Tlibcp1_Tfmt_Ff_jscode_1(&_L_12);
 }
-}
 continue_0:;
-_Lchild_id_3++;
+_Lchild_id_3 = (*_Tcp1_Tat_Fptr_1(_Lchild_id_3))._Mnext_sibling;
 }
 break_0:;
 _Tcp1_Fjscode_1(&_L_14);
@@ -9482,12 +9505,12 @@ _Lshift_4 += 8;
 continue_1:;
 }
 break_1:;
-uint64_t ret_93_10 = _Lresult_2;
-return ret_93_10;
+uint64_t ret_94_10 = _Lresult_2;
+return ret_94_10;
 }
 uint32_t _Tcp1_Fscope_hash_3(_Tcp1_Tat _Lparent_0, _Tcp1_Tname_type _Lkind_1, _Tcp1_Tid _Lname_2) {
-uint32_t ret_71_4 = ((((uint32_t)(_Lparent_0)) * 16777619) ^ ((uint32_t)(_Lname_2))) + (((uint32_t)(_Lkind_1)) * 31);
-return ret_71_4;
+uint32_t ret_92_4 = ((((uint32_t)(_Lparent_0)) * 16777619) ^ ((uint32_t)(_Lname_2))) + (((uint32_t)(_Lkind_1)) * 31);
+return ret_92_4;
 }
 uint32_t _Tcp1_Tindex_Fscope_slot_5(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tat _Lparent_1, _Tcp1_Tname_type _Lkind_2, _Tcp1_Tid _Lname_3, uint32_t _Lhash_4) {
 uint32_t _Lslot_5;
@@ -9607,66 +9630,52 @@ _Tcp1_Texpr_i _Lthis_expr_2;
 _Tcp1_Tid _Lfunc_name_3;
 bool _Langle_4;
 uint8_t _Lgroup_count_5;
-uint8_t _Lgroup_sizes_6[_Tcp1_Cexpr_carg_group_limit] = {0};
-uint8_t _Largument_count_8;
-_Tcp1_Texpr_i _Larguments_9[256] = {0};
+uint8_t* _Lgroup_sizes_6;
+uint8_t _Largument_count_7;
+_Tcp1_Texpr_i _Larguments_8[256] = {0};
 GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&_Lthis_expr_2, _Lreader_1);
 _Tcp1_Tid_Frd_2(&_Lfunc_name_3, _Lreader_1);
 _Langle_4 = ((bool)((_Tcp1_Trdr_Fn1_1(_Lreader_1) != 0)));
 _Lgroup_count_5 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-int32_t _Li_7;
-_Li_7 = ((int32_t)(0));
-for(int i = _Lgroup_count_5; i > 0; ) {
+_Lgroup_sizes_6 = ((uint8_t*)((*_Lreader_1)._Mp1));
+(*_Lreader_1)._Mpos += _Lgroup_count_5;
+_Largument_count_7 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
+int32_t _Li_9;
+_Li_9 = ((int32_t)(0));
+for(int i = _Largument_count_7; i > 0; ) {
 i --;
-_Lgroup_sizes_6[_Li_7] = _Tcp1_Trdr_Fn1_1(_Lreader_1);
+GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&_Larguments_8[_Li_9], _Lreader_1);
 continue_0:;
-_Li_7++;
+_Li_9++;
 }
 break_0:;
-_Largument_count_8 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-int32_t _Li_10;
-_Li_10 = ((int32_t)(0));
-for(int i = _Largument_count_8; i > 0; ) {
-i --;
-GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&_Larguments_9[_Li_10], _Lreader_1);
-continue_1:;
-_Li_10++;
-}
-break_1:;
-GP_TRY((void)0, _Tcp1_Texpr_i_Fset_method_8,_Lexpression_id_0, _Lthis_expr_2, _Lfunc_name_3, _Langle_4, _Lgroup_count_5, _Lgroup_sizes_6, _Largument_count_8, _Larguments_9);
+GP_TRY((void)0, _Tcp1_Texpr_i_Fset_method_8,_Lexpression_id_0, _Lthis_expr_2, _Lfunc_name_3, _Langle_4, _Lgroup_count_5, _Lgroup_sizes_6, _Largument_count_7, _Larguments_8);
 }
 static inline void _Tcp1_Texpr_i_Frd_func_2(_Tcp1_Texpr_i _Lexpression_id_0, union _Tcp1_Trdr* _Lreader_1) {
 _Tcp1_Tat _Lscope_id_2;
 _Tcp1_Tid _Lfunc_name_3;
 bool _Langle_4;
 uint8_t _Lgroup_count_5;
-uint8_t _Lgroup_sizes_6[_Tcp1_Cexpr_carg_group_limit] = {0};
-uint8_t _Largument_count_8;
-_Tcp1_Texpr_i _Larguments_9[256] = {0};
+uint8_t* _Lgroup_sizes_6;
+uint8_t _Largument_count_7;
+_Tcp1_Texpr_i _Larguments_8[256] = {0};
 _Tcp1_Tat_Frd_2(&_Lscope_id_2, _Lreader_1);
 _Tcp1_Tid_Frd_2(&_Lfunc_name_3, _Lreader_1);
 _Langle_4 = ((bool)((_Tcp1_Trdr_Fn1_1(_Lreader_1) != 0)));
 _Lgroup_count_5 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-int32_t _Li_7;
-_Li_7 = ((int32_t)(0));
-for(int i = _Lgroup_count_5; i > 0; ) {
+_Lgroup_sizes_6 = ((uint8_t*)((*_Lreader_1)._Mp1));
+(*_Lreader_1)._Mpos += _Lgroup_count_5;
+_Largument_count_7 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
+int32_t _Li_9;
+_Li_9 = ((int32_t)(0));
+for(int i = _Largument_count_7; i > 0; ) {
 i --;
-_Lgroup_sizes_6[_Li_7] = _Tcp1_Trdr_Fn1_1(_Lreader_1);
+GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&_Larguments_8[_Li_9], _Lreader_1);
 continue_0:;
-_Li_7++;
+_Li_9++;
 }
 break_0:;
-_Largument_count_8 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-int32_t _Li_10;
-_Li_10 = ((int32_t)(0));
-for(int i = _Largument_count_8; i > 0; ) {
-i --;
-GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&_Larguments_9[_Li_10], _Lreader_1);
-continue_1:;
-_Li_10++;
-}
-break_1:;
-GP_TRY((void)0, _Tcp1_Texpr_i_Fset_func_8,_Lexpression_id_0, _Lscope_id_2, _Lfunc_name_3, _Langle_4, _Lgroup_count_5, _Lgroup_sizes_6, _Largument_count_8, _Larguments_9);
+GP_TRY((void)0, _Tcp1_Texpr_i_Fset_func_8,_Lexpression_id_0, _Lscope_id_2, _Lfunc_name_3, _Langle_4, _Lgroup_count_5, _Lgroup_sizes_6, _Largument_count_7, _Larguments_8);
 }
 static inline void _Tcp1_Texpr_i_Frd_cast_fast_2(_Tcp1_Texpr_i _Lexpression_id_0, union _Tcp1_Trdr* _Lreader_1) {
 struct _Tcp1_Texpr_cast_fast* _Lnode_2 = {0};
@@ -10395,7 +10404,8 @@ return ret_127_7;
 }
 void _Tcp1_Texpr_i_Fset_method_8(_Tcp1_Texpr_i _Lexpression_id_0, _Tcp1_Texpr_i _Lthis_expr_1, _Tcp1_Tid _Lfunc_name_2, bool _Langle_3, uint8_t _Lgroup_count_4, uint8_t* _Lgroup_sizes_5, uint8_t _Largument_count_6, _Tcp1_Texpr_i* _Larguments_7) {
 struct _Tcp1_Texpr_method* _Lcall_8 = {0};
-GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_8, sizeof(struct _Tcp1_Tcarg) * _Largument_count_6);
+GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_8, _Tcp1_Fgroup_extra_3(sizeof(struct _Tcp1_Tcarg), _Largument_count_6, _Lgroup_count_4));
+(*_Lcall_8)._Mgroup_sizes = _Tcp1_Fgroup_tail_2((*_Lcall_8)._Marguments, sizeof(struct _Tcp1_Tcarg) * _Largument_count_6);
 _Tcp1_Texpr_i_Fset_3(_Lexpression_id_0, &(*_Lcall_8)._Mbase, _Tcp1_Texpr_type_Cmethod);
 (*_Lcall_8)._Mthis = _Lthis_expr_1;
 (*_Lcall_8)._Mfunc_name = _Lfunc_name_2;
@@ -10468,7 +10478,8 @@ _Tcp1_Texpr_i_Fset_3(_Lexpression_id_0, &(*_Lnode_2)._Mbase, _Tcp1_Texpr_type_Cb
 }
 void _Tcp1_Texpr_i_Fset_func_8(_Tcp1_Texpr_i _Lexpression_id_0, _Tcp1_Tat _Lscope_id_1, _Tcp1_Tid _Lfunc_name_2, bool _Langle_3, uint8_t _Lgroup_count_4, uint8_t* _Lgroup_sizes_5, uint8_t _Largument_count_6, _Tcp1_Texpr_i* _Larguments_7) {
 struct _Tcp1_Texpr_func* _Lcall_8 = {0};
-GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_8, sizeof(struct _Tcp1_Tcarg) * _Largument_count_6);
+GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_8, _Tcp1_Fgroup_extra_3(sizeof(struct _Tcp1_Tcarg), _Largument_count_6, _Lgroup_count_4));
+(*_Lcall_8)._Mgroup_sizes = _Tcp1_Fgroup_tail_2((*_Lcall_8)._Marguments, sizeof(struct _Tcp1_Tcarg) * _Largument_count_6);
 _Tcp1_Texpr_i_Fset_3(_Lexpression_id_0, &(*_Lcall_8)._Mbase, _Tcp1_Texpr_type_Cfunc);
 (*_Lcall_8)._Mat = _Lscope_id_1;
 (*_Lcall_8)._Mfunc_name = _Lfunc_name_2;
@@ -11115,15 +11126,14 @@ _Tcp1_Tat _Ltype_i_3;
 struct _Tcp1_Tat_data* _Ltype_8;
 _Tcp1_Tstruct _Lstruct_i_27;
 struct _Tcp1_Tstruct_data* _Lstruct_id_28;
-_Tcp1_Tid _Lmember_29;
+struct _Tlibcp1_Tfmt_Tf_cstr _L_29 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_30 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_31 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_32 = {0};
 struct _Tlibcp1_Tfmt_Tf_cstr _L_33 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_34 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_35 = {0};
-struct _Tlibcp1_Tfmt _L_36 = {0};
-struct _Tlibcp1_Tfmt_Tf_char _L_46 = {0};
-struct _Tlibcp1_Tfmt _L_47 = {0};
+struct _Tlibcp1_Tfmt _L_34 = {0};
+struct _Tlibcp1_Tfmt_Tf_char _L_44 = {0};
+struct _Tlibcp1_Tfmt _L_45 = {0};
 _Lnode_2 = ((struct _Tcp1_Texpr_fvar*)(_Lexpr_0));
 _Ltype_i_3 = ((_Tcp1_Tat)(GP_VALUE((void)0, _Tcp1_Texpr_i_Ftype_1,(*_Lnode_2)._Mexpr)));
 if(_Ltype_i_3 == _Tcp1_Tat_Cnil) {
@@ -11215,81 +11225,72 @@ return;
 _Lstruct_i_27 = ((_Tcp1_Tstruct)((*_Ltype_8)._Mdecl._Mstruct_id));
 GP_TRY((void)0, _Tcp1_Tstruct_Foutput_1,_Lstruct_i_27);
 _Lstruct_id_28 = ((struct _Tcp1_Tstruct_data*)(_Tcp1_Tstruct_Fptr_1(_Lstruct_i_27)));
-_Lmember_29 = ((_Tcp1_Tid)((*_Lnode_2)._Mmember));
-_Tcp1_Tfvar _Li_30;
-_Li_30 = ((_Tcp1_Tfvar)(((_Tcp1_Tfvar)(0))));
-for(int i = (*_Lstruct_id_28)._Mfield_count; i > 0; ) {
-i --;
-if((*_Lstruct_id_28)._Mfields[_Li_30]._Mdecl._Mname == _Lmember_29) {
-(*_Lnode_2)._Mfvar = _Li_30;
+(*_Lnode_2)._Mfvar = GP_VALUE((void)0, _Tcp1_Ffind_field_2,_Lstruct_id_28, (*_Lnode_2)._Mmember);
+if((*_Lnode_2)._Mfvar != _Tcp1_Tfvar_Cnil) {
 (*_Lok_1) = true;
 return;
 }
-continue_0:;
-_Li_30++;
-}
-break_0:;
+_Tlibcp1_Fstdbuf_1(&_L_34);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_34, "Type '", 6u, &_L_29);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Ltype_8)._Mname._Mid, &_L_34, &_L_30);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_34, "' has no field '", 16u, &_L_31);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lnode_2)._Mmember, &_L_34, &_L_32);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_34, "'.", 2u, &_L_33);
+GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_34);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_29, &_L_34);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_30, &_L_34);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_31, &_L_34);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_32, &_L_34);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_33, &_L_34);
+_Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_34);
+if((*_Lstruct_id_28)._Mfield_count != 0) {
+struct _Tlibcp1_Tfmt_Tf_cstr _L_35 = {0};
+struct _Tlibcp1_Tfmt _L_36 = {0};
 _Tlibcp1_Fstdbuf_1(&_L_36);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_36, "Type '", 6u, &_L_31);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Ltype_8)._Mname._Mid, &_L_36, &_L_32);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_36, "' has no field '", 16u, &_L_33);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lnode_2)._Mmember, &_L_36, &_L_34);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_36, "'.", 2u, &_L_35);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_36, " Available fields: ", 19u, &_L_35);
 GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_36);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_31, &_L_36);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_32, &_L_36);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_33, &_L_36);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_34, &_L_36);
 _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_35, &_L_36);
 _Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_36);
-if((*_Lstruct_id_28)._Mfield_count != 0) {
-struct _Tlibcp1_Tfmt_Tf_cstr _L_37 = {0};
-struct _Tlibcp1_Tfmt _L_38 = {0};
-_Tlibcp1_Fstdbuf_1(&_L_38);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_38, " Available fields: ", 19u, &_L_37);
-GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_38);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_37, &_L_38);
-_Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_38);
-int32_t _Li_39;
-_Li_39 = ((int32_t)(0));
+int32_t _Li_37;
+_Li_37 = ((int32_t)(0));
 for(int i = (*_Lstruct_id_28)._Mfield_count; i > 0; ) {
 i --;
-struct _Tlibcp1_Tfmt_Tf_cstr _L_44 = {0};
-struct _Tlibcp1_Tfmt _L_45 = {0};
-if(_Li_39 == 5) {
+struct _Tlibcp1_Tfmt_Tf_cstr _L_42 = {0};
+struct _Tlibcp1_Tfmt _L_43 = {0};
+if(_Li_37 == 5) {
+struct _Tlibcp1_Tfmt_Tf_cstr _L_38 = {0};
+struct _Tlibcp1_Tfmt _L_39 = {0};
+_Tlibcp1_Fstdbuf_1(&_L_39);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_39, ", ...", 5u, &_L_38);
+GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_39);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_38, &_L_39);
+_Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_39);
+goto break_0;
+}
+if(_Li_37 != 0) {
 struct _Tlibcp1_Tfmt_Tf_cstr _L_40 = {0};
 struct _Tlibcp1_Tfmt _L_41 = {0};
 _Tlibcp1_Fstdbuf_1(&_L_41);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_41, ", ...", 5u, &_L_40);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_41, ", ", 2u, &_L_40);
 GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_41);
 _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_40, &_L_41);
 _Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_41);
-goto break_1;
 }
-if(_Li_39 != 0) {
-struct _Tlibcp1_Tfmt_Tf_cstr _L_42 = {0};
-struct _Tlibcp1_Tfmt _L_43 = {0};
 _Tlibcp1_Fstdbuf_1(&_L_43);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_43, ", ", 2u, &_L_42);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lstruct_id_28)._Mfields[_Li_37]._Mdecl._Mname, &_L_43, &_L_42);
 GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_43);
 _Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_42, &_L_43);
 _Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_43);
+continue_0:;
+_Li_37++;
 }
-_Tlibcp1_Fstdbuf_1(&_L_45);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Lstruct_id_28)._Mfields[_Li_39]._Mdecl._Mname, &_L_45, &_L_44);
-GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1,&_L_45);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_44, &_L_45);
-_Tlibcp1_Tfmt_Ff_stdbuf_1(&_L_45);
-continue_1:;
-_Li_39++;
+break_0:;
 }
-break_1:;
-}
-_Tlibcp1_Fstdout_1(&_L_47);
-_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2('\012', &_L_47, &_L_46);
-GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_47);
-_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_46, &_L_47);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_47);
+_Tlibcp1_Fstdout_1(&_L_45);
+_Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2('\012', &_L_45, &_L_44);
+GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_45);
+_Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_44, &_L_45);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_45);
 }
 static inline void _Tcp1_Texpr_i_Fprocess_gvar_2(struct _Tcp1_Texpr* _Lexpr_0, bool* _Lok_1) {
 struct _Tcp1_Texpr_gvar* _Lnode_2;
@@ -12471,23 +12472,23 @@ int32_t _Tcp1_Trdr_Fi_1(union _Tcp1_Trdr* _Lreader_0) {
 uint64_t _Lx_1;
 _Lx_1 = ((uint64_t)(_Tcp1_Trdr_FN_1(_Lreader_0)));
 if((_Lx_1 & 1) != 0) {
-int32_t ret_97_28 = ((int32_t)(0 - (((int64_t)(_Lx_1 >> 1)))));
-return ret_97_28;
+int32_t ret_98_28 = ((int32_t)(0 - (((int64_t)(_Lx_1 >> 1)))));
+return ret_98_28;
 }
-int32_t ret_98_10 = ((int32_t)(_Lx_1 >> 1));
-return ret_98_10;
+int32_t ret_99_10 = ((int32_t)(_Lx_1 >> 1));
+return ret_99_10;
 }
 static inline float _Tcp1_Trdr_Ff4_1(union _Tcp1_Trdr* _Lreader_0) {
 float _Lv_1 = {0};
 _Tcp1_Trdr_Fcopy_3(_Lreader_0, &_Lv_1, 4);
-float ret_108_10 = _Lv_1;
-return ret_108_10;
+float ret_109_10 = _Lv_1;
+return ret_109_10;
 }
 static inline double _Tcp1_Trdr_Ff8_1(union _Tcp1_Trdr* _Lreader_0) {
 double _Lv_1 = {0};
 _Tcp1_Trdr_Fcopy_3(_Lreader_0, &_Lv_1, 8);
-double ret_113_10 = _Lv_1;
-return ret_113_10;
+double ret_114_10 = _Lv_1;
+return ret_114_10;
 }
 static inline void _Tcp1_Tmath_Frd_2(_Tcp1_Tmath* _Larithmetic_0, union _Tcp1_Trdr* _Lreader_1) {
 (*_Larithmetic_0) = ((_Tcp1_Tmath)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
@@ -12495,48 +12496,33 @@ static inline void _Tcp1_Tmath_Frd_2(_Tcp1_Tmath* _Larithmetic_0, union _Tcp1_Tr
 void _Tcp1_Fread_meta_call_4(_Tcp1_Texpr_i _Lindex_0, union _Tcp1_Trdr* _Lreader_1, _Tcp1_Tat _Lscope_2, _Tcp1_Texpr_i _Lreceiver_3) {
 _Tcp1_Tid _Lname_4;
 uint8_t _Lgroup_count_5;
-uint8_t _Lsizes_6[_Tcp1_Cexpr_carg_group_limit] = {0};
-uint8_t _Lcount_8;
-struct _Tcp1_Tmeta_call* _Lcall_9 = {0};
+uint8_t* _Lsizes_6;
+uint8_t _Lcount_7;
+struct _Tcp1_Tmeta_call* _Lcall_8 = {0};
 _Tcp1_Tid_Frd_2(&_Lname_4, _Lreader_1);
 _Lgroup_count_5 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-int32_t _Li_7;
-_Li_7 = ((int32_t)(0));
-for(int i = _Lgroup_count_5; i > 0; ) {
+_Lsizes_6 = ((uint8_t*)((*_Lreader_1)._Mp1));
+(*_Lreader_1)._Mpos += _Lgroup_count_5;
+_Lcount_7 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
+GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_8, sizeof(struct _Tcp1_Tmeta_argument) * _Lcount_7);
+_Tcp1_Texpr_i_Fset_3(_Lindex_0, &(*_Lcall_8)._Mbase, _Tcp1_Texpr_type_Cmetafunc);
+(*_Lcall_8)._Mscope = _Lscope_2;
+(*_Lcall_8)._Mreceiver = _Lreceiver_3;
+(*_Lcall_8)._Mname = _Lname_4;
+(*_Lcall_8)._Mgroup_count = _Lgroup_count_5;
+(*_Lcall_8)._Mgroup_sizes = _Lsizes_6;
+(*_Lcall_8)._Margument_count = _Lcount_7;
+int32_t _Li_9;
+_Li_9 = ((int32_t)(0));
+for(int i = _Lcount_7; i > 0; ) {
 i --;
-_Lsizes_6[_Li_7] = _Tcp1_Trdr_Fn1_1(_Lreader_1);
+GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_8)._Marguments[_Li_9]._Mexpr, _Lreader_1);
+GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_8)._Marguments[_Li_9]._Mtemporary, _Lreader_1);
 continue_0:;
-_Li_7++;
+_Li_9++;
 }
 break_0:;
-_Lcount_8 = ((uint8_t)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
-GP_TRY((void)0, _Tcp1_Fquick_alloc_plus_2,_Lcall_9, sizeof(struct _Tcp1_Tmeta_argument) * _Lcount_8);
-_Tcp1_Texpr_i_Fset_3(_Lindex_0, &(*_Lcall_9)._Mbase, _Tcp1_Texpr_type_Cmetafunc);
-(*_Lcall_9)._Mscope = _Lscope_2;
-(*_Lcall_9)._Mreceiver = _Lreceiver_3;
-(*_Lcall_9)._Mname = _Lname_4;
-(*_Lcall_9)._Mgroup_count = _Lgroup_count_5;
-int32_t _Li_10;
-_Li_10 = ((int32_t)(0));
-for(int i = _Lgroup_count_5; i > 0; ) {
-i --;
-(*_Lcall_9)._Mgroup_sizes[_Li_10] = _Lsizes_6[_Li_10];
-continue_1:;
-_Li_10++;
-}
-break_1:;
-(*_Lcall_9)._Margument_count = _Lcount_8;
-int32_t _Li_11;
-_Li_11 = ((int32_t)(0));
-for(int i = _Lcount_8; i > 0; ) {
-i --;
-GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_9)._Marguments[_Li_11]._Mexpr, _Lreader_1);
-GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_9)._Marguments[_Li_11]._Mtemporary, _Lreader_1);
-continue_2:;
-_Li_11++;
-}
-break_2:;
-GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_9)._Mcontext, _Lreader_1);
+GP_TRY((void)0, _Tcp1_Texpr_i_Frd_2,&(*_Lcall_8)._Mcontext, _Lreader_1);
 }
 static inline void _Tcp1_Tunary_Frd_2(_Tcp1_Tunary* _Loperator_0, union _Tcp1_Trdr* _Lreader_1) {
 (*_Loperator_0) = ((_Tcp1_Tunary)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
@@ -12685,6 +12671,21 @@ struct _Tcp1_Texpr_unary* _Lnode_2;
 _Lnode_2 = ((struct _Tcp1_Texpr_unary*)(_Lexpr_0));
 (*_Lat_1) = GP_VALUE((void)0, _Tcp1_Texpr_i_Ftype_1,(*_Lnode_2)._Mexpr);
 }
+static inline size_t _Tcp1_Fgroup_extra_3(size_t _Lwidth_0, uint8_t _Lcount_1, uint8_t _Lgroups_2) {
+if(_Lcount_1 == 0) {
+uint8_t ret_28_20 = _Lgroups_2;
+return ret_28_20;
+}
+size_t ret_29_4 = (_Lwidth_0 * (_Lcount_1 - 1)) + _Lgroups_2;
+return ret_29_4;
+}
+static inline uint8_t* _Tcp1_Fgroup_tail_2(void* _Litems_0, size_t _Lbytes_1) {
+union _Tcp1_Trdr _Ltail_2 = {0};
+_Ltail_2._Mref = _Litems_0;
+_Ltail_2._Mpos += _Lbytes_1;
+uint8_t* ret_35_4 = _Ltail_2._Mp1;
+return ret_35_4;
+}
 static inline void _Tcp1_Texpr_i_Ftry_deduce_cvar_2(struct _Tcp1_Texpr* _Lexpr_0, _Tcp1_Tat _Lat_1) {
 struct _Tcp1_Texpr_cvar* _Lnode_2;
 _Lnode_2 = ((struct _Tcp1_Texpr_cvar*)(_Lexpr_0));
@@ -12711,12 +12712,12 @@ static inline bool _Tcp1_Texpr_i_Fprocess_case_func_2(struct _Tcp1_Texpr* _Lexpr
 struct _Tcp1_Texpr_func* _Lcall_2;
 _Lcall_2 = ((struct _Tcp1_Texpr_func*)(_Lexpr_0));
 if(!GP_VALUE(0, _Tcp1_Fbind_arguments_4,_Lindex_1, (*_Lcall_2)._Marguments, (*_Lcall_2)._Margument_count, NULL)) {
-bool ret_355_78 = false;
-return ret_355_78;
+bool ret_353_78 = false;
+return ret_353_78;
 }
 (*_Lcall_2)._Mfunction_index = _Lindex_1;
-bool ret_357_7 = true;
-return ret_357_7;
+bool ret_355_7 = true;
+return ret_355_7;
 }
 int32_t _Tcp1_Tindex_Flookup_5(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tat _Lscope_1, _Tcp1_Tid _Lname_2, bool _Lglobal_3, bool _Lparents_4) {
 if((*_Ltable_0)._Mcount == 0) {
@@ -13010,12 +13011,12 @@ _Lgroup_7 = ((int32_t)(0));
 for(int i = _Lgroup_count_1; i > 0; ) {
 i --;
 int32_t _Lsupplied_8;
-int8_t _Lrequired_9;
+uint8_t _Lrequired_9;
 _Lsupplied_8 = ((int32_t)(((int32_t)(_Lgroups_2[_Lgroup_7]))));
 if((_Lmethod_5 && ((*_Ldeclaration_0)._Mreceiver_group == _Lgroup_7))) {
 _Lsupplied_8++;
 }
-_Lrequired_9 = ((int8_t)((*_Ldeclaration_0)._Mgroup_sizes[_Lgroup_7]));
+_Lrequired_9 = ((uint8_t)((*_Ldeclaration_0)._Mgroup_sizes[_Lgroup_7]));
 if((_Lvariadic_6 && (_Lgroup_7 == (_Lgroup_count_1 - 1)))) {
 if(_Lrequired_9 > _Lsupplied_8) {
 bool ret_87_35 = false;
@@ -13272,6 +13273,48 @@ return ret_32_54;
 }
 bool ret_33_4 = _Tcp1_Fcompatible_4(_Lsource_0, _Lsource_depth_1, _Ltarget_2, _Ltarget_depth_3);
 return ret_33_4;
+}
+_Tcp1_Tfvar _Tcp1_Ffind_field_2(struct _Tcp1_Tstruct_data* _Lrecord_0, _Tcp1_Tid _Lname_1) {
+if((*_Lrecord_0)._Mfield_count <= 12) {
+_Tcp1_Tfvar _Li_2;
+_Li_2 = ((_Tcp1_Tfvar)(((_Tcp1_Tfvar)(0))));
+for(int i = (*_Lrecord_0)._Mfield_count; i > 0; ) {
+i --;
+if((*_Lrecord_0)._Mfields[_Li_2]._Mdecl._Mname == _Lname_1) {
+_Tcp1_Tfvar ret_8_50 = _Li_2;
+return ret_8_50;
+}
+continue_0:;
+_Li_2++;
+}
+break_0:;
+_Tcp1_Tfvar ret_10_7 = _Tcp1_Tfvar_Cnil;
+return ret_10_7;
+}
+if((*_Lrecord_0)._Mfield_index == NULL) {
+struct _Tcp1_Tindex* _Ltable_3;
+int32_t _Lcapacity_4;
+GP_TRY(0, _Tcp1_Fquick_alloc_one_1,(*_Lrecord_0)._Mfield_index);
+_Ltable_3 = ((struct _Tcp1_Tindex*)((*_Lrecord_0)._Mfield_index));
+_Lcapacity_4 = ((int32_t)(GP_VALUE(0, _Tcp1_Fgrow_1,(*_Lrecord_0)._Mfield_count * 2)));
+GP_TRY(0, _Tcp1_Fquick_alloc_arr_2,(*_Ltable_3)._Mslots, _Lcapacity_4);
+(*_Ltable_3)._Mmask = (_Lcapacity_4 - 1);
+int32_t _Li_5;
+_Li_5 = ((int32_t)(0));
+for(int i = (*_Lrecord_0)._Mfield_count; i > 0; ) {
+i --;
+_Tcp1_Tid _Lkey_6;
+_Lkey_6 = ((_Tcp1_Tid)((*_Lrecord_0)._Mfields[_Li_5]._Mdecl._Mname));
+if(_Tcp1_Tindex_Flookup_name_2(_Ltable_3, _Lkey_6) == -1) {
+GP_TRY(0, _Tcp1_Tindex_Fbind_name_3,_Ltable_3, _Lkey_6, _Li_5);
+}
+continue_1:;
+_Li_5++;
+}
+break_1:;
+}
+_Tcp1_Tfvar ret_24_4 = ((_Tcp1_Tfvar)(_Tcp1_Tindex_Flookup_name_2((*_Lrecord_0)._Mfield_index, _Lname_1)));
+return ret_24_4;
 }
 bool _Tcp1_Tgvar_Fprocess_1(_Tcp1_Tgvar _Lglobal_id_0) {
 struct _Tcp1_Tdecl_gvar* _Lgvar_1;
@@ -13676,6 +13719,19 @@ return ret_63_7;
 bool ret_65_4 = true;
 return ret_65_4;
 }
+int32_t _Tcp1_Tindex_Flookup_name_2(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1) {
+if((*_Ltable_0)._Mcount == 0) {
+int32_t ret_81_29 = -1;
+return ret_81_29;
+}
+int32_t ret_82_7 = ((int32_t)((*_Ltable_0)._Mslots[_Tcp1_Tindex_Fidentifier_slot_2(_Ltable_0, _Lname_1)]._Mrow)) - 1;
+return ret_82_7;
+}
+void _Tcp1_Tindex_Fbind_name_3(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1, int32_t _Lindex_2) {
+GP_TRY((void)0, _Tcp1_Tindex_Fensure_1,_Ltable_0);
+_Tcp1_Tindex_Finsert_4(_Ltable_0, _Tcp1_Tindex_Fidentifier_slot_2(_Ltable_0, _Lname_1), ((uint32_t)(_Lname_1)), _Lindex_2 + 1);
+(*_Ltable_0)._Mcount++;
+}
 bool _Tcp1_Tmeta_call_Flower_group_5(struct _Tcp1_Tmeta_call* _Lcall_0, struct _Tcp1_Tdecl_func* _Lfunction_1, uint8_t _Lgroup_2, uint8_t _Loffset_3, bool _Lsave_4) {
 _Tcp1_Texpr_i _Linput_5;
 uint8_t _Loptions_6;
@@ -13770,6 +13826,20 @@ return ret_13_34;
 }
 size_t ret_14_4 = sizeof(size_t);
 return ret_14_4;
+}
+uint32_t _Tcp1_Tindex_Fidentifier_slot_2(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tid _Lname_1) {
+uint32_t _Lslot_2;
+_Lslot_2 = ((uint32_t)((((uint32_t)(_Lname_1)) & (*_Ltable_0)._Mmask)));
+while((*_Ltable_0)._Mslots[_Lslot_2]._Mrow != 0) {
+if((*_Ltable_0)._Mslots[_Lslot_2]._Mhash == ((uint32_t)(_Lname_1))) {
+goto break_0;
+}
+_Lslot_2 = ((_Lslot_2 + 1) & (*_Ltable_0)._Mmask);
+continue_0:;
+}
+break_0:;
+uint32_t ret_78_7 = _Lslot_2;
+return ret_78_7;
 }
 uint32_t _Tcp1_Texpr_str_Flen_1(struct _Tcp1_Texpr_str* _Lstring_0) {
 uint32_t _Llength_1;

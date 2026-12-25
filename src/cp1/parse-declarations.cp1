@@ -188,7 +188,8 @@ decl-func-end(row'u32, col'u32, angle'bool) @process @real-name(cp1_act_decl_fun
       resize-array(.function-list, 'base(.function-capacity))
    }
    function'decl-func
-   quick-alloc-plus(function, 'farg['usz] * .pending-parameter-count)
+   quick-alloc-plus(function, group-extra('farg['usz], .pending-parameter-count, .pending-group-count))
+   function.group-sizes = group-tail(function.parameters, 'farg['usz] * .pending-parameter-count)
    .current-function = function
    .nest-id = 0
    .function-list[function-id] = function

@@ -67,6 +67,27 @@ struct 'index[
       return -1
    }
 }
+// Identifier IDs are unique within a pass, so the full ID is the key.
+using 'index {
+   identifier-slot(table'this, name'id)'u32 {
+      slot' = 'u32(name) & table.mask
+      loop table.slots[slot].row != 0 {
+         if table.slots[slot].hash == 'u32(name) { break }
+         slot = (slot + 1) & table.mask
+      }
+      return slot
+   }
+   lookup-name(table'this, name'id)'i32 {
+      if table.count == 0 { return -1 }
+      return 'i32(table.slots[table.identifier-slot(name)].row) - 1
+   }
+   bind-name(table'this, name'id, index'i32) {
+      table.ensure()
+      table.insert(table.identifier-slot(name), 'u32(name), index + 1)
+      table.count++
+   }
+}
+
 scope-hash(parent'at, kind'name-type, name'id)'u32 {
    return (('u32(parent) * 16777619) ^ 'u32(name)) + ('u32(kind) * 31)
 }

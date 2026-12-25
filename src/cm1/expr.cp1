@@ -272,7 +272,10 @@ expr-logical(left'expr, is-and'bool, right'expr)'expr @process @real-name(cm1_ac
    expr.is-and = is-and
    return expr
 }
-struct 'expr-conditional[base'expr., condition'expr, then-expr'expr, false-expr'expr]
+struct 'expr-conditional[
+   base'expr., condition'expr, then-expr'expr, false-expr'expr,
+   common-type'type, common-depth'stars, common-stack-depth'stars, arithmetic'bool,
+]
 expr-conditional(condition'expr, then-expr'expr, false-expr'expr)'expr @process @real-name(cm1_act_expr_conditional) {
    expr'expr-conditional = expr-alloc('expr-conditional['usz], #conditional, condition.info)
    expr.condition = condition

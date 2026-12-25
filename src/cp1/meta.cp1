@@ -1,6 +1,22 @@
 'c = 'libc
 'c1 = 'libcp1
 using 'cp1 {
+// Templates may add scopes between reflection requests. Append only new
+// IDs, in declaration order. Root (zero) can never itself be a child.
+indexed-scopes'at
+index-children() {
+   if .indexed-scopes == #root { .indexed-scopes = 'at(2) }
+   loop .indexed-scopes < .scope-count {
+      id' = .indexed-scopes++
+      parent' = id.ptr().parent.ptr()
+      if parent.last-child == #root {
+         parent.first-child = id
+      } else {
+         parent.last-child.ptr().next-sibling = id
+      }
+      parent.last-child = id
+   }
+}
 using 'at {
    jscode-write-name(scope-id'this) {
       at' = scope-id.ptr()
@@ -23,14 +39,12 @@ using 'at {
    }
    jscode-write(scope-id'this) {
       jscode{"{\n\ttypev:["}
-      loop child-id' = 'at(2); .scope-count - 'at(2); child-id++ {
+      loop child-id' = scope-id.ptr().first-child; child-id != #root; child-id = child-id.ptr().next-sibling {
          child' = child-id.ptr()
-         if child.parent == scope-id {
-            if child.type == #basic {
-               jscode{''" child.name.basic.cp1-name() '<",>}
-            } else {
-               jscode{''" child.name.id '<",>}
-            }
+         if child.type == #basic {
+            jscode{''" child.name.basic.cp1-name() '<",>}
+         } else {
+            jscode{''" child.name.id '<",>}
          }
       }
       jscode{"],\n\ttype:"}
@@ -189,6 +203,7 @@ expand-js(template'template-code-data, instance'template-inst-data) {
       }
    }
    if template.with-reflection {
+      index-children()
       jscode{
       '= let cp1_refl = {
       '- "root":

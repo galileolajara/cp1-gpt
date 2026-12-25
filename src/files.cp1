@@ -26,8 +26,7 @@ using 'engine {
       size' = 'c.strlen(s) + 1
       return 'c.memcpy(reserve(size), s, size)
    }
-   // Seek before reserving. Close the descriptor before reporting any error.
-   load(path'char[], len'usz&, search'bool)'u8[] {
+   open-input(path'char[], search'bool)'x'fd {
       location(path, 1, 1)
       fd' = 'x.open(path, #rdonly)
       full'char[#path-limit]
@@ -50,6 +49,14 @@ using 'engine {
          }
       }
       if fd == #nil { io-error("Cannot open input file", error-code()) }
+      return fd
+   }
+   load(path'char[], len'usz&)'u8[] {
+      fd' = open-input(path, false)
+      return read-input(fd, len)
+   }
+   // Seek before reserving. Close the descriptor before reporting any error.
+   read-input(fd'x'fd, len'usz&)'u8[] {
       end' = fd.seek(0, #end)
       if (end < 0) || (fd.seek(0, #set) != 0) {
          code' = error-code()
@@ -87,7 +94,6 @@ using 'engine {
          position(row, col)
          fail("Unexpected NUL in source file")
       }
-      if search && (.depth == 0) { dependency(path) }
       return &data[1]
    }
    write-all(fd'x'fd, data'u8[], len'usz)'bool {
@@ -99,12 +105,15 @@ using 'engine {
       }
       return true
    }
+   same-output(path'char[], data'ref, size'usz, extra'ref, extra-size'usz)'bool @real-name(gp_same_output)
    publish(path'char[], data'ref, size'usz, extra'ref, extra-size'usz) {
       location(path, 1, 1)
       tmp'char[#path-limit]
       n' = 'c.strlen(path)
       if n == 0 { fail("Missing output file name") }
       if (n + 12) >= #path-limit { fail("Output path is too long to create a temporary file") }
+      // Preserve timestamps for downstream builds, including split CM1 images.
+      if same-output(path, data, size, extra, extra-size) { return }
       'c.memcpy(tmp, path, n)
       'c.strcpy(&tmp[n], ".tmp.XXXXXX")
       fd' = 'x.mkstemp(tmp)
