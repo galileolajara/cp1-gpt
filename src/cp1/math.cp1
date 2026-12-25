@@ -299,7 +299,7 @@ using 'expr-i {
             case #xor { 'c1.stdbuf{"^"} }
          }
          operand-error(e.left-val, e.right-val)
-         'c.exit(#failure)
+         reject()
          return
       }
       loop i' = 0; e.item-c; i++ {
@@ -322,7 +322,7 @@ using 'expr-i {
                case #xor { 'c1.stdbuf{"^"} }
             }
             operand-error(e.left-val, item.val)
-            'c.exit(#failure)
+            reject()
             return
          }
       }

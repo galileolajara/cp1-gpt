@@ -25,7 +25,7 @@ requires-type(li'line-info, reason'char[], t'type, stars'stars) {
    'c1.stdbuf{li ": " reason ", got "}
    describe(t, stars)
    'c1.stdout{''\n}
-   'c.exit(#failure)
+   reject()
 }
 mismatch(li'line-info, context'char[], expected'type, depth'stars, actual'type, got'stars) {
    'c1.stdbuf{li ": Type mismatch in " context ". Expected "}
@@ -36,7 +36,7 @@ expected-type(expected'type, depth'stars, actual'type, got'stars) {
    'c1.stdbuf{", got "}
    describe(actual, got)
    'c1.stdout{''\n}
-   'c.exit(#failure)
+   reject()
 }
 check-member(li'line-info, t'type, depth'stars, field'id, arrow'bool) {
    if (&&, t.is-aggregate(), (||, (&&, depth == #0, !arrow), (&&, depth == #1, arrow))) { return }
@@ -51,7 +51,7 @@ check-member(li'line-info, t'type, depth'stars, field'id, arrow'bool) {
    } else {
       'c1.stdout{". Dereference to a single pointer before using '->" field "'.\n"}
    }
-   'c.exit(#failure)
+   reject()
 }
 unknown-member(li'line-info, t'type, name'id) {
    'c1.stdbuf{li ": "}
@@ -66,7 +66,7 @@ unknown-member(li'line-info, t'type, name'id) {
       }
    }
    'c1.stdout{''\n}
-   'c.exit(#failure)
+   reject()
 }
 assignment-symbol(op'assign-op)'char[] {
    switch op {
@@ -88,7 +88,7 @@ invalid-assignment(li'line-info, op'assign-op, t'type, depth'stars) {
    'c1.stdbuf{li ": CM1 does not support '" assignment-symbol(op) "' on "}
    describe(t, depth)
    'c1.stdout{". Use '=' with a compatible value.\n"}
-   'c.exit(#failure)
+   reject()
 }
 math-symbol(op'math-op)'char[] {
    switch op {
@@ -117,6 +117,6 @@ math-error(expr'expr-math, reason'char[], left'type, ls'stars, right'type, rs'st
    'c1.stdbuf{" and "}
    describe(right, rs)
    'c1.stdout{''\n}
-   'c.exit(#failure)
+   reject()
 }
 }

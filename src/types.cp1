@@ -1,6 +1,19 @@
 'c = 'libc
 'c1 = 'libcp1
 using 'cp1 {
+// A value can be converted to another integer width. A reference exposes
+// the original storage to the callee, so its width must agree.
+integer-bytes(t'at)'usz {
+   if (t < basic-type(#char)) || (t > basic-type(#usz)) { return 0 }
+   if t == basic-type(#char) { return 1 }
+   if t == basic-type(#cint) { return 'cint['usz] }
+   if t <= basic-type(#u8) { return 1 }
+   if t <= basic-type(#u16) { return 2 }
+   if t <= basic-type(#u32) { return 4 }
+   if t <= basic-type(#u64) { return 8 }
+   return 'usz['usz]
+}
+
 // Conversions for arithmetic and calls differ from those for comparison.
 // Check numeric pointer depth here while preserving generic ref comparisons.
 comparable(src'at, src-c'u8, des'at, des-c'u8)'bool {

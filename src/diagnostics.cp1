@@ -4,7 +4,7 @@ require "LibC/string.cp1"
 'x = 'posix
 using 'engine {
    // Keep the location independent of the arena. Reporting must work even
-   // after a capacity error, or a jump out of a nested compilation.
+   // after a capacity error or a failed nested compilation.
    struct 'site[path'char[#path-limit], row'u32, col'u32]
    current'site.
    history'site.[#depth-limit]

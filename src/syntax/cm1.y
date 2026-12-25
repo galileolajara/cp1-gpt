@@ -246,6 +246,7 @@ lvar_declarator_first ::= type(t) ID(i) array_dims(a) ASSIGN initializer.
 {
    void *src = cm1_act_expr_initializer_final(
       t.ptr.ptr, (size_t)t.ptr.ptr2, ARRAY_DIM_C(a), PATH(i));
+   if (gp_failed) return YY_ERROR_ACTION;
    cm1_act_declarator_begin(t.ptr.ptr, (size_t)t.ptr.ptr3 == 1);
    cm1_act_declarator_lvar((size_t)t.ptr.ptr2, i.basic.id, ARRAY_DIM_V(a), ARRAY_DIM_C(a), src, PATH(i));
    ARRAY_DIM_POP(a);
@@ -264,6 +265,7 @@ lvar_declarator ::= COMMA stars_for_ids(s) ID(i) array_dims(a) ASSIGN initialize
 {
    void *src = cm1_act_declarator_initializer(
       s.basic.id, ARRAY_DIM_C(a), PATH(i));
+   if (gp_failed) return YY_ERROR_ACTION;
    cm1_act_declarator_lvar(s.basic.id, i.basic.id, ARRAY_DIM_V(a), ARRAY_DIM_C(a), src, PATH(i));
    ARRAY_DIM_POP(a);
 }

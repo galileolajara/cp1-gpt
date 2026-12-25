@@ -159,7 +159,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          switch.wr(expr, w, header) expr.type {
             default {
                'c1.stdout{"Cannot encode expression '" expr.type.cp1-name() "'.\n"}
-               'c.exit(#failure)
+               reject()
             }
          }
       }
@@ -181,7 +181,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          if r.n1() != 255 {
             'c1.stdout{"Invalid expression start in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
-            'c.exit(#failure)
+            reject()
          }
       }
       'expr-type.rd(type?, r)
@@ -193,7 +193,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          switch.rd(e-idx, r) type {
             default {
                'c1.stdout{"Unknown expression kind '" type.cp1-name() "' in the parser output. Check the cp1-parse version.\n"}
-               'c.exit(#failure)
+               reject()
             }
          }
       }
@@ -201,28 +201,28 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          if r.n1() != 255 {
             'c1.stdout{"Invalid expression end in the parser output. Regenerate it with cp1-parse.\n"}
             'c.out.flush()
-            'c.exit(#failure)
+            reject()
          }
       }
    }
    process(e'this)'bool {
       if e == #nil {
          'c1.stdout{"Expected an expression, but the parser supplied none.\n"}
-         'c.exit(#failure)
+         reject()
          return false
       }
       expr' = e.ptr()
       if expr.state == #done { return true }
       if expr.state == #visiting {
          'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": Circular expression dependency\n"}
-         'c.exit(#failure)
+         reject()
       }
       expr.state = #visiting
       ok' = false
       switch.process(expr, ok) expr.type {
          default {
             'c1.stdout{"Unsupported expression '" expr.type.cp1-name() "'.\n"}
-            'c.exit(#failure)
+            reject()
             return false
          }
       }
@@ -230,7 +230,7 @@ enum 'expr-i[#nil = -1, #0, #1]'i32 {
          if !reported() {
             'c1.stdout{"Cannot resolve expression '" expr.type.cp1-name() "'.\n"}
          }
-         'c.exit(#failure)
+         reject()
       }
       expr.state = #done
       return true

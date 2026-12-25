@@ -9,14 +9,11 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include "returns.h"
 
 void *gp_alloc(size_t);
 void *gp_resize(void *, size_t);
-_Noreturn void gp_stop(const char *, unsigned);
-_Noreturn void gp_fail(char *);
 void gp_record(const void *, size_t);
-int gp_printf(const char *, ...);
-int gp_fprintf(FILE *, const char *, ...);
 static inline void gp_discard(void *ptr) { (void)ptr; }
 
 /* Only included by generated language passes and the embedded interpreter.
@@ -25,12 +22,4 @@ static inline void gp_discard(void *ptr) { (void)ptr; }
 #define malloc gp_alloc
 #define realloc gp_resize
 #define free gp_discard
-#define exit(status) gp_stop(__FILE__, __LINE__)
-#define abort() gp_stop(__FILE__, __LINE__)
-#undef assert
-#define assert(expr) ((expr) ? (void)0 : \
-    (gp_printf("Internal compiler assertion failed in %s at line %d: %s", \
-               __FILE__, __LINE__, #expr), gp_stop(__FILE__, __LINE__)))
-#define printf gp_printf
-#define fprintf gp_fprintf
 #endif

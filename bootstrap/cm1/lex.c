@@ -55,14 +55,16 @@ static const char* cm1_c_code_end(const char* c) {
    for (;;) {
       if (c[0] == '\0') {
          if (state == CM1_C_CODE_STRING) gp_fail("Unterminated string in the C function body");
-         if (state == CM1_C_CODE_CHAR) gp_fail("Unterminated character literal in the C function body");
-         gp_fail("Unclosed C function body. Expected '}' before the end of input");
+         else if (state == CM1_C_CODE_CHAR) gp_fail("Unterminated character literal in the C function body");
+         else gp_fail("Unclosed C function body. Expected '}' before the end of input");
+         return c;
       }
 
       if (state == CM1_C_CODE_STRING || state == CM1_C_CODE_CHAR) {
          if (c[0] == '\\') {
             if (c[1] == '\0') {
                gp_fail("Incomplete escape at the end of the C function body");
+               return c + 1;
             }
             c += 2;
             continue;
@@ -1183,6 +1185,7 @@ yy64:
          if (curly_brace_mode == CURLY_BRACE_MODE_C_FUNC) {
             curly_brace_mode = CURLY_BRACE_MODE_NONE;
             const char* c = cm1_c_code_end(cursor);
+            if (gp_failed) return CM1_TOKEN_END;
             cursor = c + 1;
             l->cursor = cursor; return CM1_TOKEN_C_CODE;
          }

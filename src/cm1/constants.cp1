@@ -15,7 +15,7 @@ using 'cm1 {
    }
    constant-error(where'line-info, message'char[]) {
       'c1.stdout{where ": " message ''\n}
-      'c.exit(#failure)
+      reject()
    }
    push-dimension(n'i64, where'line-info) @process @real-name(cm1_act_push_dimension) {
       if n <= 0 { constant-error(where, "Array length must be greater than zero") }

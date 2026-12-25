@@ -48,14 +48,14 @@ using 'cm1 {
          if !f.cm1 {
             if name >= .cfg-func-list {
                'c1.stdout{f.info ": Unsupported meta function '" name "'\n"}
-               'c.exit(#failure)
+               reject()
             }
             meta-bind(f.func-idx, 'u32(name))
             continue
          }
          if f.code == null {
             'c1.stdout{f.info ": Missing definition of '" name "'\n"}
-            'c.exit(#failure)
+            reject()
          }
          if name == main-id { entry = f.func-idx }
          code'rdr. = ?
@@ -64,7 +64,7 @@ using 'cm1 {
       }
       if entry == -1 {
          'c1.stdout{path ": Missing meta entry point\n"}
-         'c.exit(#failure)
+         reject()
       }
       // The string pool already follows the bytecode buffer in CM1 memory.
       strings'rdr. = ?

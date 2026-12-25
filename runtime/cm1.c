@@ -1,11 +1,27 @@
 #ifdef CP1_TEMPLATE_VM
-#define cm1_failure(message) gp_fail(message)
+#define cm1_failed() gp_failed
 #else
-static void cm1_failure(const char *message) {
-   fprintf(stderr, "CM1: %s\n", message);
-   exit(EXIT_FAILURE);
-}
+static char cm1_error[512];
+static size_t cm1_bytecode_size;
+static bool cm1_running;
+const char *cm1_last_error(void) { return cm1_error[0] ? cm1_error : NULL; }
+#define cm1_failed() (cm1_error[0] != 0)
 #endif
+
+static void cm1_failure(const char *format, ...) {
+   if (cm1_failed()) return;
+   va_list args;
+   va_start(args, format);
+#ifdef CP1_TEMPLATE_VM
+   char message[512];
+   vsnprintf(message, sizeof message, format, args);
+   gp_fail(message);
+#else
+   vsnprintf(cm1_error, sizeof cm1_error, format, args);
+   fprintf(stderr, "CM1: %s\n", cm1_error);
+#endif
+   va_end(args);
+}
 
 #define CM1_OP_RETURN              0
 #define CM1_OP_POP_RETURN          1
@@ -85,15 +101,11 @@ static bool cm1_int_is_signed(uint8_t kind) {
 
 static unsigned cm1_int_rank(uint8_t kind) {
    if (!cm1_int_is_valid(kind)) {
-      printf("invalid integer type: %u\n", kind);
-      exit(EXIT_FAILURE);
+      cm1_failure("invalid integer type: %u", kind);
+      return 4; // No matching load/store width
    }
    if (kind == CM1_TYPE_CHAR) return 0;
    return (kind - CM1_TYPE_I8) >> 1;
-}
-
-static size_t cm1_int_size(uint8_t kind) {
-   return (size_t)1 << cm1_int_rank(kind);
 }
 
 static unsigned cm1_int_width(uint8_t kind) {
@@ -102,7 +114,9 @@ static unsigned cm1_int_width(uint8_t kind) {
 }
 
 static uint64_t cm1_int_convert(uint64_t value, uint8_t kind) {
-   unsigned width = (unsigned)cm1_int_size(kind) * 8;
+   unsigned rank = cm1_int_rank(kind);
+   if (rank > 3) return 0;
+   unsigned width = 8u << rank;
    if (width == 64) return value;
    uint64_t mask = (UINT64_C(1) << width) - 1;
    value &= mask;
@@ -118,19 +132,21 @@ static uint64_t cm1_load_int(const void* ptr, uint8_t kind) {
       case 1: value = *(const cm1_unaligned_u16*)ptr; break;
       case 2: value = *(const cm1_unaligned_u32*)ptr; break;
       case 3: value = *(const cm1_unaligned_u64*)ptr; break;
-      default: cm1_failure("Unknown integer width"); return 0;
+      default: return 0; // cm1_int_rank reported the invalid type
    }
    return cm1_int_convert(value, kind);
 }
 
 static uint64_t cm1_store_int(void* ptr, uint64_t value, uint8_t kind) {
+   unsigned rank = cm1_int_rank(kind);
+   if (rank > 3) return 0;
    value = cm1_int_convert(value, kind);
-   switch (cm1_int_rank(kind)) {
+   switch (rank) {
       case 0: *(uint8_t*)ptr = value; break;
       case 1: *(cm1_unaligned_u16*)ptr = value; break;
       case 2: *(cm1_unaligned_u32*)ptr = value; break;
       case 3: *(cm1_unaligned_u64*)ptr = value; break;
-      default: cm1_failure("Unknown integer width"); return 0;
+      default: return 0; // cm1_int_rank reported the invalid type
    }
    return value;
 }
@@ -163,8 +179,8 @@ static union cm1_stack_item cm1_number_convert(
    union cm1_stack_item result;
    result.u64 = 0;
    if (!cm1_number_is_valid(src_kind) || !cm1_number_is_valid(des_kind)) {
-      printf("invalid numeric conversion: %u to %u\n", src_kind, des_kind);
-      exit(EXIT_FAILURE);
+      cm1_failure("invalid numeric conversion: %u to %u", src_kind, des_kind);
+      return result;
    }
    if (des_kind == CM1_TYPE_F32) {
       result.f32 = cm1_number_as_f32(value, src_kind);
@@ -187,23 +203,37 @@ static union cm1_stack_item cm1_number_convert(
 }
 
 #ifndef CP1_TEMPLATE_VM
-void cm1_init(const char* cm1_path) {
-   #ifdef _WIN32
-   int fd = open(cm1_path, O_RDONLY | O_BINARY);
-   #else
-   int fd = open(cm1_path, O_RDONLY);
-   #endif
-   if (fd == -1) {
-      printf("Cannot open file for reading: %s\n", cm1_path);
-      exit(EXIT_FAILURE);
+bool cm1_init(const char* cm1_path) {
+   if (cm1_running) {
+      cm1_failure("Cannot load CM1 bytecode during execution");
+      return false;
    }
-   size_t size = lseek(fd, 0, SEEK_END) - 4; // Minus 4 for the crc32c
-   // printf("loading cm1 bytecode: %s (%zu bytes)\n", cm1_path, size);
-   lseek(fd, 4, SEEK_SET); // Skip the crc32c
-   void* data = malloc(size);
-   read(fd, data, size);
-   close(fd);
-   cm1_bytecode = (uint8_t*)data;
+   cm1_error[0] = 0;
+   FILE *file = cm1_path ? fopen(cm1_path, "rb") : NULL;
+   if (!file) {
+      cm1_failure("Cannot open file for reading: %s", cm1_path ? cm1_path : "(null)");
+      return false;
+   }
+   // Skip the four-byte checksum. Keep the previous image intact on failure.
+   long end = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
+   if (end < 8 || fseek(file, 4, SEEK_SET) != 0) {
+      fclose(file);
+      cm1_failure("Missing CM1 bytecode in %s", cm1_path);
+      return false;
+   }
+   size_t size = (size_t)end - 4;
+   uint8_t *data = malloc(size);
+   bool loaded = data && fread(data, 1, size, file) == size;
+   fclose(file);
+   if (!loaded) {
+      free(data);
+      cm1_failure("Cannot load %zu bytes of CM1 bytecode from %s", size, cm1_path);
+      return false;
+   }
+   free(cm1_bytecode);
+   cm1_bytecode = data;
+   cm1_bytecode_size = size;
+   cm1_stack_pos = cm1_lvar_pos = 0;
    #ifndef CM1_NO_STACK_RAND
    uint64_t splitmix64_state = 0;
    for (uint32_t i = 0; i < CM1_STACK_LIMIT; i++) {
@@ -213,32 +243,46 @@ void cm1_init(const char* cm1_path) {
       cm1_stack_v[i].i64 = z ^ (z >> 31);
    }
    #endif
+   return true;
 }
 
 #endif
 
-static void cm1_reserve_frame(uint32_t count) {
-   if (count > CM1_STACK_LIMIT - cm1_stack_pos)
+static bool cm1_reserve_frame(uint32_t count) {
+   if (count > CM1_STACK_LIMIT - cm1_stack_pos) {
       cm1_failure("CM1 local variables exceed stack capacity");
+      return false;
+   }
 #ifdef CP1_TEMPLATE_VM
    memset(cm1_stack_v + cm1_stack_pos, 0, count * sizeof *cm1_stack_v);
 #endif
+   return true;
 }
 
 static void cm1_interpret(uint16_t func_idx, unsigned depth) {
-   if (depth > 256) cm1_failure("CM1 call depth exceeds 256");
+   if (depth > 256) { cm1_failure("CM1 call depth exceeds 256"); return; }
    uint32_t old_lvar_pos = cm1_lvar_pos;
 
    uint32_t* offset_v = (uint32_t*)cm1_bytecode;
-   // printf("cm1_run function #%u, offset @ %u\n", func_idx, offset_v[func_idx]);
+#ifndef CP1_TEMPLATE_VM
+   if (func_idx >= cm1_bytecode_size / sizeof(*offset_v) ||
+       (size_t)offset_v[func_idx] + 7 > cm1_bytecode_size) {
+      cm1_failure("Missing CM1 bytecode for function %u", func_idx);
+      return;
+   }
+#endif
    uint8_t* bc = cm1_bytecode + offset_v[func_idx];
    uint8_t arg_c = *(bc++);
+   if (arg_c > cm1_stack_pos) {
+      cm1_failure("Missing arguments for CM1 function %u", func_idx);
+      return;
+   }
    cm1_lvar_pos = cm1_stack_pos - arg_c;
    uint32_t old_stack_pos = cm1_lvar_pos; // Replace arguments with the return value when the call finishes
    // printf("lvar_pos = %u, cm1_stack_pos = %u, arg_c = %u\n", cm1_lvar_pos, cm1_stack_pos, arg_c);
    uint16_t lvar_c = *((cm1_unaligned_u16*)bc); // Allocate stack for local variables
    bc += sizeof(uint16_t);
-   cm1_reserve_frame(lvar_c + 1);
+   if (!cm1_reserve_frame(lvar_c + 1)) return;
    cm1_stack_pos += lvar_c + 1; // +1 to leave a slot for POP_RETURN
    // Do necessary copying of arguments passed as aggregates
    // to avoid modifying the aggregate's memory that was passed by the caller
@@ -249,7 +293,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
       uint64_t* new_ptr = (uint64_t*)&cm1_stack_v[cm1_stack_pos];
       cm1_stack_v[cm1_lvar_pos + lvar_idx].ptr = new_ptr;
       uint32_t size = *((cm1_unaligned_u32*)bc);
-      cm1_reserve_frame(size);
+      if (!cm1_reserve_frame(size)) return;
       bc += sizeof(uint32_t);
       for (uint32_t i = 0; i < size; i++) {
          new_ptr[i] = old_ptr[i];
@@ -266,7 +310,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
       if (lvar_idx == 0xffff) break;
       cm1_stack_v[cm1_lvar_pos + lvar_idx].ptr = &cm1_stack_v[cm1_stack_pos];
       uint32_t size = *((cm1_unaligned_u32*)bc);
-      cm1_reserve_frame(size);
+      if (!cm1_reserve_frame(size)) return;
       bc += sizeof(uint32_t);
       #ifdef CM1_DEBUG_STACK_ALLOC
       printf("Allocated %u bytes for local variable at index %u\n", size << 3, lvar_idx);
@@ -274,7 +318,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
       cm1_stack_pos += size;
    }
    for (;;) {
-      if (cm1_stack_pos > CM1_STACK_LIMIT - 2) cm1_failure("CM1 stack exhausted");
+      if (cm1_failed()) return;
+      if (cm1_stack_pos > CM1_STACK_LIMIT - 2) { cm1_failure("CM1 stack exhausted"); return; }
       uint8_t op = *(bc++);
       #ifdef CM1_DEBUG_STACK
       printf("op %u, stack:", op);
@@ -439,13 +484,14 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                case 1: result = op1 - op2; break; // sub
                case 2: result = op1 * op2; break; // mul
                case 3: { // div
-                  if (op2 == 0) cm1_failure("Division by zero in CM1 template");
+                  if (op2 == 0) { cm1_failure("Division by zero in CM1 template"); return; }
                   if (is_signed) {
                      int64_t lhs = (int64_t)op1;
                      int64_t rhs = (int64_t)op2;
                      if ((width == 32 && lhs == INT32_MIN && rhs == -1) ||
                          (width == 64 && lhs == INT64_MIN && rhs == -1)) {
                         cm1_failure("Signed division overflow in CM1 template");
+                        return;
                      }
                      result = (uint64_t)(lhs / rhs);
                   } else {
@@ -454,7 +500,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                   break;
                }
                case 4: { // mod
-                  if (op2 == 0) cm1_failure("Division by zero in CM1 template");
+                  if (op2 == 0) { cm1_failure("Division by zero in CM1 template"); return; }
                   if (is_signed) {
                      int64_t lhs = (int64_t)op1;
                      int64_t rhs = (int64_t)op2;
@@ -499,8 +545,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                case 14: result = op1 == op2; comparison = true; break;
                case 15: result = op1 != op2; comparison = true; break;
                default:
-                  printf("invalid integer binary op: %u\n", int_op);
-                  exit(EXIT_FAILURE);
+                  cm1_failure("invalid integer binary op: %u", int_op);
+                  return;
             }
             if (comparison) {
                cm1_push_i(result);
@@ -545,6 +591,7 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             ssize_t offset = cm1_pop_isz();
             uint8_t* addr = cm1_pop_ptr();
             uint64_t old_val = cm1_load_int(addr + offset, kind);
+            if (cm1_failed()) return;
             uint64_t new_val = cm1_int_convert(
                (mode & 1) ? old_val + 1 : old_val - 1, kind);
             cm1_store_int(addr + offset, new_val, kind);
@@ -658,8 +705,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                   case 14: comparison_result = lhs == rhs; break;
                   case 15: comparison_result = lhs != rhs; break;
                   default:
-                     printf("invalid float binary op: %u\n", float_op);
-                     exit(EXIT_FAILURE);
+                     cm1_failure("invalid float binary op: %u", float_op);
+                     return;
                }
                if (!comparison) cm1_push_f32(result);
             } else if (result_kind == CM1_TYPE_F64) {
@@ -678,13 +725,13 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                   case 14: comparison_result = lhs == rhs; break;
                   case 15: comparison_result = lhs != rhs; break;
                   default:
-                     printf("invalid double binary op: %u\n", float_op);
-                     exit(EXIT_FAILURE);
+                     cm1_failure("invalid double binary op: %u", float_op);
+                     return;
                }
                if (!comparison) cm1_push_f64(result);
             } else {
-               printf("invalid floating result type: %u\n", result_kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating result type: %u", result_kind);
+               return;
             }
             if (comparison) cm1_push_i(comparison_result);
             break;
@@ -698,8 +745,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             } else if (kind == CM1_TYPE_F64) {
                cm1_push_f64(*(const cm1_unaligned_f64*)(addr + offset));
             } else {
-               printf("invalid floating memory type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating memory type: %u", kind);
+               return;
             }
             break;
          }
@@ -713,8 +760,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             } else if (kind == CM1_TYPE_F64) {
                *(cm1_unaligned_f64*)(addr + offset) = value.f64;
             } else {
-               printf("invalid floating memory type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating memory type: %u", kind);
+               return;
             }
             cm1_stack_v[cm1_stack_pos++] = value;
             break;
@@ -728,8 +775,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                cm1_stack_v[cm1_stack_pos - 1].f64 =
                   -cm1_stack_v[cm1_stack_pos - 1].f64;
             } else {
-               printf("invalid floating negation type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating negation type: %u", kind);
+               return;
             }
             break;
          }
@@ -741,8 +788,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             } else if (kind == CM1_TYPE_F64) {
                cm1_push_i(value.f64 != 0.0);
             } else {
-               printf("invalid floating condition type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating condition type: %u", kind);
+               return;
             }
             break;
          }
@@ -760,8 +807,8 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
             } else if (kind == CM1_TYPE_F64) {
                new_value.f64 += (mode & 1) ? 1.0 : -1.0;
             } else {
-               printf("invalid floating increment type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating increment type: %u", kind);
+               return;
             }
             cm1_stack_v[cm1_lvar_pos + var_idx] = new_value;
             cm1_stack_v[cm1_stack_pos++] =
@@ -788,22 +835,35 @@ static void cm1_interpret(uint16_t func_idx, unsigned depth) {
                new_value.f64 += (mode & 1) ? 1.0 : -1.0;
                *(cm1_unaligned_f64*)(addr + offset) = new_value.f64;
             } else {
-               printf("invalid floating increment type: %u\n", kind);
-               exit(EXIT_FAILURE);
+               cm1_failure("invalid floating increment type: %u", kind);
+               return;
             }
             cm1_stack_v[cm1_stack_pos++] =
                (mode & 2) ? new_value : old_value;
             break;
          }
          default:
-            printf("invalid bytecode op: %u\n", op);
-            exit(EXIT_FAILURE);
+            cm1_failure("invalid bytecode op: %u", op);
+            return;
       }
    }
 }
 
 #ifndef CP1_TEMPLATE_VM
-void cm1_run(uint16_t func_idx) {
-   cm1_interpret(func_idx, 1);
+bool cm1_run(uint16_t func_idx) {
+   // A native callback may itself invoke a generated wrapper. Keep an
+   // inner failure visible until the outermost invocation has unwound.
+   bool nested = cm1_running;
+   if (!nested) cm1_error[0] = 0;
+   uint32_t saved = cm1_lvar_pos;
+   cm1_running = true;
+   if (!cm1_failed()) cm1_interpret(func_idx, 1);
+   cm1_running = nested;
+   if (cm1_failed()) {
+      cm1_lvar_pos = saved;
+      if (!nested) cm1_stack_pos = 0;
+      return false;
+   }
+   return true;
 }
 #endif

@@ -15,7 +15,7 @@ reset-ids() {
 id-get(ptr'char @const[], lensz'usz)'id {
    if lensz > 255 {
       'c1.stdout{"Identifier exceeds 255 bytes\n"}
-      'c.exit(#failure)
+      reject()
    }
    len' = 'u8(lensz)
    hash' = crc32c(0, ptr, len)
@@ -29,7 +29,7 @@ id-get(ptr'char @const[], lensz'usz)'id {
    }
    if 'base(.id-c) == #id-limit {
       'c1.stdout{"Too many identifiers in one translation unit (limit " #id-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    id' = .id-c++
    // An ID can be recycled by the next invocation, even after a failed

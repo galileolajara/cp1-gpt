@@ -12,7 +12,7 @@ using 'cp1 {
          if c == ''\n {
             get-row-col(row?, col?, r.ref, in-data)
             'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-            'c.exit(#failure)
+            reject()
          }
          w.p1[0] = c
          w.pos++
@@ -31,7 +31,7 @@ using 'cp1 {
          if c == ''\n {
             get-row-col(row?, col?, r.ref, in-data)
             'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-            'c.exit(#failure)
+            reject()
          }
          r.pos++
          if c == ending {
@@ -171,16 +171,16 @@ using 'cp1 {
             loop line.pos < r.pos {
                if line.p1[0] == ''\t {
                   'c1.stdout{in-path '': row '': col ": Tabs are not allowed in CP1 source. Replace the tab with spaces.\n"}
-                  'c.exit(#failure)
+                  reject()
                } elif (line.p1[0] == ''/) && (line.p1[1] == ''/) {
                   if line.p1[2] != ''  {
                      'c1.stdout{in-path '': row '': col ": There must be a space after the '//' comment\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                   if col == 0 {
                   } elif line.p1[-1] != ''  {
                      'c1.stdout{in-path '': row '': col ": There must be a space before the '//' comment\n"}
-                     'c.exit(#failure)
+                     reject()
                   } else {
                      col -= 1 // -1 to also remove the space
                   }
@@ -192,7 +192,7 @@ using 'cp1 {
                   loop {
                      if line.p1[0] == ''\n {
                         'c1.stdout{in-path '': row '': col ": Unterminated string\n"}
-                        'c.exit(#failure)
+                        reject()
                      } elif line.p1[0] == ''" {
                         last-char = col
                         line.pos++
@@ -218,7 +218,7 @@ using 'cp1 {
                               } else {
                                  'c1.stdout{in-path '': row '': col ": Encountered invalid escape sequence in the string: '\\" line.char[1] "'\n"}
                               }
-                              'c.exit(#failure)
+                              reject()
                            }
                         }
                         line.pos += 2
@@ -238,7 +238,7 @@ using 'cp1 {
                      if c == ''\\ {
                         if line.p1[3] == ''" {
                            'c1.stdout{in-path '': row '': col ": char ''\\\" is invalid, please use ''\" instead\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                         line.pos += 4
                         col += 4
@@ -246,35 +246,35 @@ using 'cp1 {
                         switch c {
                            case ''\' {
                               'c1.stdout{in-path '': row '': col ": char ''' is invalid, please use ''\\' instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\a {
                               'c1.stdout{in-path '': row '': col ": char ''(\\a) is invalid, please use ''\\a instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\b {
                               'c1.stdout{in-path '': row '': col ": char ''(\\b) is invalid, please use ''\\b instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\f {
                               'c1.stdout{in-path '': row '': col ": char ''(\\f) is invalid, please use ''\\f instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\n {
                               'c1.stdout{in-path '': row '': col ": char ''(new line) is invalid, please use ''\\n instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\r {
                               'c1.stdout{in-path '': row '': col ": char ''(\\r) is invalid, please use ''\\r instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\t {
                               'c1.stdout{in-path '': row '': col ": char ''(tab) is invalid, please use ''\\t instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            case ''\v {
                               'c1.stdout{in-path '': row '': col ": char ''(\\v) is invalid, please use ''\\v instead\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                         }
                         line.pos += 3
@@ -328,7 +328,7 @@ using 'cp1 {
 
             if line.pos != r.pos {
                'c1.stdout{in-path '': row '': col ": Cannot determine the end of this source line. Check for unmatched quotes and invalid escapes.\n"}
-               'c.exit(#failure)
+               reject()
             }
             "proceed:"
             if last-char < -1 {

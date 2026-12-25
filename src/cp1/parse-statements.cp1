@@ -7,7 +7,7 @@ stmt-break(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @proce
    stmt-push(s.base, begin-row, begin-col, end-row, end-col, #break)
    if .nest-stack-c <= 0 {
       'c1.stdout{.input-path '': begin-row '': begin-col ": 'break' can only be used inside a loop.\n"}
-      'c.exit(#failure)
+      reject()
    }
    s.nest = .nest-stack-c - 1
 }
@@ -18,7 +18,7 @@ stmt-continue(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @pr
    stmt-push(s.base, begin-row, begin-col, end-row, end-col, #continue)
    if .nest-stack-c <= 0 {
       'c1.stdout{.input-path '': begin-row '': begin-col ": 'continue' can only be used inside a loop.\n"}
-      'c.exit(#failure)
+      reject()
    }
    s.nest = .nest-stack-c - 1
 }
@@ -83,7 +83,7 @@ stmt-loop-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u3
    quick-alloc-one(s)
    if .nest-stack-c >= #loop-limit {
       'c1.stdout{.input-path '': .last-row '': .last-col ": More than " #loop-limit " nested loops. Move the inner loops into a function.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .nest-stack-id-v[.nest-stack-c] = .nest-id++
    .nest-stack-ptr-v[.nest-stack-c].do = s

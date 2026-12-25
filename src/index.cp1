@@ -94,7 +94,7 @@ register-template(i'template-code) {
    if m.slots[pos].row != 0 {
       first' = .template-code-v[m.slots[pos].row - 1]
       duplicate-template(d, first)
-      'c.exit(#failure)
+      reject()
    }
    m.insert(pos, hash, 'base(i) + 1)
    m.count++

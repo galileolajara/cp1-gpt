@@ -12,7 +12,7 @@ char-escape-value(c'char)'i32 {
    if c == ''0 { return 0 }
    if (||, c == ''\\, c == ''", c == 'char(39)) { return c }
    'c1.stdout{.input-path '': .row '': .col ": Invalid character escape '\\" c "'\n"}
-   'c.exit(#failure)
+   reject()
    return 0
 }
 }

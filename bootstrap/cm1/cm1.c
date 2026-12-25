@@ -1996,8 +1996,8 @@ static void yy_destructor(
 */
 static void yy_pop_parser_stack(yyParser *pParser){
   yyStackEntry *yytos;
-  assert( pParser->yytos!=0 );
-  assert( pParser->yytos > pParser->yystack );
+  GP_PARSER_CHECK((void)0,  pParser->yytos!=0 );
+  GP_PARSER_CHECK((void)0,  pParser->yytos > pParser->yystack );
   yytos = pParser->yytos--;
 #ifndef NDEBUG
   if( yyTraceFILE ){
@@ -2116,23 +2116,23 @@ static YYACTIONTYPE yy_find_shift_action(
   int i;
 
   if( stateno>YY_MAX_SHIFT ) return stateno;
-  assert( stateno <= YY_SHIFT_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  stateno <= YY_SHIFT_COUNT );
 #if defined(YYCOVERAGE)
   yycoverage[stateno][iLookAhead] = 1;
 #endif
   do{
     i = yy_shift_ofst[stateno];
-    assert( i>=0 );
-    assert( i<=YY_ACTTAB_COUNT );
-    assert( i+YYNTOKEN<=(int)YY_NLOOKAHEAD );
-    assert( iLookAhead!=YYNOCODE );
-    assert( iLookAhead < YYNTOKEN );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i<=YY_ACTTAB_COUNT );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i+YYNTOKEN<=(int)YY_NLOOKAHEAD );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead!=YYNOCODE );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead < YYNTOKEN );
     i += iLookAhead;
-    assert( i<(int)YY_NLOOKAHEAD );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i<(int)YY_NLOOKAHEAD );
     if( yy_lookahead[i]!=iLookAhead ){
 #ifdef YYFALLBACK
       YYCODETYPE iFallback;            /* Fallback token */
-      assert( iLookAhead<sizeof(yyFallback)/sizeof(yyFallback[0]) );
+      GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead<sizeof(yyFallback)/sizeof(yyFallback[0]) );
       iFallback = yyFallback[iLookAhead];
       if( iFallback!=0 ){
 #ifndef NDEBUG
@@ -2141,7 +2141,7 @@ static YYACTIONTYPE yy_find_shift_action(
              yyTracePrompt, yyTokenName[iLookAhead], yyTokenName[iFallback]);
         }
 #endif
-        assert( yyFallback[iFallback]==0 ); /* Fallback loop must terminate */
+        GP_PARSER_CHECK(YY_ERROR_ACTION,  yyFallback[iFallback]==0 ); /* Fallback loop must terminate */
         iLookAhead = iFallback;
         continue;
       }
@@ -2149,7 +2149,7 @@ static YYACTIONTYPE yy_find_shift_action(
 #ifdef YYWILDCARD
       {
         int j = i - iLookAhead + YYWILDCARD;
-        assert( j<(int)(sizeof(yy_lookahead)/sizeof(yy_lookahead[0])) );
+        GP_PARSER_CHECK(YY_ERROR_ACTION,  j<(int)(sizeof(yy_lookahead)/sizeof(yy_lookahead[0])) );
         if( yy_lookahead[j]==YYWILDCARD && iLookAhead>0 ){
 #ifndef NDEBUG
           if( yyTraceFILE ){
@@ -2164,7 +2164,7 @@ static YYACTIONTYPE yy_find_shift_action(
 #endif /* YYWILDCARD */
       return yy_default[stateno];
     }else{
-      assert( i>=0 && i<(int)(sizeof(yy_action)/sizeof(yy_action[0])) );
+      GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 && i<(int)(sizeof(yy_action)/sizeof(yy_action[0])) );
       return yy_action[i];
     }
   }while(1);
@@ -2184,18 +2184,18 @@ static YYACTIONTYPE yy_find_reduce_action(
     return yy_default[stateno];
   }
 #else
-  assert( stateno<=YY_REDUCE_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  stateno<=YY_REDUCE_COUNT );
 #endif
   i = yy_reduce_ofst[stateno];
-  assert( iLookAhead!=YYNOCODE );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead!=YYNOCODE );
   i += iLookAhead;
 #ifdef YYERRORSYMBOL
   if( i<0 || i>=YY_ACTTAB_COUNT || yy_lookahead[i]!=iLookAhead ){
     return yy_default[stateno];
   }
 #else
-  assert( i>=0 && i<YY_ACTTAB_COUNT );
-  assert( yy_lookahead[i]==iLookAhead );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 && i<YY_ACTTAB_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yy_lookahead[i]==iLookAhead );
 #endif
   return yy_action[i];
 }
@@ -2257,7 +2257,7 @@ static void yy_shift(
 #ifdef YYTRACKMAXSTACKDEPTH
   if( (int)(yypParser->yytos - yypParser->yystack)>yypParser->yyhwm ){
     yypParser->yyhwm++;
-    assert( yypParser->yyhwm == (int)(yypParser->yytos - yypParser->yystack) );
+    GP_PARSER_CHECK((void)0,  yypParser->yyhwm == (int)(yypParser->yytos - yypParser->yystack) );
   }
 #endif
   yytos = yypParser->yytos;
@@ -2268,7 +2268,7 @@ static void yy_shift(
       return;
     }
     yytos = yypParser->yytos;
-    assert( yytos <= yypParser->yystackEnd );
+    GP_PARSER_CHECK((void)0,  yytos <= yypParser->yystackEnd );
   }
   if( yyNewState > YY_MAX_SHIFT ){
     yyNewState += YY_MIN_REDUCE - YY_MIN_SHIFTREDUCE;
@@ -3067,6 +3067,7 @@ static YYACTIONTYPE yy_reduce(
 {
    void *src = cm1_act_expr_initializer_final(
       yymsp[-4].minor.yy0.ptr.ptr, (size_t)yymsp[-4].minor.yy0.ptr.ptr2, ARRAY_DIM_C(yymsp[-2].minor.yy0), PATH(yymsp[-3].minor.yy0));
+   if (gp_failed) return YY_ERROR_ACTION;
    cm1_act_declarator_begin(yymsp[-4].minor.yy0.ptr.ptr, (size_t)yymsp[-4].minor.yy0.ptr.ptr3 == 1);
    cm1_act_declarator_lvar((size_t)yymsp[-4].minor.yy0.ptr.ptr2, yymsp[-3].minor.yy0.basic.id, ARRAY_DIM_V(yymsp[-2].minor.yy0), ARRAY_DIM_C(yymsp[-2].minor.yy0), src, PATH(yymsp[-3].minor.yy0));
    ARRAY_DIM_POP(yymsp[-2].minor.yy0);
@@ -3088,6 +3089,7 @@ static YYACTIONTYPE yy_reduce(
 {
    void *src = cm1_act_declarator_initializer(
       yymsp[-4].minor.yy0.basic.id, ARRAY_DIM_C(yymsp[-2].minor.yy0), PATH(yymsp[-3].minor.yy0));
+   if (gp_failed) return YY_ERROR_ACTION;
    cm1_act_declarator_lvar(yymsp[-4].minor.yy0.basic.id, yymsp[-3].minor.yy0.basic.id, ARRAY_DIM_V(yymsp[-2].minor.yy0), ARRAY_DIM_C(yymsp[-2].minor.yy0), src, PATH(yymsp[-3].minor.yy0));
    ARRAY_DIM_POP(yymsp[-2].minor.yy0);
 }
@@ -3685,17 +3687,17 @@ static YYACTIONTYPE yy_reduce(
         break;
 /********** End reduce actions ************************************************/
   };
-  assert( yyruleno<sizeof(yyRuleInfoLhs)/sizeof(yyRuleInfoLhs[0]) );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yyruleno<sizeof(yyRuleInfoLhs)/sizeof(yyRuleInfoLhs[0]) );
   yygoto = yyRuleInfoLhs[yyruleno];
   yysize = yyRuleInfoNRhs[yyruleno];
   yyact = yy_find_reduce_action(yymsp[yysize].stateno,(YYCODETYPE)yygoto);
 
   /* There are no SHIFTREDUCE actions on nonterminals because the table
   ** generator has simplified them to pure REDUCE actions. */
-  assert( !(yyact>YY_MAX_SHIFT && yyact<=YY_MAX_SHIFTREDUCE) );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  !(yyact>YY_MAX_SHIFT && yyact<=YY_MAX_SHIFTREDUCE) );
 
   /* It is not possible for a REDUCE to be followed by an error */
-  assert( yyact!=YY_ERROR_ACTION );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yyact!=YY_ERROR_ACTION );
 
   yymsp += yysize+1;
   yypParser->yytos = yymsp;
@@ -3766,7 +3768,7 @@ static void yy_accept(
 #ifndef YYNOERRORRECOVERY
   yypParser->yyerrcnt = -1;
 #endif
-  assert( yypParser->yytos==yypParser->yystack );
+  GP_PARSER_CHECK((void)0,  yypParser->yytos==yypParser->yystack );
   /* Here code is inserted which will be executed whenever the
   ** parser accepts */
 /*********** Begin %parse_accept code *****************************************/
@@ -3812,7 +3814,7 @@ void cm1Parse(
   cm1ParseCTX_FETCH
   cm1ParseARG_STORE
 
-  assert( yypParser->yytos!=0 );
+  GP_PARSER_CHECK((void)0,  yypParser->yytos!=0 );
 #if !defined(YYERRORSYMBOL) && !defined(YYNOERRORRECOVERY)
   yyendofinput = (yymajor==0);
 #endif
@@ -3831,13 +3833,13 @@ void cm1Parse(
 #endif
 
   while(1){ /* Exit by "break" */
-    assert( yypParser->yytos>=yypParser->yystack );
-    assert( yyact==yypParser->yytos->stateno );
+    GP_PARSER_CHECK((void)0,  yypParser->yytos>=yypParser->yystack );
+    GP_PARSER_CHECK((void)0,  yyact==yypParser->yytos->stateno );
     yyact = yy_find_shift_action((YYCODETYPE)yymajor,yyact);
     if( yyact >= YY_MIN_REDUCE ){
       unsigned int yyruleno = yyact - YY_MIN_REDUCE; /* Reduce by this rule */
 #ifndef NDEBUG
-      assert( yyruleno<(int)(sizeof(yyRuleName)/sizeof(yyRuleName[0])) );
+      GP_PARSER_CHECK((void)0,  yyruleno<(int)(sizeof(yyRuleName)/sizeof(yyRuleName[0])) );
       if( yyTraceFILE ){
         int yysize = yyRuleInfoNRhs[yyruleno];
         if( yysize ){
@@ -3861,7 +3863,7 @@ void cm1Parse(
 #ifdef YYTRACKMAXSTACKDEPTH
         if( (int)(yypParser->yytos - yypParser->yystack)>yypParser->yyhwm ){
           yypParser->yyhwm++;
-          assert( yypParser->yyhwm ==
+          GP_PARSER_CHECK((void)0,  yypParser->yyhwm ==
                   (int)(yypParser->yytos - yypParser->yystack));
         }
 #endif
@@ -3873,6 +3875,7 @@ void cm1Parse(
         }
       }
       yyact = yy_reduce(yypParser,yyruleno,yymajor,yyminor cm1ParseCTX_PARAM);
+      if (gp_failed) return;
     }else if( yyact <= YY_MAX_SHIFTREDUCE ){
       yy_shift(yypParser,yyact,(YYCODETYPE)yymajor,yyminor);
 #ifndef YYNOERRORRECOVERY
@@ -3884,7 +3887,7 @@ void cm1Parse(
       yy_accept(yypParser);
       return;
     }else{
-      assert( yyact == YY_ERROR_ACTION );
+      GP_PARSER_CHECK((void)0,  yyact == YY_ERROR_ACTION );
       yyminorunion.yy0 = yyminor;
 #ifdef YYERRORSYMBOL
       int yymx;
@@ -4006,7 +4009,7 @@ void cm1Parse(
 */
 int cm1ParseFallback(int iToken){
 #ifdef YYFALLBACK
-  assert( iToken<(int)(sizeof(yyFallback)/sizeof(yyFallback[0])) );
+  GP_PARSER_CHECK(0,  iToken<(int)(sizeof(yyFallback)/sizeof(yyFallback[0])) );
   return yyFallback[iToken];
 #else
   (void)iToken;

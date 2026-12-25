@@ -15,7 +15,7 @@ expr-initializer-item-c'u16
 expr-call-begin(li'line-info) @process @real-name(cm1_act_expr_call_begin) {
    if .expr-call-stack-depth >= #expr-call-stack-depth-limit {
       'c1.stdout{li ": Function calls nested too deeply (limit " #expr-call-stack-depth-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    depth' = .expr-call-stack-depth++
    .expr-call-stack-c[depth] = 0
@@ -24,14 +24,14 @@ expr-call-arg(expr'expr) @process @real-name(cm1_act_expr_call_arg) {
    depth' = .expr-call-stack-depth - 1
    if .expr-call-stack-c[depth] >= #expr-call-arg-limit {
       'c1.stdout{expr.info ": Too many function arguments (limit " #expr-call-arg-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    .expr-call-stack-v[depth][.expr-call-stack-c[depth]++] = expr
 }
 expr-initializer-begin(li'line-info) @process @real-name(cm1_act_expr_initializer_begin) {
    if .expr-initializer-stack-depth == #expr-initializer-stack-depth-limit {
       'c1.stdout{li ": Initializer lists are nested too deeply (limit " #expr-initializer-stack-depth-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    .expr-initializer-stack-start-v[.expr-initializer-stack-depth++] =
       .expr-initializer-item-c
@@ -39,7 +39,7 @@ expr-initializer-begin(li'line-info) @process @real-name(cm1_act_expr_initialize
 expr-initializer-arg(expr'expr) @process @real-name(cm1_act_expr_initializer_arg) {
    if .expr-initializer-item-c == #expr-initializer-item-limit {
       'c1.stdout{expr.info ": Too many expressions in initializer lists (limit " #expr-initializer-item-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    .expr-initializer-item-v[.expr-initializer-item-c++] = expr
 }
@@ -69,7 +69,7 @@ expr-alloc(size'usz, type'expr-type, li'line-info)'ref {
    r.pos += .cm1-data-pos
    if (size + 7) > ((32 * 1024 * 1024) - .cm1-data-pos) {
       'c1.stdout{li ": CM1 function exceeds the 32 MiB syntax tree limit\n"}
-      'c.exit(#failure)
+      reject()
    }
    .cm1-data-pos += (size + 7) & (0xffffffff ^ 7) // Align to 8 bytes
    expr'expr = r.ref
@@ -84,11 +84,11 @@ expr-call-fixed(func-name'id, arg-v'expr[], arg-c'u8, li'line-info)'expr {
    target' = lookup-func(func-name)
    if target == null {
       'c1.stdout{li ": Unknown function '" func-name "'. Declare it before calling it or include its header.\n"}
-      'c.exit(#failure)
+      reject()
    }
    if target.arg-c != arg-c {
       'c1.stdout{li ": '" func-name "' expects " target.arg-c " arguments, got " arg-c ". Declared at " target.info ''\n}
-      'c.exit(#failure)
+      reject()
    }
    size' = ('expr-call['usz] - 'usz['usz]) + ('usz['usz] * arg-c)
    expr'expr-call = expr-alloc(size, #call, li)
@@ -129,7 +129,7 @@ expr-initializer-final(type'type, stars'stars, array-dim-c'u32, li'line-info)'ex
          return expr-from-num(1)
       }
       'c1.stdout{li ": Array initializer lists currently support only {} or {0}\n"}
-      'c.exit(#failure)
+      reject()
    }
    if (||, final-stars != #0, !final-type.is-aggregate()) {
       if item-c == 0 {
@@ -139,11 +139,11 @@ expr-initializer-final(type'type, stars'stars, array-dim-c'u32, li'line-info)'ex
          return item-v[0]
       }
       'c1.stdout{li ": A scalar initializer list must contain only one expression\n"}
-      'c.exit(#failure)
+      reject()
    }
    if final-type.field-v == null {
       'c1.stdout{li ": Struct or union '" final-type.name "' was used but it was never defined.\n"}
-      'c.exit(#failure)
+      reject()
    }
    // struct or union, including when its first field is itself a struct.
    if (&&, item-c == 1, expr-is-zero(item-v[0])) {
@@ -168,7 +168,7 @@ expr-initializer-final(type'type, stars'stars, array-dim-c'u32, li'line-info)'ex
    }
    if item-c > max-item-c {
       'c1.stdout{li ": Too many expressions in initializer for struct or union '" final-type.name "'\n"}
-      'c.exit(#failure)
+      reject()
    }
 
    var-idx' = space-lvar-anonymous(type, stars, li)
@@ -216,7 +216,7 @@ expr-discard-bytecode-depth'u32
 expr-string-alloc(li'line-info)'expr-string {
    if .expr-str-c == #string-limit {
       'c1.stdout{li ": Too many string literal expressions (limit " #string-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    expr'expr-string = .expr-str-v[.expr-str-c++]
    expr.base.info.copy-from(li)
@@ -286,18 +286,18 @@ expr-printf-helper-id(conversion'char, li'line-info)'id {
    if conversion == ''s { return id-get("cm1_printf_s", 12) }
    if conversion == ''p { return id-get("cm1_printf_p", 12) }
    'c1.stdout{li ": Unsupported printf conversion '%" conversion "'\n"}
-   'c.exit(#failure)
+   reject()
    return #nil
 }
 expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
    if arg-c == 0 {
       'c1.stdout{li ": printf requires a format string\n"}
-      'c.exit(#failure)
+      reject()
    }
    format-base' = arg-v[0]
    if format-base.type != #string {
       'c1.stdout{format-base ": printf format must be a string literal\n"}
-      'c.exit(#failure)
+      reject()
    }
    format'expr-string = format-base
    format-str'char @const[] = &.cm1-bytecode.str[format.str-offset]
@@ -305,7 +305,7 @@ expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
    loop i' = 0; format-len; i++ {
       if format-str[i] == ''\0 {
          'c1.stdout{format-base ": Embedded null bytes are not supported in printf formats\n"}
-         'c.exit(#failure)
+         reject()
       }
    }
 
@@ -333,14 +333,14 @@ expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
       }
       if (&&, pos < format-len, format-str[pos] == ''*) {
          'c1.stdout{format-base ": printf '*' width arguments are not supported\n"}
-         'c.exit(#failure)
+         reject()
       }
       loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
       if (&&, pos < format-len, format-str[pos] == ''.) {
          pos++
          if (&&, pos < format-len, format-str[pos] == ''*) {
             'c1.stdout{format-base ": printf '*' precision arguments are not supported\n"}
-            'c.exit(#failure)
+            reject()
          }
          loop (&&, pos < format-len, format-str[pos] >= ''0, format-str[pos] <= ''9) { pos++ }
       }
@@ -354,13 +354,13 @@ expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
       }
       if pos == format-len {
          'c1.stdout{format-base ": Incomplete printf conversion\n"}
-         'c.exit(#failure)
+         reject()
       }
       conversion'char = format-str[pos++]
       helper-id' = expr-printf-helper-id(conversion, format-base.info)
       if arg-i == arg-c {
          'c1.stdout{format-base ": Not enough printf arguments for the format string\n"}
-         'c.exit(#failure)
+         reject()
       }
       helper-arg-v[0] = current
       helper-arg-v[1] = expr-string-decoded(
@@ -371,7 +371,7 @@ expr-printf(arg-v'expr[], arg-c'u8, li'line-info)'expr {
    }
    if arg-i != arg-c {
       'c1.stdout{format-base ": Too many printf arguments for the format string\n"}
-      'c.exit(#failure)
+      reject()
    }
    helper-arg-v[0] = current
    helper-arg-v[1] = expr-string-printf-text(
@@ -509,7 +509,7 @@ expr-var(name'id, li'line-info)'expr @process @real-name(cm1_act_expr_var) {
    }
    if .enum-slot[name] != 0 { return expr-i32(.enum-member-v[.enum-slot[name] - 1].value, li) }
    'c1.stdout{li ": Unknown variable '" name "'. Declare it before use in this scope.\n"}
-   'c.exit(#failure)
+   reject()
    return null
 }
 expr-array-dim-start(expr'expr)'u32 {
@@ -726,7 +726,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            gvar' = .gvar-v[var.var-idx]
                            if gvar.array-dim-c != 0 {
                               'c1.stdout{expr-base ": Taking the address of an array is not supported\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            bc-op(#gvar-push)
                            bc-n32(var.var-idx)
@@ -737,7 +737,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            lvar' = .lvar-v[var.var-idx]
                            if lvar.array-dim-c != 0 {
                               'c1.stdout{expr-base ": Taking the address of an array is not supported\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            // Address-taken scalars are spilled at function
                            // entry, while aggregates already store a pointer
@@ -759,7 +759,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            if field.name == field-expr.field-name {
                               if field.array-dim-c != 0 {
                                  'c1.stdout{expr-base ": Taking the address of an array member is not supported\n"}
-                                 'c.exit(#failure)
+                                 reject()
                               }
                               bc-push-i32(field.offset)
                               bc-op(#addr-add)
@@ -779,7 +779,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      }
                      default {
                         'c1.stdout{expr-base ": Operator '&' needs an addressable variable, member or array element.\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                   }
                }
@@ -809,7 +809,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      return type
                   }
                   'c1.stdout{expr-base ": Cannot read a value through a pointer to " type.kind ".\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                case #plus {
                   type' = e-base.output(stars-c?, stars-bc?)
@@ -868,7 +868,7 @@ struct 'expr[info'line-info., type'expr-type] {
                }
                default {
                   'c1.stdout{expr-base ": Unsupported unary operator on a '" e-base.type "' expression.\n"}
-                  'c.exit(#failure)
+                  reject()
                }
             }
          }
@@ -898,7 +898,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      return gvar-type
                   } else {
                      'c1.stdout{expr-base ": Cannot read global variable '" gvar.name "' of type " gvar-type.kind ".\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                } else {
                   bc-zero()
@@ -935,7 +935,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      return lvar-type
                   }
                   'c1.stdout{expr-base ": Cannot load an address-taken local of type " lvar-type.kind " declared at " lvar.info ".\n"}
-                  'c.exit(#failure)
+                  reject()
                } elif lvar.stars-final == #0 {
                   if lvar-type.is-aggregate() {
                      bc-op(#lvar-push)
@@ -951,7 +951,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      return lvar-type
                   } else {
                      'c1.stdout{expr-base ": Cannot read a local of type " lvar-type.kind " declared at " lvar.info ".\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                } else {
                   bc-op(#lvar-push)
@@ -1003,7 +1003,7 @@ struct 'expr[info'line-info., type'expr-type] {
                         }
                         default {
                            'c1.stdout{expr-base ": Cannot read member '" field-name "' of type " field-type.kind ".\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                      }
                   } else {
@@ -1044,7 +1044,7 @@ struct 'expr[info'line-info., type'expr-type] {
                return type
             }
             'c1.stdout{expr-base ": Array element type cannot be loaded\n"}
-            'c.exit(#failure)
+            reject()
          }
          case #inc-dec {
             expr'expr-inc-dec = expr-base
@@ -1065,7 +1065,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      type' = gvar.type-final
                      if (||, gvar.array-dim-c != 0, gvar.stars-final != #0, !type.is-arithmetic()) {
                         'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      bc-op(#gvar-push)
                      bc-n32(var-idx)
@@ -1084,7 +1084,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      type' = lvar.type-final
                      if lvar.array-dim-c != 0 {
                         'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      if lvar.address-taken {
                         bc-op(#lvar-push)
@@ -1102,7 +1102,7 @@ struct 'expr[info'line-info., type'expr-type] {
                         }
                         if !type.is-arithmetic() {
                            'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                         if type.is-integer() {
                            bc-op(#mem-inc-dec-int)
@@ -1139,7 +1139,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      }
                      if !type.is-arithmetic() {
                         'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      if type.is-integer() {
                         bc-op(#lvar-inc-dec-int)
@@ -1165,7 +1165,7 @@ struct 'expr[info'line-info., type'expr-type] {
                         field-type' = field.type-final
                         if (||, field.array-dim-c != 0, field.stars-final != #0, !field-type.is-arithmetic()) {
                            'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                         bc-push-i32(field.offset)
                         if field-type.is-integer() {
@@ -1186,7 +1186,7 @@ struct 'expr[info'line-info., type'expr-type] {
                   type' = expr-index-address(des, stars-c?)
                   if (||, stars-c != #0, !type.is-arithmetic()) {
                      'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                   bc-zero()
                   if type.is-integer() {
@@ -1201,7 +1201,7 @@ struct 'expr[info'line-info., type'expr-type] {
                }
                default {
                   'c1.stdout{expr-base ": Increment and decrement require a modifiable arithmetic lvalue\n"}
-                  'c.exit(#failure)
+                  reject()
                }
             }
          }
@@ -1282,12 +1282,12 @@ struct 'expr[info'line-info., type'expr-type] {
                   des'expr-unary = des-base
                   if des.op != #star {
                      'c1.stdout{expr-base ": The left side of an assignment must be writable. Use a variable, member, array element or dereferenced pointer.\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                   type' = des.expr.output(stars-c?, stars-bc?)
                   if stars-c == #0 {
                      'c1.stdout{expr-base ": Cannot assign through '*' because " type.kind " is not a pointer.\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                   stars-c--
                   if stars-c == #0 {
@@ -1339,7 +1339,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      return type
                   }
                   'c1.stdout{expr-base ": Dereferenced value cannot be assigned\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                case #var {
                   des'expr-var = des-base
@@ -1348,7 +1348,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      gvar' = .gvar-v[var-idx]
                      if gvar.array-dim-c != 0 {
                         'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      type' = gvar.type-final
                      stars' = gvar.stars-final
@@ -1392,7 +1392,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            return type
                         } else {
                            'c1.stdout{expr-base ": Cannot assign to global variable '" gvar.name "' of type " type.kind ".\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                      } else {
                         if expr.op != #set {
@@ -1422,7 +1422,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            return lvar.type-final
                         }
                         'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      type' = lvar.type-final
                      stars' = lvar.stars-final
@@ -1436,7 +1436,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            if stars == #0 {
                               if !type.is-arithmetic() {
                                  'c1.stdout{expr-base ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
-                                 'c.exit(#failure)
+                                 reject()
                               }
                               bc-set-mem-arithmetic(type)
                               out-stars-c = #0
@@ -1451,7 +1451,7 @@ struct 'expr[info'line-info., type'expr-type] {
                         if stars == #0 {
                            if !type.is-arithmetic() {
                               'c1.stdout{expr-base ": Cannot assign to an address-taken local of type " type.kind " declared at " lvar.info ".\n"}
-                              'c.exit(#failure)
+                              reject()
                            }
                            if expr.op != #set {
                               bc-op(#dup-pair)
@@ -1539,7 +1539,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            return type
                         } else {
                            'c1.stdout{expr-base ": Cannot assign to a local of type " type.kind " declared at " lvar.info ".\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                      } else {
                         switch expr.op {
@@ -1571,7 +1571,7 @@ struct 'expr[info'line-info., type'expr-type] {
                      if field.name == field-name {
                         if field.array-dim-c != 0 {
                            'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                           'c.exit(#failure)
+                           reject()
                         }
                         field-type' = field.type-final
                         field-stars' = field.stars-final
@@ -1625,7 +1625,7 @@ struct 'expr[info'line-info., type'expr-type] {
                            return field-type
                         }
                         'c1.stdout{expr-base ": Cannot assign to member '" field-name "' of type " field-type.kind ".\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                   }
                   unknown-member(des-base.info, obj-type, field-name)
@@ -1635,7 +1635,7 @@ struct 'expr[info'line-info., type'expr-type] {
                   type' = expr-index-address(des, stars-c?)
                   if des.array-dim-c != 0 {
                      'c1.stdout{expr-base ": Arrays are not assignable\n"}
-                     'c.exit(#failure)
+                     reject()
                   }
                   if stars-c == #0 {
                      if type.is-arithmetic() {
@@ -1686,11 +1686,11 @@ struct 'expr[info'line-info., type'expr-type] {
                      return type
                   }
                   'c1.stdout{expr-base ": Array element type cannot be assigned\n"}
-                  'c.exit(#failure)
+                  reject()
                }
             }
             'c1.stdout{expr-base ": The left side of '" assignment-symbol(expr.op) "' must be writable. A '" des-base.type "' expression is not a valid destination.\n"}
-            'c.exit(#failure)
+            reject()
          }
          case #conditional {
             expr'expr-conditional = expr-base
@@ -1745,7 +1745,7 @@ struct 'expr[info'line-info., type'expr-type] {
                'c1.stdbuf{" and "}
                describe(false-type, false-stars-c)
                'c1.stdout{''\n}
-               'c.exit(#failure)
+               reject()
             }
 
             condition-type' = expr.condition.output(condition-stars-c?, condition-stars-bc?)
@@ -1777,7 +1777,7 @@ struct 'expr[info'line-info., type'expr-type] {
             type1' = expr.op1.output(stars1-c?, stars1-bc?)
             if (&&, stars1-c == #0, !type1.is-arithmetic()) {
                'c1.stdout{expr.op1 ": Logical operator requires scalar operands\n"}
-               'c.exit(#failure)
+               reject()
             }
             bc-scalar-to-bool(type1, stars1-c)
             short-jump-ptr' = bc-jump-begin(#jump-if-zero)
@@ -1785,7 +1785,7 @@ struct 'expr[info'line-info., type'expr-type] {
                type2' = expr.op2.output(stars2-c?, stars2-bc?)
                if (&&, stars2-c == #0, !type2.is-arithmetic()) {
                   'c1.stdout{expr.op2 ": Logical operator requires scalar operands\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                bc-scalar-to-bool(type2, stars2-c)
                bc-op(#logical-not)
@@ -1801,7 +1801,7 @@ struct 'expr[info'line-info., type'expr-type] {
                type2' = expr.op2.output(stars2-c?, stars2-bc?)
                if (&&, stars2-c == #0, !type2.is-arithmetic()) {
                   'c1.stdout{expr.op2 ": Logical operator requires scalar operands\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                bc-scalar-to-bool(type2, stars2-c)
                bc-op(#logical-not)
@@ -1884,11 +1884,11 @@ struct 'expr[info'line-info., type'expr-type] {
          }
          default {
             'c1.stdout{expr-base ": CM1 cannot generate bytecode for a '" expr-base.type "' expression.\n"}
-            'c.exit(#failure)
+            reject()
          }
       }
       'c1.stdout{expr-base ": Cannot determine the result type of a '" expr-base.type "' expression.\n"}
-      'c.exit(#failure)
+      reject()
       return null
    }
 }

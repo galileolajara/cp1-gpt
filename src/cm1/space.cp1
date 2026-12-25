@@ -22,12 +22,12 @@ struct 'space[first'stmt, last'stmt, mark'u16] {
                      'c1.stdbuf{stmt-base.info ": Function '" .func.name "' must return a value of type "}
                      describe(.func.type-final, .func.stars-final)
                      'c1.stdout{''\n}
-                     'c.exit(#failure)
+                     reject()
                   }
                } else {
                   if (&&, .func.type-final.kind == #void, .func.stars-final == #0) {
                      'c1.stdout{stmt-base.info ": Function '" .func.name "' returns void. Remove the value after 'return'.\n"}
-                     'c.exit(#failure)
+                     reject()
                   } else {
                      type' = stmt.expr.output(stars-c?, stars-bc?)
                      convert-value(type, stars-c, expr-is-zero(stmt.expr),
@@ -103,7 +103,7 @@ struct 'space[first'stmt, last'stmt, mark'u16] {
             }
             default {
                'c1.stdout{stmt-base.info ": CM1 cannot generate bytecode for a '" stmt-base.type "' statement.\n"}
-               'c.exit(#failure)
+               reject()
             }
          }
          stmt-base = stmt-base.next
@@ -143,12 +143,12 @@ stmt-named-label-output(stmt'stmt-named-label) {
       label' = .named-label-v[i]
       if label.name == stmt.name {
          'c1.stdout{stmt.base.info ": Label '" stmt.name "' was already defined at " label.info "\n"}
-         'c.exit(#failure)
+         reject()
       }
    }
    if .named-label-c == #named-label-limit {
       'c1.stdout{stmt.base.info ": Too many labels in function (limit " #named-label-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    label' = .named-label-v[.named-label-c++]
    label.name = stmt.name
@@ -158,7 +158,7 @@ stmt-named-label-output(stmt'stmt-named-label) {
 stmt-goto-output(stmt'stmt-goto) {
    if .goto-jump-c == #goto-jump-limit {
       'c1.stdout{stmt.base.info ": Too many goto statements in function (limit " #goto-jump-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    jump' = .goto-jump-v[.goto-jump-c++]
    jump.name = stmt.name
@@ -179,7 +179,7 @@ stmt-goto-resolve() {
       }
       if !found {
          'c1.stdout{jump.info ": Goto references undefined label '" jump.name "'\n"}
-         'c.exit(#failure)
+         reject()
       }
    }
    .named-label-c = 0
@@ -200,7 +200,7 @@ switch-stack-c'u8
 control-output-push(kind'control-kind, li'line-info) {
    if .control-stack-c >= #control-stack-limit {
       'c1.stdout{li ": More than " #control-stack-limit " nested loops and switches in this function\n"}
-      'c.exit(#failure)
+      reject()
    }
    frame' = .control-stack-v[.control-stack-c++]
    frame.kind = kind
@@ -210,11 +210,11 @@ control-output-push(kind'control-kind, li'line-info) {
 control-output-break(li'line-info) {
    if .control-stack-c == 0 {
       'c1.stdout{li ": 'break' statement is not inside a loop or switch\n"}
-      'c.exit(#failure)
+      reject()
    }
    if .break-jump-c == #control-jump-limit {
       'c1.stdout{li ": More than " #control-jump-limit " 'break' statements awaiting a jump target in this function\n"}
-      'c.exit(#failure)
+      reject()
    }
    .break-jump-v[.break-jump-c++] = bc-jump-begin(#jump)
 }
@@ -225,14 +225,14 @@ control-output-continue(li'line-info) {
       if .control-stack-v[i].kind == #loop {
          if .continue-jump-c == #control-jump-limit {
             'c1.stdout{li ": More than " #control-jump-limit " 'continue' statements awaiting a jump target in this function\n"}
-            'c.exit(#failure)
+            reject()
          }
          .continue-jump-v[.continue-jump-c++] = bc-jump-begin(#jump)
          return
       }
    }
    'c1.stdout{li ": 'continue' statement is not inside a loop\n"}
-   'c.exit(#failure)
+   reject()
 }
 control-output-pop(break-target'usz, continue-target'usz, has-continue'bool) {
    frame' = .control-stack-v[.control-stack-c - 1]
@@ -324,7 +324,7 @@ stmt-for-output(stmt'stmt-loop) {
 stmt-label-output(stmt'stmt-label) {
    if .switch-stack-c == 0 {
       'c1.stdout{stmt.base.info ": Label '" stmt.base.type "' requires an enclosing switch statement\n"}
-      'c.exit(#failure)
+      reject()
    }
    switch-stmt' = .switch-stack-v[.switch-stack-c - 1]
    stmt.bytecode-pos = .cm1-bytecode-wtr.pos
@@ -337,7 +337,7 @@ stmt-label-output(stmt'stmt-label) {
    if stmt.base.type == #default {
       if switch-stmt.default-label != null {
          'c1.stdout{stmt.base.info ": A switch statement cannot have more than one default label\n"}
-         'c.exit(#failure)
+         reject()
       }
       switch-stmt.default-label = stmt
    }
@@ -395,7 +395,7 @@ space-stack-c'u8
 space-begin()'space @process @real-name(cm1_act_space_begin) {
    if (||, .space-c >= #space-limit, .space-stack-c >= #space-stack-limit) {
       'c1.stdout{"Function exceeds " #space-limit " blocks or " #space-stack-limit " nested scopes\n"}
-      'c.exit(#failure)
+      reject()
    }
    space' = .space-v[.space-c++]
    space.mark = .binding-c
@@ -426,7 +426,7 @@ local-slot'u16[#id-limit]
 new-local(li'line-info)'u16 {
    if .lvar-c >= #lvar-limit {
       'c1.stdout{li ": Too many local variables in this function (limit " #lvar-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    return .lvar-c++
 }
@@ -436,7 +436,7 @@ bind-local(name'id, li'line-info)'u16 {
    if prior > space.mark {
       first' = .bindings[prior - 1]
       'c1.stdout{li ": Variable '" name "' was already declared at " .lvar-v[first.index].info ''\n}
-      'c.exit(#failure)
+      reject()
    }
    index' = new-local(li)
    entry' = .bindings[.binding-c++]
@@ -456,7 +456,7 @@ space-lvar-anonymous(type'type, stars'stars, li'line-info)'u16 {
    if (&&, lvar.type-final.is-aggregate(), lvar.stars-final == #0,
       lvar.type-final.field-v == null) {
       'c1.stdout{li ": Struct or union '" type.name "' was used but it was never defined.\n"}
-      'c.exit(#failure)
+      reject()
    }
    return var-idx
 }
@@ -470,7 +470,7 @@ space-lvar(type'type, stars'stars, name'id, array-dims'u32[], array-dim-c'u32, s
    lvar.array-dim-c = array-dim-c
    if (&&, lvar.type-final.is-aggregate(), lvar.stars-final == #0, lvar.type-final.field-v == null) {
       'c1.stdout{li ": Struct or union '" type.name "' was used but it was never defined.\n"}
-      'c.exit(#failure)
+      reject()
    }
    if array-dim-c != 0 {
       array-decl(lvar.type-final, lvar.stars-final, array-dims, array-dim-c, li, lvar.array-dim-start, lvar.array-size)

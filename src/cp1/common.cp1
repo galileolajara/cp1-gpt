@@ -496,19 +496,19 @@ quick-alloc-plus(r'ref, plus'i32)
 }
 malloc(r'ref)
    @no-body
-   @decl('<# r = malloc(sizeof(r[0])); memset(r, 0, sizeof(r[0]))>)
+   @decl('<# r = malloc(sizeof(r[0]))>)
    @inline {
    'c.malloc(0)
 }
 malloc-arr(r'ref, c'i32)
    @no-body
-   @decl('<# r = malloc(sizeof(r[0]) * (c)); memset(r, 0, sizeof(r[0]) * (c))>)
+   @decl('<# r = malloc(sizeof(r[0]) * (c))>)
    @inline {
    'c.malloc(0)
 }
 realloc(r'ref, c'i32, oldc'i32)
    @no-body
-   @decl('<# r = realloc(r, sizeof(r[0]) * (c)); memset(r + (oldc), 0, sizeof(r[0]) * ((c) - (oldc)))>)
+   @decl('<# r = realloc(r, sizeof(r[0]) * (c))>)
    @inline {
    'c.realloc(null, 0)
 }
@@ -569,13 +569,13 @@ enum 'at[#nil = -1, #root, #relative]'i32 {
             if at.def == #struct {
                if at.decl.structt == #nil {
                   'c1.stdout{file '': row '': col ": Missing definition of struct '" at.name.id "'. Import the file that defines it.\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                at.decl.structt.output()
             } elif at.def == #enum {
                if at.decl.enumm == #nil {
                   'c1.stdout{file '': row '': col ": Missing definition of enum '" at.name.id "'. Import the file that defines it.\n"}
-                  'c.exit(#failure)
+                  reject()
                }
                at.decl.enumm.output()
             }

@@ -76,7 +76,7 @@ struct_decl_begin ::= STRUCT SPACE ID_TYPE(name).
    { cp1_act_decl_at_begin_struct(name.basic.id, name.basic.row, name.basic.col); }
 struct_decl_begin ::= UNION SPACE ID_TYPE(name).
    { cp1_act_decl_at_begin_struct(name.basic.id, name.basic.row, name.basic.col);
-     cp1_act_struct_attr_union(); }
+     if (!gp_failed) cp1_act_struct_attr_union(); }
 fvar_decl_name ::= ID_NEW(name).
    { cp1_act_decl_var_begin(name.basic.id, name.basic.row, name.basic.col); }
 lvar_decl_name ::= ID_NEW(name).
@@ -93,7 +93,7 @@ cvar_attr ::= SPACE_AT_NO_NAME.
 cvar_attr ::= SPACE_AT_DONT_COUNT.
    { cp1_act_cvar_attr_dont_count(); }
 cvar_attr ::= SPACE_AT_NO_DECL_STR(e).
-   { cp1_act_cvar_attr_no_decl(); cp1_act_cvar_attr_real_name(e.basic.id); }
+   { cp1_act_cvar_attr_no_decl(); if (!gp_failed) cp1_act_cvar_attr_real_name(e.basic.id); }
 cvar_attrs ::= cvar_attr.
 cvar_attrs ::= cvar_attrs cvar_attr.
 cvar_attrs_optional ::= .
@@ -273,7 +273,7 @@ func_attr ::= SPACE_AT_VAR_ARGS.
 func_attr ::= SPACE_AT_NO_DECL.
    { cp1_act_func_attr_no_decl(); }
 func_attr ::= SPACE_AT_NO_DECL_STR(e).
-   { cp1_act_func_attr_no_decl(); cp1_act_func_attr_real_name(e.basic.id); }
+   { cp1_act_func_attr_no_decl(); if (!gp_failed) cp1_act_func_attr_real_name(e.basic.id); }
 func_attr ::= SPACE_AT_NO_BODY.
    { cp1_act_func_attr_no_body(); }
 func_attr ::= SPACE_AT_OVERLOAD_GET.
@@ -397,7 +397,7 @@ typeInfo_arr_exprs ::= open_bracket_or_space typeInfo_arr_exprs1(e) close_bracke
 typeInfo_arr_exprs1(l) ::= expr(e).
    { l.index.v[(l.index.c = 1) - 1] = e.basic.id; }
 typeInfo_arr_exprs1(l) ::= typeInfo_arr_exprs1 COMMA_SPACE expr(e).
-   { if (l.index.c >= 15) gp_fail("Too many indices"); l.index.v[l.index.c++] = e.basic.id; }
+   { if (l.index.c >= 15) gp_fail("Too many indices"); else l.index.v[l.index.c++] = e.basic.id; }
 typeInfo_begin ::= .
    { cp1_act_type_info_begin(false); }
 typeInfo_begin ::= SPACE_AT_CONST.
@@ -697,7 +697,7 @@ refExpr(l) ::= AMPERSAND value(e).
 indexExpr_exprs(l) ::= expr(e).
    { l.index.v[0] = e.basic.id; l.index.c = 1; }
 indexExpr_exprs(l) ::= indexExpr_exprs COMMA_SPACE expr(e).
-   { if (l.index.c >= 15) gp_fail("Too many indices"); l.index.v[l.index.c++] = e.basic.id; }
+   { if (l.index.c >= 15) gp_fail("Too many indices"); else l.index.v[l.index.c++] = e.basic.id; }
 indexExpr(l) ::= valueonly(r) open_bracket_or_space indexExpr_exprs(e) close_bracket_or_comma.
    { l.basic.id = cp1_act_expr_index(r.basic.id, e.index.v, e.index.c); }
 
@@ -835,7 +835,7 @@ decl_var_attr ::= SPACE_AT_EXTERN.
 decl_var_attr ::= SPACE_AT_NO_DECL.
    { cp1_act_decl_var_attr_no_decl(); }
 decl_var_attr ::= SPACE_AT_NO_DECL_STR(e).
-   { cp1_act_decl_var_attr_no_decl(); cp1_act_decl_var_attr_real_name(e.basic.id); }
+   { cp1_act_decl_var_attr_no_decl(); if (!gp_failed) cp1_act_decl_var_attr_real_name(e.basic.id); }
 decl_var_attrs_list ::= decl_var_attr.
 decl_var_attrs_list ::= decl_var_attrs_list decl_var_attr.
 decl_var_attrs_optional ::= .
@@ -858,7 +858,7 @@ stmts_optional2 ::= OPEN_CURLY_BRACE SPACE stmt_return SPACE_CLOSE_CURLY_BRACE.
 decl_struct_attr ::= SPACE_AT_NO_DECL.
    { cp1_act_struct_attr_no_decl(); }
 decl_struct_attr ::= SPACE_AT_NO_DECL_STR(e).
-   { cp1_act_struct_attr_no_decl(); cp1_act_struct_attr_real_name(e.basic.id); }
+   { cp1_act_struct_attr_no_decl(); if (!gp_failed) cp1_act_struct_attr_real_name(e.basic.id); }
 decl_struct_attr ::= SPACE_AT_REAL_NAME_STR(e).
    { cp1_act_struct_attr_real_name(e.basic.id); }
 decl_struct_attr ::= SPACE_AT_REAL_NAME.
@@ -900,7 +900,7 @@ decl_enum_attr ::= SPACE_AT_SOA_FIELD OPEN_PARENTHESIS AT(a) DOT ID_NEW(i) DOT C
 decl_enum_attr ::= SPACE_AT_NO_DECL.
    { cp1_act_enum_attr_no_decl(); }
 decl_enum_attr ::= SPACE_AT_NO_DECL_STR(e).
-   { cp1_act_enum_attr_no_decl(); cp1_act_enum_attr_real_name(e.basic.id); }
+   { cp1_act_enum_attr_no_decl(); if (!gp_failed) cp1_act_enum_attr_real_name(e.basic.id); }
 decl_enum_attr ::= SPACE_AT_REAL_NAME.
    { cp1_act_enum_attr_real_name(-1); }
 decl_enum_attr ::= SPACE_AT_REAL_NAME_STR(s).

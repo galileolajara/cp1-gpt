@@ -3049,8 +3049,8 @@ static void yy_destructor(
 */
 static void yy_pop_parser_stack(yyParser *pParser){
   yyStackEntry *yytos;
-  assert( pParser->yytos!=0 );
-  assert( pParser->yytos > pParser->yystack );
+  GP_PARSER_CHECK((void)0,  pParser->yytos!=0 );
+  GP_PARSER_CHECK((void)0,  pParser->yytos > pParser->yystack );
   yytos = pParser->yytos--;
 #ifndef NDEBUG
   if( yyTraceFILE ){
@@ -3169,23 +3169,23 @@ static YYACTIONTYPE yy_find_shift_action(
   int i;
 
   if( stateno>YY_MAX_SHIFT ) return stateno;
-  assert( stateno <= YY_SHIFT_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  stateno <= YY_SHIFT_COUNT );
 #if defined(YYCOVERAGE)
   yycoverage[stateno][iLookAhead] = 1;
 #endif
   do{
     i = yy_shift_ofst[stateno];
-    assert( i>=0 );
-    assert( i<=YY_ACTTAB_COUNT );
-    assert( i+YYNTOKEN<=(int)YY_NLOOKAHEAD );
-    assert( iLookAhead!=YYNOCODE );
-    assert( iLookAhead < YYNTOKEN );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i<=YY_ACTTAB_COUNT );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i+YYNTOKEN<=(int)YY_NLOOKAHEAD );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead!=YYNOCODE );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead < YYNTOKEN );
     i += iLookAhead;
-    assert( i<(int)YY_NLOOKAHEAD );
+    GP_PARSER_CHECK(YY_ERROR_ACTION,  i<(int)YY_NLOOKAHEAD );
     if( yy_lookahead[i]!=iLookAhead ){
 #ifdef YYFALLBACK
       YYCODETYPE iFallback;            /* Fallback token */
-      assert( iLookAhead<sizeof(yyFallback)/sizeof(yyFallback[0]) );
+      GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead<sizeof(yyFallback)/sizeof(yyFallback[0]) );
       iFallback = yyFallback[iLookAhead];
       if( iFallback!=0 ){
 #ifndef NDEBUG
@@ -3194,7 +3194,7 @@ static YYACTIONTYPE yy_find_shift_action(
              yyTracePrompt, yyTokenName[iLookAhead], yyTokenName[iFallback]);
         }
 #endif
-        assert( yyFallback[iFallback]==0 ); /* Fallback loop must terminate */
+        GP_PARSER_CHECK(YY_ERROR_ACTION,  yyFallback[iFallback]==0 ); /* Fallback loop must terminate */
         iLookAhead = iFallback;
         continue;
       }
@@ -3202,7 +3202,7 @@ static YYACTIONTYPE yy_find_shift_action(
 #ifdef YYWILDCARD
       {
         int j = i - iLookAhead + YYWILDCARD;
-        assert( j<(int)(sizeof(yy_lookahead)/sizeof(yy_lookahead[0])) );
+        GP_PARSER_CHECK(YY_ERROR_ACTION,  j<(int)(sizeof(yy_lookahead)/sizeof(yy_lookahead[0])) );
         if( yy_lookahead[j]==YYWILDCARD && iLookAhead>0 ){
 #ifndef NDEBUG
           if( yyTraceFILE ){
@@ -3217,7 +3217,7 @@ static YYACTIONTYPE yy_find_shift_action(
 #endif /* YYWILDCARD */
       return yy_default[stateno];
     }else{
-      assert( i>=0 && i<(int)(sizeof(yy_action)/sizeof(yy_action[0])) );
+      GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 && i<(int)(sizeof(yy_action)/sizeof(yy_action[0])) );
       return yy_action[i];
     }
   }while(1);
@@ -3237,18 +3237,18 @@ static YYACTIONTYPE yy_find_reduce_action(
     return yy_default[stateno];
   }
 #else
-  assert( stateno<=YY_REDUCE_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  stateno<=YY_REDUCE_COUNT );
 #endif
   i = yy_reduce_ofst[stateno];
-  assert( iLookAhead!=YYNOCODE );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  iLookAhead!=YYNOCODE );
   i += iLookAhead;
 #ifdef YYERRORSYMBOL
   if( i<0 || i>=YY_ACTTAB_COUNT || yy_lookahead[i]!=iLookAhead ){
     return yy_default[stateno];
   }
 #else
-  assert( i>=0 && i<YY_ACTTAB_COUNT );
-  assert( yy_lookahead[i]==iLookAhead );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  i>=0 && i<YY_ACTTAB_COUNT );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yy_lookahead[i]==iLookAhead );
 #endif
   return yy_action[i];
 }
@@ -3310,7 +3310,7 @@ static void yy_shift(
 #ifdef YYTRACKMAXSTACKDEPTH
   if( (int)(yypParser->yytos - yypParser->yystack)>yypParser->yyhwm ){
     yypParser->yyhwm++;
-    assert( yypParser->yyhwm == (int)(yypParser->yytos - yypParser->yystack) );
+    GP_PARSER_CHECK((void)0,  yypParser->yyhwm == (int)(yypParser->yytos - yypParser->yystack) );
   }
 #endif
   yytos = yypParser->yytos;
@@ -3321,7 +3321,7 @@ static void yy_shift(
       return;
     }
     yytos = yypParser->yytos;
-    assert( yytos <= yypParser->yystackEnd );
+    GP_PARSER_CHECK((void)0,  yytos <= yypParser->yystackEnd );
   }
   if( yyNewState > YY_MAX_SHIFT ){
     yyNewState += YY_MIN_REDUCE - YY_MIN_SHIFTREDUCE;
@@ -4412,7 +4412,7 @@ static YYACTIONTYPE yy_reduce(
         break;
       case 8: /* struct_decl_begin ::= UNION SPACE ID_TYPE */
 { cp1_act_decl_at_begin_struct(yymsp[0].minor.yy0.basic.id, yymsp[0].minor.yy0.basic.row, yymsp[0].minor.yy0.basic.col);
-     cp1_act_struct_attr_union(); }
+     if (!gp_failed) cp1_act_struct_attr_union(); }
         break;
       case 9: /* fvar_decl_name ::= ID_NEW */
       case 10: /* lvar_decl_name ::= ID_NEW */ yytestcase(yyruleno==10);
@@ -4434,7 +4434,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_cvar_attr_dont_count(); }
         break;
       case 16: /* cvar_attr ::= SPACE_AT_NO_DECL_STR */
-{ cp1_act_cvar_attr_no_decl(); cp1_act_cvar_attr_real_name(yymsp[0].minor.yy0.basic.id); }
+{ cp1_act_cvar_attr_no_decl(); if (!gp_failed) cp1_act_cvar_attr_real_name(yymsp[0].minor.yy0.basic.id); }
         break;
       case 17: /* enum_cvar ::= enum_cvar_begin cvar_attrs_optional SPACE_EQUAL SPACE expr */
       case 18: /* cvar_decl ::= enum_cvar_begin_decl cvar_attrs_optional SPACE_EQUAL SPACE expr */ yytestcase(yyruleno==18);
@@ -4597,7 +4597,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_func_attr_no_decl(); }
         break;
       case 82: /* func_attr ::= SPACE_AT_NO_DECL_STR */
-{ cp1_act_func_attr_no_decl(); cp1_act_func_attr_real_name(yymsp[0].minor.yy0.basic.id); }
+{ cp1_act_func_attr_no_decl(); if (!gp_failed) cp1_act_func_attr_real_name(yymsp[0].minor.yy0.basic.id); }
         break;
       case 83: /* func_attr ::= SPACE_AT_NO_BODY */
 { cp1_act_func_attr_no_body(); }
@@ -4741,7 +4741,7 @@ static YYACTIONTYPE yy_reduce(
         break;
       case 131: /* typeInfo_arr_exprs1 ::= typeInfo_arr_exprs1 COMMA_SPACE expr */
       case 242: /* indexExpr_exprs ::= indexExpr_exprs COMMA_SPACE expr */ yytestcase(yyruleno==242);
-{ if (yymsp[-2].minor.yy0.index.c >= 15) gp_fail("Too many indices"); yymsp[-2].minor.yy0.index.v[yymsp[-2].minor.yy0.index.c++] = yymsp[0].minor.yy0.basic.id; }
+{ if (yymsp[-2].minor.yy0.index.c >= 15) gp_fail("Too many indices"); else yymsp[-2].minor.yy0.index.v[yymsp[-2].minor.yy0.index.c++] = yymsp[0].minor.yy0.basic.id; }
         break;
       case 132: /* typeInfo_begin ::= */
 { cp1_act_type_info_begin(false); }
@@ -5191,7 +5191,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_decl_var_attr_no_decl(); }
         break;
       case 294: /* decl_var_attr ::= SPACE_AT_NO_DECL_STR */
-{ cp1_act_decl_var_attr_no_decl(); cp1_act_decl_var_attr_real_name(yymsp[0].minor.yy0.basic.id); }
+{ cp1_act_decl_var_attr_no_decl(); if (!gp_failed) cp1_act_decl_var_attr_real_name(yymsp[0].minor.yy0.basic.id); }
         break;
       case 295: /* decl_func ::= func_decl */
 { cp1_act_func_header_end(); }
@@ -5200,7 +5200,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_struct_attr_no_decl(); }
         break;
       case 297: /* decl_struct_attr ::= SPACE_AT_NO_DECL_STR */
-{ cp1_act_struct_attr_no_decl(); cp1_act_struct_attr_real_name(yymsp[0].minor.yy0.basic.id); }
+{ cp1_act_struct_attr_no_decl(); if (!gp_failed) cp1_act_struct_attr_real_name(yymsp[0].minor.yy0.basic.id); }
         break;
       case 298: /* decl_struct_attr ::= SPACE_AT_REAL_NAME_STR */
 { cp1_act_struct_attr_real_name(yymsp[0].minor.yy0.basic.id); }
@@ -5228,7 +5228,7 @@ static YYACTIONTYPE yy_reduce(
 { cp1_act_enum_attr_no_decl(); }
         break;
       case 313: /* decl_enum_attr ::= SPACE_AT_NO_DECL_STR */
-{ cp1_act_enum_attr_no_decl(); cp1_act_enum_attr_real_name(yymsp[0].minor.yy0.basic.id); }
+{ cp1_act_enum_attr_no_decl(); if (!gp_failed) cp1_act_enum_attr_real_name(yymsp[0].minor.yy0.basic.id); }
         break;
       case 314: /* decl_enum_attr ::= SPACE_AT_REAL_NAME */
 { cp1_act_enum_attr_real_name(-1); }
@@ -5251,7 +5251,7 @@ static YYACTIONTYPE yy_reduce(
       /* (321) cp1 ::= space_or_end */ yytestcase(yyruleno==321);
       /* (322) id_or_new ::= ID */ yytestcase(yyruleno==322);
       /* (323) id_or_new ::= ID_NEW */ yytestcase(yyruleno==323);
-      /* (324) cvar_attrs ::= cvar_attr (OPTIMIZED OUT) */ assert(yyruleno!=324);
+      /* (324) cvar_attrs ::= cvar_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=324);
       /* (325) cvar_attrs ::= cvar_attrs cvar_attr */ yytestcase(yyruleno==325);
       /* (326) cvar_attrs_optional ::= */ yytestcase(yyruleno==326);
       /* (327) cvar_attrs_optional ::= cvar_attrs */ yytestcase(yyruleno==327);
@@ -5262,21 +5262,21 @@ static YYACTIONTYPE yy_reduce(
       /* (332) decl_at_names ::= decl_at_begin_at decl_at_name */ yytestcase(yyruleno==332);
       /* (333) decl_at_names ::= decl_at_names decl_at_name */ yytestcase(yyruleno==333);
       /* (334) decl_at_namespace ::= decl_at_names */ yytestcase(yyruleno==334);
-      /* (335) decl ::= decl_at (OPTIMIZED OUT) */ assert(yyruleno!=335);
-      /* (336) decl ::= decl_template_inst (OPTIMIZED OUT) */ assert(yyruleno!=336);
-      /* (337) decl ::= decl_template_code (OPTIMIZED OUT) */ assert(yyruleno!=337);
-      /* (338) decl ::= decl_import (OPTIMIZED OUT) */ assert(yyruleno!=338);
+      /* (335) decl ::= decl_at (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=335);
+      /* (336) decl ::= decl_template_inst (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=336);
+      /* (337) decl ::= decl_template_code (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=337);
+      /* (338) decl ::= decl_import (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=338);
       /* (339) decl_cvar ::= cvars_decl */ yytestcase(yyruleno==339);
-      /* (340) decl ::= decl_cvar (OPTIMIZED OUT) */ assert(yyruleno!=340);
+      /* (340) decl ::= decl_cvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=340);
       /* (341) space_or_end ::= SPACE END */ yytestcase(yyruleno==341);
       /* (342) space_or_end ::= END */ yytestcase(yyruleno==342);
-      /* (343) decl ::= decl_func (OPTIMIZED OUT) */ assert(yyruleno!=343);
-      /* (344) decl ::= decl_struct (OPTIMIZED OUT) */ assert(yyruleno!=344);
-      /* (345) decl ::= decl_enum (OPTIMIZED OUT) */ assert(yyruleno!=345);
-      /* (346) decl ::= decl_gvars (OPTIMIZED OUT) */ assert(yyruleno!=346);
-      /* (347) decls ::= decl (OPTIMIZED OUT) */ assert(yyruleno!=347);
+      /* (343) decl ::= decl_func (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=343);
+      /* (344) decl ::= decl_struct (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=344);
+      /* (345) decl ::= decl_enum (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=345);
+      /* (346) decl ::= decl_gvars (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=346);
+      /* (347) decls ::= decl (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=347);
       /* (348) decls ::= decls SPACE decl */ yytestcase(yyruleno==348);
-      /* (349) farg_list ::= farg (OPTIMIZED OUT) */ assert(yyruleno!=349);
+      /* (349) farg_list ::= farg (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=349);
       /* (350) farg_list ::= farg_list COMMA_SPACE farg */ yytestcase(yyruleno==350);
       /* (351) fargs ::= open_parenthesis_or_space CLOSE_PARENTHESIS */ yytestcase(yyruleno==351);
       /* (352) fargs ::= open_parenthesis_or_space farg_list close_parenthesis_or_comma */ yytestcase(yyruleno==352);
@@ -5286,68 +5286,68 @@ static YYACTIONTYPE yy_reduce(
       /* (356) fargs ::= fargs farg_next_group CLOSE_PARENTHESIS */ yytestcase(yyruleno==356);
       /* (357) fargs_angle ::= fargs_angle farg_next_group farg_list close_parenthesis_or_comma */ yytestcase(yyruleno==357);
       /* (358) fargs_angle ::= fargs_angle farg_next_group CLOSE_PARENTHESIS */ yytestcase(yyruleno==358);
-      /* (359) func_attrs ::= func_attr (OPTIMIZED OUT) */ assert(yyruleno!=359);
+      /* (359) func_attrs ::= func_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=359);
       /* (360) func_attrs ::= func_attrs func_attr */ yytestcase(yyruleno==360);
       /* (361) func_attrs_optional ::= */ yytestcase(yyruleno==361);
       /* (362) func_attrs_optional ::= func_attrs */ yytestcase(yyruleno==362);
-      /* (363) func_type ::= typeAndInfo_optional (OPTIMIZED OUT) */ assert(yyruleno!=363);
-      /* (364) fvar_attrs_list ::= fvar_attr (OPTIMIZED OUT) */ assert(yyruleno!=364);
+      /* (363) func_type ::= typeAndInfo_optional (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=363);
+      /* (364) fvar_attrs_list ::= fvar_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=364);
       /* (365) fvar_attrs_list ::= fvar_attrs_list fvar_attr */ yytestcase(yyruleno==365);
       /* (366) fvar_attrs_optional ::= */ yytestcase(yyruleno==366);
       /* (367) fvar_attrs_optional ::= fvar_attrs_list */ yytestcase(yyruleno==367);
-      /* (368) struct_fvars ::= fvar (OPTIMIZED OUT) */ assert(yyruleno!=368);
+      /* (368) struct_fvars ::= fvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=368);
       /* (369) struct_fvars ::= struct_fvars COMMA_SPACE fvar */ yytestcase(yyruleno==369);
-      /* (370) enum_cvars ::= enum_cvar (OPTIMIZED OUT) */ assert(yyruleno!=370);
+      /* (370) enum_cvars ::= enum_cvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=370);
       /* (371) enum_cvars ::= enum_cvars COMMA_SPACE enum_cvar */ yytestcase(yyruleno==371);
-      /* (372) cvars_decl ::= cvar_decl (OPTIMIZED OUT) */ assert(yyruleno!=372);
+      /* (372) cvars_decl ::= cvar_decl (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=372);
       /* (373) cvars_decl ::= cvars_decl COMMA_SPACE cvar_decl */ yytestcase(yyruleno==373);
       /* (374) typeInfo ::= typeInfo_arr */ yytestcase(yyruleno==374);
       /* (375) typeInfo ::= typeInfo_ref */ yytestcase(yyruleno==375);
       /* (376) typeInfo ::= typeInfo_bi */ yytestcase(yyruleno==376);
-      /* (377) typeInfo_arr ::= typeInfo_arr_exprs (OPTIMIZED OUT) */ assert(yyruleno!=377);
+      /* (377) typeInfo_arr ::= typeInfo_arr_exprs (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=377);
       /* (378) typeInfo_arr ::= typeInfo_bi typeInfo_arr_exprs */ yytestcase(yyruleno==378);
       /* (379) typeInfo_arr ::= typeInfo_arr typeInfo_arr_exprs */ yytestcase(yyruleno==379);
-      /* (380) typeInfo_optional ::= typeInfo_none (OPTIMIZED OUT) */ assert(yyruleno!=380);
+      /* (380) typeInfo_optional ::= typeInfo_none (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=380);
       /* (381) value ::= value4fix */ yytestcase(yyruleno==381);
       /* (382) value ::= negVal */ yytestcase(yyruleno==382);
       /* (383) value ::= notExpr */ yytestcase(yyruleno==383);
       /* (384) value4fix ::= fastCastExpr */ yytestcase(yyruleno==384);
-      /* (385) value4fix ::= value4cast (OPTIMIZED OUT) */ assert(yyruleno!=385);
+      /* (385) value4fix ::= value4cast (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=385);
       /* (386) value4cast ::= valueonly */ yytestcase(yyruleno==386);
-      /* (387) value4cast ::= expr_in_paren (OPTIMIZED OUT) */ assert(yyruleno!=387);
-      /* (388) value4arr ::= sizeOfTypeExpr (OPTIMIZED OUT) */ assert(yyruleno!=388);
-      /* (389) value4arr ::= boolExpr (OPTIMIZED OUT) */ assert(yyruleno!=389);
-      /* (390) value4arr ::= charExpr (OPTIMIZED OUT) */ assert(yyruleno!=390);
-      /* (391) value4arr ::= nullExpr (OPTIMIZED OUT) */ assert(yyruleno!=391);
-      /* (392) value4arr ::= expr_lvar (OPTIMIZED OUT) */ assert(yyruleno!=392);
-      /* (393) value4arr ::= expr_cvar (OPTIMIZED OUT) */ assert(yyruleno!=393);
-      /* (394) value4arr ::= expr_int (OPTIMIZED OUT) */ assert(yyruleno!=394);
+      /* (387) value4cast ::= expr_in_paren (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=387);
+      /* (388) value4arr ::= sizeOfTypeExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=388);
+      /* (389) value4arr ::= boolExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=389);
+      /* (390) value4arr ::= charExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=390);
+      /* (391) value4arr ::= nullExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=391);
+      /* (392) value4arr ::= expr_lvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=392);
+      /* (393) value4arr ::= expr_cvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=393);
+      /* (394) value4arr ::= expr_int (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=394);
       /* (395) value4arr ::= expr_str */ yytestcase(yyruleno==395);
-      /* (396) value4arr ::= indexExpr (OPTIMIZED OUT) */ assert(yyruleno!=396);
-      /* (397) valueonly ::= value4arr (OPTIMIZED OUT) */ assert(yyruleno!=397);
+      /* (396) value4arr ::= indexExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=396);
+      /* (397) valueonly ::= value4arr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=397);
       /* (398) valueonly ::= callExpr */ yytestcase(yyruleno==398);
-      /* (399) valueonly ::= fvarExpr (OPTIMIZED OUT) */ assert(yyruleno!=399);
-      /* (400) valueonly ::= soaFieldExpr (OPTIMIZED OUT) */ assert(yyruleno!=400);
-      /* (401) valueonly ::= gvarExpr (OPTIMIZED OUT) */ assert(yyruleno!=401);
+      /* (399) valueonly ::= fvarExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=399);
+      /* (400) valueonly ::= soaFieldExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=400);
+      /* (401) valueonly ::= gvarExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=401);
       /* (402) and_operator ::= SPACE_BOOL_AND_AND SPACE */ yytestcase(yyruleno==402);
       /* (403) and_operator ::= SPACE_BOOL_AND_AND_SPACE */ yytestcase(yyruleno==403);
       /* (404) or_operator ::= SPACE_BOOL_OR_OR SPACE */ yytestcase(yyruleno==404);
       /* (405) or_operator ::= SPACE_BOOL_OR_OR_SPACE */ yytestcase(yyruleno==405);
-      /* (406) opExpr ::= assignExpr1 (OPTIMIZED OUT) */ assert(yyruleno!=406);
+      /* (406) opExpr ::= assignExpr1 (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=406);
       /* (407) opExpr ::= arithmetic */ yytestcase(yyruleno==407);
-      /* (408) opExpr ::= compareExpr (OPTIMIZED OUT) */ assert(yyruleno!=408);
-      /* (409) opExpr ::= incExpr (OPTIMIZED OUT) */ assert(yyruleno!=409);
-      /* (410) opExpr ::= decExpr (OPTIMIZED OUT) */ assert(yyruleno!=410);
+      /* (408) opExpr ::= compareExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=408);
+      /* (409) opExpr ::= incExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=409);
+      /* (410) opExpr ::= decExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=410);
       /* (411) expr_in_paren ::= exprs */ yytestcase(yyruleno==411);
       /* (412) metaCall_args_optional ::= OPEN_CURLY_BRACE CLOSE_CURLY_BRACE */ yytestcase(yyruleno==412);
       /* (413) metaCall_args_optional ::= OPEN_CURLY_BRACE SPACE CLOSE_CURLY_BRACE */ yytestcase(yyruleno==413);
       /* (414) metaCall_args_optional ::= metaCall_args_next_group_empty metaCall_args CLOSE_CURLY_BRACE */ yytestcase(yyruleno==414);
       /* (415) metaCall_args_optional ::= metaCall_args_next_group_empty metaCall_args SPACE_CLOSE_CURLY_BRACE */ yytestcase(yyruleno==415);
-      /* (416) metaCall_arg_list ::= metaCall_arg (OPTIMIZED OUT) */ assert(yyruleno!=416);
+      /* (416) metaCall_arg_list ::= metaCall_arg (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=416);
       /* (417) metaCall_arg_list ::= metaCall_arg_list COMMA_SPACE metaCall_arg */ yytestcase(yyruleno==417);
       /* (418) metaCall_args ::= metaCall_arg_list */ yytestcase(yyruleno==418);
       /* (419) metaCall_args ::= metaCall_args metaCall_args_next_group metaCall_arg_list */ yytestcase(yyruleno==419);
-      /* (420) call_arg_list ::= call_arg (OPTIMIZED OUT) */ assert(yyruleno!=420);
+      /* (420) call_arg_list ::= call_arg (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=420);
       /* (421) call_arg_list ::= call_arg_list COMMA_SPACE call_arg */ yytestcase(yyruleno==421);
       /* (422) call_args ::= open_parenthesis_or_space CLOSE_PARENTHESIS */ yytestcase(yyruleno==422);
       /* (423) call_args ::= open_parenthesis_or_space call_arg_list close_parenthesis_or_comma */ yytestcase(yyruleno==423);
@@ -5357,93 +5357,93 @@ static YYACTIONTYPE yy_reduce(
       /* (427) call_args ::= call_args call_args_next_group CLOSE_PARENTHESIS */ yytestcase(yyruleno==427);
       /* (428) call_args_angle ::= call_args_angle call_args_next_group call_arg_list close_parenthesis_or_comma */ yytestcase(yyruleno==428);
       /* (429) call_args_angle ::= call_args_angle call_args_next_group CLOSE_PARENTHESIS */ yytestcase(yyruleno==429);
-      /* (430) callExpr ::= callExpr_func (OPTIMIZED OUT) */ assert(yyruleno!=430);
-      /* (431) callExpr ::= callExpr_method (OPTIMIZED OUT) */ assert(yyruleno!=431);
+      /* (430) callExpr ::= callExpr_func (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=430);
+      /* (431) callExpr ::= callExpr_method (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=431);
       /* (432) expr2stmt_base ::= callExpr */ yytestcase(yyruleno==432);
-      /* (433) metaCallExpr ::= metaCallExpr_func (OPTIMIZED OUT) */ assert(yyruleno!=433);
-      /* (434) metaCallExpr ::= metaCallExpr_method (OPTIMIZED OUT) */ assert(yyruleno!=434);
-      /* (435) assign_type1 ::= assign_type (OPTIMIZED OUT) */ assert(yyruleno!=435);
-      /* (436) assign_type2 ::= assign_type (OPTIMIZED OUT) */ assert(yyruleno!=436);
+      /* (433) metaCallExpr ::= metaCallExpr_func (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=433);
+      /* (434) metaCallExpr ::= metaCallExpr_method (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=434);
+      /* (435) assign_type1 ::= assign_type (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=435);
+      /* (436) assign_type2 ::= assign_type (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=436);
       /* (437) expr2stmt_base ::= expr_str */ yytestcase(yyruleno==437);
-      /* (438) expr2stmt_base ::= incExpr (OPTIMIZED OUT) */ assert(yyruleno!=438);
-      /* (439) expr2stmt_base ::= decExpr (OPTIMIZED OUT) */ assert(yyruleno!=439);
-      /* (440) expr2stmt_base ::= assignExpr2 (OPTIMIZED OUT) */ assert(yyruleno!=440);
+      /* (438) expr2stmt_base ::= incExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=438);
+      /* (439) expr2stmt_base ::= decExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=439);
+      /* (440) expr2stmt_base ::= assignExpr2 (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=440);
       /* (441) expr2stmt_base ::= exprs */ yytestcase(yyruleno==441);
       /* (442) expr ::= fastCastExpr */ yytestcase(yyruleno==442);
       /* (443) expr ::= negVal */ yytestcase(yyruleno==443);
       /* (444) expr ::= notExpr */ yytestcase(yyruleno==444);
-      /* (445) expr ::= refExpr (OPTIMIZED OUT) */ assert(yyruleno!=445);
+      /* (445) expr ::= refExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=445);
       /* (446) expr ::= valueonly */ yytestcase(yyruleno==446);
-      /* (447) expr ::= opExpr (OPTIMIZED OUT) */ assert(yyruleno!=447);
+      /* (447) expr ::= opExpr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=447);
       /* (448) expr ::= exprs */ yytestcase(yyruleno==448);
       /* (449) expr ::= expr_and_c */ yytestcase(yyruleno==449);
       /* (450) expr ::= expr_or_c */ yytestcase(yyruleno==450);
-      /* (451) exprs ::= expr_and (OPTIMIZED OUT) */ assert(yyruleno!=451);
-      /* (452) exprs ::= expr_or (OPTIMIZED OUT) */ assert(yyruleno!=452);
-      /* (453) stmt ::= stmt_loop (OPTIMIZED OUT) */ assert(yyruleno!=453);
+      /* (451) exprs ::= expr_and (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=451);
+      /* (452) exprs ::= expr_or (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=452);
+      /* (453) stmt ::= stmt_loop (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=453);
       /* (454) loop_continue_stmts ::= stmts_any */ yytestcase(yyruleno==454);
-      /* (455) loop_expr2 ::= loop_forever (OPTIMIZED OUT) */ assert(yyruleno!=455);
-      /* (456) stmt_if_chain ::= stmt_if (OPTIMIZED OUT) */ assert(yyruleno!=456);
+      /* (455) loop_expr2 ::= loop_forever (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=455);
+      /* (456) stmt_if_chain ::= stmt_if (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=456);
       /* (457) stmt_if_chain ::= stmt_if_chain stmt_elif */ yytestcase(yyruleno==457);
-      /* (458) stmt ::= stmt_switch (OPTIMIZED OUT) */ assert(yyruleno!=458);
-      /* (459) switch_case_exprs ::= switch_case_expr (OPTIMIZED OUT) */ assert(yyruleno!=459);
+      /* (458) stmt ::= stmt_switch (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=458);
+      /* (459) switch_case_exprs ::= switch_case_expr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=459);
       /* (460) switch_case_exprs ::= switch_case_exprs COMMA_SPACE switch_case_expr */ yytestcase(yyruleno==460);
       /* (461) switch_case_paren_or_expr ::= switch_case_exprs */ yytestcase(yyruleno==461);
-      /* (462) switch_cases ::= switch_case (OPTIMIZED OUT) */ assert(yyruleno!=462);
+      /* (462) switch_cases ::= switch_case (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=462);
       /* (463) switch_cases ::= switch_cases SPACE switch_case */ yytestcase(yyruleno==463);
-      /* (464) stmt_expr ::= stmt_continue (OPTIMIZED OUT) */ assert(yyruleno!=464);
-      /* (465) stmt_expr ::= stmt_break (OPTIMIZED OUT) */ assert(yyruleno!=465);
+      /* (464) stmt_expr ::= stmt_continue (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=464);
+      /* (465) stmt_expr ::= stmt_break (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=465);
       /* (466) typeAndInfo ::= expr_type_apply typeInfo_optional */ yytestcase(yyruleno==466);
-      /* (467) typeAndInfo_optional ::= typeAndInfo (OPTIMIZED OUT) */ assert(yyruleno!=467);
+      /* (467) typeAndInfo_optional ::= typeAndInfo (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=467);
       /* (468) typeAndInfo_optional ::= expr_type_none typeInfo_none */ yytestcase(yyruleno==468);
-      /* (469) typeAndInfo_quote ::= typeAndInfo (OPTIMIZED OUT) */ assert(yyruleno!=469);
+      /* (469) typeAndInfo_quote ::= typeAndInfo (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=469);
       /* (470) typeAndInfo_quote ::= QUOTE expr_type_none typeInfo_none */ yytestcase(yyruleno==470);
-      /* (471) stmt_expr ::= stmt_lvars (OPTIMIZED OUT) */ assert(yyruleno!=471);
-      /* (472) decl_lvars ::= decl_lvar (OPTIMIZED OUT) */ assert(yyruleno!=472);
+      /* (471) stmt_expr ::= stmt_lvars (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=471);
+      /* (472) decl_lvars ::= decl_lvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=472);
       /* (473) decl_lvars ::= decl_lvars COMMA_SPACE decl_lvar */ yytestcase(yyruleno==473);
-      /* (474) decl_var_attrs_list ::= decl_var_attr (OPTIMIZED OUT) */ assert(yyruleno!=474);
+      /* (474) decl_var_attrs_list ::= decl_var_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=474);
       /* (475) decl_var_attrs_list ::= decl_var_attrs_list decl_var_attr */ yytestcase(yyruleno==475);
       /* (476) decl_var_attrs_optional ::= */ yytestcase(yyruleno==476);
       /* (477) decl_var_attrs_optional ::= decl_var_attrs_list */ yytestcase(yyruleno==477);
-      /* (478) stmt_brace ::= stmt (OPTIMIZED OUT) */ assert(yyruleno!=478);
-      /* (479) stmt_expr ::= expr2stmt (OPTIMIZED OUT) */ assert(yyruleno!=479);
-      /* (480) stmt_any ::= stmt_brace (OPTIMIZED OUT) */ assert(yyruleno!=480);
-      /* (481) stmt_any ::= stmt_expr (OPTIMIZED OUT) */ assert(yyruleno!=481);
-      /* (482) stmts_any ::= stmt_any (OPTIMIZED OUT) */ assert(yyruleno!=482);
+      /* (478) stmt_brace ::= stmt (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=478);
+      /* (479) stmt_expr ::= expr2stmt (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=479);
+      /* (480) stmt_any ::= stmt_brace (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=480);
+      /* (481) stmt_any ::= stmt_expr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=481);
+      /* (482) stmts_any ::= stmt_any (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=482);
       /* (483) stmts_any ::= stmts_any SPACE stmt_any */ yytestcase(yyruleno==483);
       /* (484) stmts_optional2 ::= OPEN_CURLY_BRACE SPACE_CLOSE_CURLY_BRACE */ yytestcase(yyruleno==484);
       /* (485) stmts_optional2 ::= OPEN_CURLY_BRACE SPACE stmts_any SPACE stmt_return SPACE_CLOSE_CURLY_BRACE */ yytestcase(yyruleno==485);
       /* (486) stmts_optional2 ::= OPEN_CURLY_BRACE SPACE stmts_any SPACE_CLOSE_CURLY_BRACE */ yytestcase(yyruleno==486);
       /* (487) stmts_optional2 ::= OPEN_CURLY_BRACE SPACE stmt_return SPACE_CLOSE_CURLY_BRACE */ yytestcase(yyruleno==487);
-      /* (488) decl_struct_attrs_list ::= decl_struct_attr (OPTIMIZED OUT) */ assert(yyruleno!=488);
+      /* (488) decl_struct_attrs_list ::= decl_struct_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=488);
       /* (489) decl_struct_attrs_list ::= decl_struct_attrs_list decl_struct_attr */ yytestcase(yyruleno==489);
       /* (490) decl_struct ::= struct_decl_begin OPEN_BRACKET CLOSE_BRACKET decl_struct_attrs_optional decl_struct_close_or_at */ yytestcase(yyruleno==490);
       /* (491) decl_struct ::= struct_decl_begin OPEN_BRACKET SPACE_CLOSE_BRACKET decl_struct_attrs_optional decl_struct_close_or_at */ yytestcase(yyruleno==491);
       /* (492) decl_struct ::= struct_decl_begin open_bracket_or_space struct_fvars close_bracket_or_comma decl_struct_attrs_optional decl_struct_close_or_at */ yytestcase(yyruleno==492);
-      /* (493) decl_enum_attrs ::= decl_enum_attr (OPTIMIZED OUT) */ assert(yyruleno!=493);
+      /* (493) decl_enum_attrs ::= decl_enum_attr (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=493);
       /* (494) decl_enum_attrs ::= decl_enum_attrs decl_enum_attr */ yytestcase(yyruleno==494);
       /* (495) decl_enum_attrs_optional ::= */ yytestcase(yyruleno==495);
       /* (496) decl_enum_attrs_optional ::= decl_enum_attrs */ yytestcase(yyruleno==496);
       /* (497) decl_enum ::= enum_decl_begin OPEN_BRACKET CLOSE_BRACKET enum_base_begin enum_base_end decl_enum_close_or_at */ yytestcase(yyruleno==497);
       /* (498) decl_enum ::= enum_decl_begin OPEN_BRACKET SPACE_CLOSE_BRACKET enum_base_begin enum_base_end decl_enum_close_or_at */ yytestcase(yyruleno==498);
       /* (499) decl_enum ::= enum_decl_begin open_bracket_or_space enum_cvars close_bracket_or_comma enum_base_begin enum_base_end decl_enum_close_or_at */ yytestcase(yyruleno==499);
-      /* (500) decl_gvar_list ::= decl_gvar (OPTIMIZED OUT) */ assert(yyruleno!=500);
+      /* (500) decl_gvar_list ::= decl_gvar (OPTIMIZED OUT) */ GP_PARSER_CHECK(YY_ERROR_ACTION, yyruleno!=500);
       /* (501) decl_gvar_list ::= decl_gvar_list decl_gvar */ yytestcase(yyruleno==501);
       /* (502) decl_gvars ::= decl_gvar_list */ yytestcase(yyruleno==502);
         break;
 /********** End reduce actions ************************************************/
   };
-  assert( yyruleno<sizeof(yyRuleInfoLhs)/sizeof(yyRuleInfoLhs[0]) );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yyruleno<sizeof(yyRuleInfoLhs)/sizeof(yyRuleInfoLhs[0]) );
   yygoto = yyRuleInfoLhs[yyruleno];
   yysize = yyRuleInfoNRhs[yyruleno];
   yyact = yy_find_reduce_action(yymsp[yysize].stateno,(YYCODETYPE)yygoto);
 
   /* There are no SHIFTREDUCE actions on nonterminals because the table
   ** generator has simplified them to pure REDUCE actions. */
-  assert( !(yyact>YY_MAX_SHIFT && yyact<=YY_MAX_SHIFTREDUCE) );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  !(yyact>YY_MAX_SHIFT && yyact<=YY_MAX_SHIFTREDUCE) );
 
   /* It is not possible for a REDUCE to be followed by an error */
-  assert( yyact!=YY_ERROR_ACTION );
+  GP_PARSER_CHECK(YY_ERROR_ACTION,  yyact!=YY_ERROR_ACTION );
 
   yymsp += yysize+1;
   yypParser->yytos = yymsp;
@@ -5514,7 +5514,7 @@ static void yy_accept(
 #ifndef YYNOERRORRECOVERY
   yypParser->yyerrcnt = -1;
 #endif
-  assert( yypParser->yytos==yypParser->yystack );
+  GP_PARSER_CHECK((void)0,  yypParser->yytos==yypParser->yystack );
   /* Here code is inserted which will be executed whenever the
   ** parser accepts */
 /*********** Begin %parse_accept code *****************************************/
@@ -5560,7 +5560,7 @@ void cp1Parse(
   cp1ParseCTX_FETCH
   cp1ParseARG_STORE
 
-  assert( yypParser->yytos!=0 );
+  GP_PARSER_CHECK((void)0,  yypParser->yytos!=0 );
 #if !defined(YYERRORSYMBOL) && !defined(YYNOERRORRECOVERY)
   yyendofinput = (yymajor==0);
 #endif
@@ -5579,13 +5579,13 @@ void cp1Parse(
 #endif
 
   while(1){ /* Exit by "break" */
-    assert( yypParser->yytos>=yypParser->yystack );
-    assert( yyact==yypParser->yytos->stateno );
+    GP_PARSER_CHECK((void)0,  yypParser->yytos>=yypParser->yystack );
+    GP_PARSER_CHECK((void)0,  yyact==yypParser->yytos->stateno );
     yyact = yy_find_shift_action((YYCODETYPE)yymajor,yyact);
     if( yyact >= YY_MIN_REDUCE ){
       unsigned int yyruleno = yyact - YY_MIN_REDUCE; /* Reduce by this rule */
 #ifndef NDEBUG
-      assert( yyruleno<(int)(sizeof(yyRuleName)/sizeof(yyRuleName[0])) );
+      GP_PARSER_CHECK((void)0,  yyruleno<(int)(sizeof(yyRuleName)/sizeof(yyRuleName[0])) );
       if( yyTraceFILE ){
         int yysize = yyRuleInfoNRhs[yyruleno];
         if( yysize ){
@@ -5609,7 +5609,7 @@ void cp1Parse(
 #ifdef YYTRACKMAXSTACKDEPTH
         if( (int)(yypParser->yytos - yypParser->yystack)>yypParser->yyhwm ){
           yypParser->yyhwm++;
-          assert( yypParser->yyhwm ==
+          GP_PARSER_CHECK((void)0,  yypParser->yyhwm ==
                   (int)(yypParser->yytos - yypParser->yystack));
         }
 #endif
@@ -5621,6 +5621,7 @@ void cp1Parse(
         }
       }
       yyact = yy_reduce(yypParser,yyruleno,yymajor,yyminor cp1ParseCTX_PARAM);
+      if (gp_failed) return;
     }else if( yyact <= YY_MAX_SHIFTREDUCE ){
       yy_shift(yypParser,yyact,(YYCODETYPE)yymajor,yyminor);
 #ifndef YYNOERRORRECOVERY
@@ -5632,7 +5633,7 @@ void cp1Parse(
       yy_accept(yypParser);
       return;
     }else{
-      assert( yyact == YY_ERROR_ACTION );
+      GP_PARSER_CHECK((void)0,  yyact == YY_ERROR_ACTION );
       yyminorunion.yy0 = yyminor;
 #ifdef YYERRORSYMBOL
       int yymx;
@@ -5754,7 +5755,7 @@ void cp1Parse(
 */
 int cp1ParseFallback(int iToken){
 #ifdef YYFALLBACK
-  assert( iToken<(int)(sizeof(yyFallback)/sizeof(yyFallback[0])) );
+  GP_PARSER_CHECK(0,  iToken<(int)(sizeof(yyFallback)/sizeof(yyFallback[0])) );
   return yyFallback[iToken];
 #else
   (void)iToken;

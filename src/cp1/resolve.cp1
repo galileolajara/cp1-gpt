@@ -29,7 +29,7 @@ import(path'include, require'bool, file'file) {
       if require && !dep.required {
          if file != #nil { location(file.path(), 1, 1) }
          'c1.stdout{"Cannot require '" path "' after an import-only declaration in " dep.origin ". Use require there as well.\n"}
-         'c.exit(#failure)
+         reject()
       }
       return
    }
@@ -65,7 +65,7 @@ resolve-inputs() {
          if row == 0 {
             location(ti.file.path(), ti.row, ti.col)
             'c1.stdout{"Cannot find a definition for template '" ti.name "'\n"}
-            'c.exit(#failure)
+            reject()
          }
          expand(.template-code-v[row - 1], ti)
       }
@@ -131,7 +131,7 @@ bind-function(id'func) {
          if same-signature(f, prev) {
             location(f.file.path(), f.begin-row, f.begin-col)
             'c1.stdout{"Duplicate function '" f.decl.name "'. First declared at " prev.file '': prev.begin-row '': prev.begin-col ''\n}
-            'c.exit(#failure)
+            reject()
          }
          if prev.overload-next == #nil { break }
          prev = prev.overload-next.ptr()

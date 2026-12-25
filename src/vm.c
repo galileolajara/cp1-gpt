@@ -21,6 +21,8 @@ void cp1_meta_run(void *bytecode, uint16_t entry) {
     cm1_bytecode = bytecode;
     cm1_lvar_pos = cm1_stack_pos = 0;
     cm1_interpret(entry, 1);
+    cm1_lvar_pos = cm1_stack_pos = 0;
+    cm1_bytecode = NULL;
 }
 
 void gp_expand_native(char *path, char *data, size_t len) {
@@ -28,4 +30,5 @@ void gp_expand_native(char *path, char *data, size_t len) {
     gp_virtual_len = len;
     cp1_cm1_compile(path);
     gp_virtual_c = NULL;
+    gp_virtual_len = 0;
 }

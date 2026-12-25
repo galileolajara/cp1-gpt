@@ -2,6 +2,7 @@
 // #define CM1_DEBUG_STACK_ALLOC
 
 #include <stdint.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -50,5 +51,8 @@ static void cm1_push_f64(double value) {
    cm1_stack_v[cm1_stack_pos++].f64 = value;
 }
 
-void cm1_init(const char* cm1_path);
-void cm1_run(uint16_t func_idx);
+#ifndef CP1_TEMPLATE_VM
+bool cm1_init(const char* cm1_path);
+bool cm1_run(uint16_t func_idx);
+const char *cm1_last_error(void);
+#endif

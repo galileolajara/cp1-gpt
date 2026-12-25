@@ -17,7 +17,7 @@ using 'engine {
    image-limit'usz
    parse(path'char[], data'u8[], len'usz, mode'u8) @real-name(gp_parser)
    compile(paths'char[][], count'u16, defines'char[][], defs'u16, watermark'bool,
-           all'bool, debug'char[], comment'char[], keyword'char[], native'bool) @real-name(gp_backend)
+           all'bool, debug'char[], comment'char[], keyword'char[], native'bool)'bool @real-name(gp_backend)
    read-generated(path'char[], len'u16, copy'bool, require'bool) @real-name(_Tcp1_Fread_4)
    run-js(path'char[], data'char[], len'usz)'cint @real-name(cp1_qjs)
    include <unistd.h> {
@@ -130,8 +130,10 @@ using 'engine {
       child.source.len = len
       paths'char[1][]
       paths[0] = parent.name
-      compile(paths, 1, null, 0, false, false, null, null, null, true)
+      // Restore the parent even when the child failed.
+      ok' = compile(paths, 1, null, 0, false, false, null, null, null, true)
       .depth--
+      if !ok { return }
       code' = keep(mark, child.generated.data, child.generated.len)
       reset-vm()
       expand-native(parent.name, code, child.generated.len)

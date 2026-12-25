@@ -127,7 +127,7 @@ using 'engine {
          .deps = reserve(.deps-cap)
          .deps-len = format(.deps, .deps-cap, "%s:", output)
       }
-      compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false)
+      if !compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false) { return }
       out' = .jobs[0].generated
       save(output, out.data, out.len)
       if deps != null {

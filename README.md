@@ -70,6 +70,15 @@ printf 'CM1\ntwice\n' > build/twice.cfg
 bin/cm1 build/twice.c build/twice.cfg build/binding.c build/binding.cm1
 ```
 
+In a generated binding, check the Boolean result of `cm1_init(path)` before
+calling a wrapper. Loading a new image replaces the previous one on success.
+The VM reports errors to stderr and returns control to the caller. A failed
+wrapper returns zero, a null pointer, a zero-initialized aggregate or no
+value, depending on its declared type. Check `cm1_last_error()` to distinguish
+failure from a valid zero result. It returns a message or `NULL` and resets
+on the next initialization or top-level call. The low-level `cm1_run(index)`
+also returns a Boolean. Only pop a result after a successful call.
+
 ## Embedding
 
 Use [src/api.cp1](src/api.cp1) from CP1 or [cp1.h](cp1.h) from C.
@@ -99,8 +108,7 @@ int main(void) {
   expansion notes. CP1 semantic errors usually mark the start of the
   enclosing statement or condition. CM1 preprocessing errors mark the
   source line, including errors inside headers. Generated code has a
-  virtual filename. An internal failure can still report only the current
-  position and the compiler location that detected it.
+  virtual filename. Internal errors use the last known source position.
 - Calls are synchronous. Reuse them sequentially. CM1 and the generated
   lexers retain shared storage. Overlapping public calls return `CP1_BUSY`
   without changing the active job. Normal completion returns `CP1_OK`,
@@ -136,9 +144,16 @@ int main(void) {
   Name slots reset when an identifier is reused. The C preprocessor and the
   [CM1 interpreter](runtime/cm1.c) live here in the checkout. Standalone CM1
   emits a copy of the interpreter with its C binding.
-* The language passes adapt existing CP1 and CM1 rules and emitters alongside
-  the rewritten passes. C also provides the API recovery boundary, parser
-  integration, compiler frame switching and QuickJS integration. See
+* [src/returns.py](src/returns.py) follows direct calls across the generated
+  compiler modules. It inserts ordinary returns after `fail` and `reject`,
+  and checks the job's failure flag before using a fallible call's result.
+  This step applies only to the tools themselves. The first failure records
+  the diagnostic. The host restores the parent compiler frame, template
+  depth and working directory on the way back to the public API. Add new
+  fallible C entry points to the foreign call sets or handle their status
+  explicitly when a caller needs cleanup.
+* C also provides the API boundary, parser integration, compiler frame
+  switching and QuickJS integration. See
   [vendor/README.md](vendor/README.md) for third-party code.
 
 The arena stores aligned syntax nodes. Expression IDs remain compact across
@@ -152,6 +167,8 @@ Current limits include 16 MiB source files, 255-byte CP1 input names,
 16 compiler frames including the root, 131,072 CM1 identifiers, 32 MiB
 per CM1 function tree, and 16 MiB each for CM1 bytecode and strings.
 A large source may need a larger workspace before reaching those limits.
+CP1 permits integer conversions by value. A scalar integer passed through
+`&` must have the same storage width as the parameter.
 
 ## Verification
 
@@ -166,6 +183,16 @@ the suggested overload produces a working program.
 [tests/session.cp1](tests/session.cp1) exercises all three APIs for 24 rounds. [tests/images.sha256](tests/images.sha256) records the two reference
 parser images for each of the original 11 feature cases. The test checks the
 digest of every generated image without running a second parser.
+
+`make coverage` runs the suite in an isolated Clang build using
+`llvm-profdata` and `llvm-cov`. Open `build/coverage/index.html` for line
+and branch counts, `report.txt` for totals or `returns.txt` for unexecuted
+direct `fail` and `reject` sites in the generated C. The last count covers
+the four CP1 implementation modules, so it omits diagnostics that return a
+status directly and checks implemented in C. The main report measures the
+compiled tools, including the generated lexers and parsers, and excludes
+vendor sources. The tests also run generated standalone programs. Their
+own code is outside the tool coverage totals.
 
 ```sh
 make -B -j4 CFLAGS='-O1 -g -fsanitize=address -fno-omit-frame-pointer' test

@@ -17,7 +17,7 @@ using 'stmt-space {
       space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #if)
       if .if-stack-c >= #if-limit {
          'c1.stdout{.ctx-func.file '': .ctx-begin-row '': .ctx-begin-col ": More than " #if-limit " nested 'if' statements. Split the inner branches into a function.\n"}
-         'c.exit(#failure)
+         reject()
       }
       .if-stack-v[.if-stack-c] = s
       .if-stack-c++

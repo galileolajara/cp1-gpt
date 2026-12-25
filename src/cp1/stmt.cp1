@@ -28,7 +28,7 @@ struct 'stmt[
       switch.write(s) s.type {
          default {
             'c1.stdout{"Cannot generate C for statement '" s.type.cp1-name() "'.\n"}
-            'c.exit(#failure)
+            reject()
          }
       }
    }

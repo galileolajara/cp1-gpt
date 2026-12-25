@@ -17,12 +17,12 @@ using 'expr-i {
       if e.is-stmt {
          if e.type == #colon-eq {
             'c1.stdout{.input-path '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Use '=' for a standalone assignment. ':=' assigns within an expression.\n"}
-            'c.exit(#failure)
+            reject()
          }
       } else {
          if e.type == #eq {
             'c1.stdout{.input-path '': .ctx-begin-row '': .ctx-begin-col " - " .ctx-end-row '': .ctx-end-col ": Use ':=' to assign within an expression or '==' to compare values.\n"}
-            'c.exit(#failure)
+            reject()
          }
       }
       e.left.wr(w, header)

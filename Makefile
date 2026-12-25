@@ -14,7 +14,7 @@ UNITS = host.o compiler.o parser.o lexer.o cm1.o cm1parse.o
 OBJECTS = $(COMMON) $(addprefix build/,$(UNITS))
 SEED = $(addprefix build/seed-,$(UNITS) cli.o)
 INPUTS = $(wildcard src/*.cp1 src/cp1/*.cp1 src/cm1/*.cp1 src/syntax/*.y src/syntax/*.re include/*/*.cp1)
-HEADERS = src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_types.h cp1.h
+HEADERS = src/returns.h src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_types.h cp1.h
 SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
            cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
 BOOTSTRAP ?= build/seed
@@ -47,7 +47,7 @@ build/$(1)cm1parse.o: src/syntax/cm1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
 build/$(1)cm1.o: src/cm1/cm1_preprocess.c build/runtime.stamp $(HEADERS) $(3)
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -x c -c $(2)/cm1/frontend.inc -o $$@
-build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h $(3) | build
+build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h src/returns.h $(3) | build
 	$$(CC) $$(FLAGS) -I. -include stdlib.h -c $(2)/$$*.c -o $$@
 endef
 $(eval $(call generation,seed-,bootstrap,$(addprefix bootstrap/,$(SNAPSHOT))))
@@ -55,7 +55,7 @@ $(eval $(call generation,,build,build/stamp))
 
 build/seed: $(SEED) $(COMMON)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
-build/stamp: prepare.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
+build/stamp: prepare.py src/returns.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
 	python3 prepare.py --compiler "$(BOOTSTRAP)"
 	touch $@
 build/reuse.o: build/stamp cp1.h
@@ -90,3 +90,7 @@ check-bootstrap: build/stamp
 	for file in $(SNAPSHOT); do cmp "build/$$file" "bootstrap/$$file" || exit 1; done
 isolated-test:
 	python3 tools/isolated.py
+
+.PHONY: coverage
+coverage:
+	python3 tools/coverage.py

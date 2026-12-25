@@ -23,7 +23,34 @@ main()'cint {
    cm1[2] = "binding.c"
    cm1[3] = "binding.cm1"
    if !check(ctx, cp1-compile(ctx, 3, cp), 1, "workspace") { return 1 }
-   ctx.workspace-size = #capacity
+   if !check(ctx, cp1-compile(ctx, -1, null), 1, "Invalid argument vector") { return 19 }
+   if !check(ctx, cm1-compile(ctx, 1, null), 1, "Invalid argument vector") { return 20 }
+   if !check(ctx, cp1-parse(ctx, null, "bad.cp1-h"), 1, "Argument 1") { return 21 }
+   // Force failed allocations at different depths, including a nested template.
+   // Test each pass with a deliberately misaligned, caller-owned workspace.
+   cm1[0] = "twice.c"
+   loop tool' = 0; 3; tool++ {
+      ctx.workspace-size = #capacity
+      step' = 'usz(0)
+      loop i' = 0; 18; i++ {
+         status' = 0
+         if tool == 0 { status = cp1-parse(ctx, "integers.cp1", "sweep.cp1-b")
+         } elif tool == 1 { status = cp1-compile(ctx, 3, cp)
+         } else { status = cm1-compile(ctx, 4, cm1) }
+         if i == 0 {
+            if status != 0 { return 22 }
+            step = ctx.peak-bytes / 16
+            ctx.workspace-size = 1
+         } elif i == 17 {
+            if (status != 0) || (ctx.diagnostic[0] != ''\0) { return 23 }
+         } else {
+            if status != 1 { return 24 }
+            if (ctx.diagnostic[0] == ''\0) || (ctx.peak-bytes > ctx.workspace-size) { return 25 }
+            ctx.workspace-size = step * 'usz(i)
+            if i == 16 { ctx.workspace-size = #capacity }
+         }
+      }
+   }
    peak' = 'usz(0)
    loop i' = 0; 24; i++ {
       if !check(ctx, cp1-parse(ctx, "syntax.cp1", "bad.cp1-b"), 1, "syntax.cp1:2:11:") { return 2 }
@@ -31,6 +58,12 @@ main()'cint {
       if ctx.diagnostic[0] != ''\0 { return 4 }
       cp[2] = "missing-branch.cp1"
       if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing-branch.cp1:7:9: error: 'elif'") { return 13 }
+      cp[2] = "native-error.cp1"
+      if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing-helper") { return 16 }
+      cp[2] = "division.cp1"
+      if !check(ctx, cp1-compile(ctx, 3, cp), 1, "Division by zero") { return 17 }
+      cp[2] = "js-exit.cp1"
+      if !check(ctx, cp1-compile(ctx, 3, cp), 1, "std.exit(0)") { return 18 }
       cp[2] = "cm1-error.cp1"
       if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing_symbol") { return 5 }
       cm1[0] = "broken.c"

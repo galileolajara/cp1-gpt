@@ -248,7 +248,7 @@ decl-func-end(row'u32, col'u32, angle'bool) @process @real-name(cp1_act_decl_fun
       if .func-main != #nil {
          main' = .func-main.ptr()
          'c1.stdout{.input-path '': f.begin-row '': f.begin-col ": Duplicate entry point. The first entry point is at " main.begin-row '': main.begin-col ''\n}
-         'c.exit(#failure)
+         reject()
       } else {
          .func-main = f-idx
       }
@@ -268,12 +268,12 @@ decl-func-end(row'u32, col'u32, angle'bool) @process @real-name(cp1_act_decl_fun
 func-attr-main() @process @real-name(cp1_act_func_attr_main) {
    if (.decl-func-flags2 & #main) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @main attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    if .func-main != #nil {
       first' = .func-main.ptr()
       'c1.stdout{.input-path '': .decl-func-row '': .decl-func-col ": Duplicate @main. The first entry point is at " first.begin-row '': first.begin-col ''\n}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags2 |= #main
 }
@@ -281,7 +281,7 @@ func-attr-main() @process @real-name(cp1_act_func_attr_main) {
 func-attr-process() @process @real-name(cp1_act_func_attr_process) {
    if (.decl-func-flags & #process) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @process attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #process
 }
@@ -289,7 +289,7 @@ func-attr-process() @process @real-name(cp1_act_func_attr_process) {
 func-attr-inline() @process @real-name(cp1_act_func_attr_inline) {
    if (.decl-func-flags & #inline) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @inline attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #inline
 }
@@ -297,7 +297,7 @@ func-attr-inline() @process @real-name(cp1_act_func_attr_inline) {
 func-attr-cp1-name() @process @real-name(cp1_act_func_attr_cp1_name) {
    if (.decl-func-flags & #cp1-name) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @cp1-name attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #cp1-name
 }
@@ -305,7 +305,7 @@ func-attr-cp1-name() @process @real-name(cp1_act_func_attr_cp1_name) {
 func-attr-var-args() @process @real-name(cp1_act_func_attr_var_args) {
    if (.decl-func-flags & #var-args) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @var-args attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #var-args
 }
@@ -313,7 +313,7 @@ func-attr-var-args() @process @real-name(cp1_act_func_attr_var_args) {
 func-attr-no-decl() @process @real-name(cp1_act_func_attr_no_decl) {
    if (.decl-func-flags & #no-decl) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @no-decl attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #no-decl
 }
@@ -321,7 +321,7 @@ func-attr-no-decl() @process @real-name(cp1_act_func_attr_no_decl) {
 func-attr-no-body() @process @real-name(cp1_act_func_attr_no_body) {
    if (.decl-func-flags & #no-body) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @no-body attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #no-body
 }
@@ -329,7 +329,7 @@ func-attr-no-body() @process @real-name(cp1_act_func_attr_no_body) {
 func-attr-overload-get() @process @real-name(cp1_act_func_attr_overload_get) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-get to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #get
 }
@@ -337,7 +337,7 @@ func-attr-overload-get() @process @real-name(cp1_act_func_attr_overload_get) {
 func-attr-overload-set() @process @real-name(cp1_act_func_attr_overload_set) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-set to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #set
 }
@@ -345,7 +345,7 @@ func-attr-overload-set() @process @real-name(cp1_act_func_attr_overload_set) {
 func-attr-overload-math() @process @real-name(cp1_act_func_attr_overload_math) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-math to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #math
 }
@@ -353,7 +353,7 @@ func-attr-overload-math() @process @real-name(cp1_act_func_attr_overload_math) {
 func-attr-overload-bools() @process @real-name(cp1_act_func_attr_overload_bools) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-bools to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #bools
 }
@@ -361,7 +361,7 @@ func-attr-overload-bools() @process @real-name(cp1_act_func_attr_overload_bools)
 func-attr-overload-compare() @process @real-name(cp1_act_func_attr_overload_compare) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-compare to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #compare
 }
@@ -369,7 +369,7 @@ func-attr-overload-compare() @process @real-name(cp1_act_func_attr_overload_comp
 func-attr-overload-if-begin() @process @real-name(cp1_act_func_attr_overload_if_begin) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-begin to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #if-begin
 }
@@ -377,7 +377,7 @@ func-attr-overload-if-begin() @process @real-name(cp1_act_func_attr_overload_if_
 func-attr-overload-if-else() @process @real-name(cp1_act_func_attr_overload_if_else) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-else to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #if-else
 }
@@ -385,7 +385,7 @@ func-attr-overload-if-else() @process @real-name(cp1_act_func_attr_overload_if_e
 func-attr-overload-if-end() @process @real-name(cp1_act_func_attr_overload_if_end) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-if-end to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #if-end
 }
@@ -393,7 +393,7 @@ func-attr-overload-if-end() @process @real-name(cp1_act_func_attr_overload_if_en
 func-attr-overload-statement() @process @real-name(cp1_act_func_attr_overload_statement) {
    if .decl-func-overload != #nil {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Cannot apply @overload-statement to '" .decl-func-name "'. A function can have only one overload attribute.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-overload = #statement
 }
@@ -401,7 +401,7 @@ func-attr-overload-statement() @process @real-name(cp1_act_func_attr_overload_st
 func-attr-real-name(name'id) @process @real-name(cp1_act_func_attr_real_name) {
    if (.decl-func-flags & #real-name) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @real-name attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #real-name
    .decl-func-real-name = name
@@ -410,7 +410,7 @@ func-attr-real-name(name'id) @process @real-name(cp1_act_func_attr_real_name) {
 func-attr-meta-method(prefix1'id, prefix2'id, end'id) @process @real-name(cp1_act_func_attr_meta_method) {
    if (.decl-func-flags & #meta-method) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @meta-method attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #meta-method
    .decl-func-meta-method-prefix1 = prefix1
@@ -421,7 +421,7 @@ func-attr-meta-method(prefix1'id, prefix2'id, end'id) @process @real-name(cp1_ac
 func-attr-decl() @process @real-name(cp1_act_func_attr_decl) {
    if (.decl-func-flags & #decl) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @decl attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #decl
    .decl-func-decl-str = quick-alloc(.string-len + 1)
@@ -433,7 +433,7 @@ func-attr-decl() @process @real-name(cp1_act_func_attr_decl) {
 func-attr-case(name'id) @process @real-name(cp1_act_func_attr_case) {
    if (.decl-func-flags & #case) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @case attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    name-str' = name.str()
    name-len' = name.len()
@@ -441,7 +441,7 @@ func-attr-case(name'id) @process @real-name(cp1_act_func_attr_case) {
    func-name-len' = .decl-func-name.len()
    if (||, name-len > func-name-len, func-name-str[name-len] != ''-, 'c.memcmp(name-str, func-name-str, name-len) != 0) {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Function '" .decl-func-name "' must start with '" name "-' followed by the case name for @case.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-func-flags |= #case
    .decl-func-case = name
@@ -516,7 +516,7 @@ decl-struct-end(row'u32, col'u32) @process @real-name(cp1_act_decl_struct_end) {
 struct-attr-real-name(name'id) @process @real-name(cp1_act_struct_attr_real_name) {
    if (.decl-struct-flags & #real-name) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @real-name attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-struct-flags |= #real-name
    .decl-struct-real-name = name
@@ -525,7 +525,7 @@ struct-attr-real-name(name'id) @process @real-name(cp1_act_struct_attr_real_name
 struct-attr-aligned(aligned'u32) @process @real-name(cp1_act_struct_attr_aligned) {
    if (.decl-struct-flags & #aligned) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @aligned attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-struct-flags |= #aligned
    .decl-struct-aligned = aligned
@@ -534,7 +534,7 @@ struct-attr-aligned(aligned'u32) @process @real-name(cp1_act_struct_attr_aligned
 struct-attr-no-decl() @process @real-name(cp1_act_struct_attr_no_decl) {
    if (.decl-struct-flags & #no-decl) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @no-decl attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-struct-flags |= #no-decl
 }
@@ -559,7 +559,7 @@ decl-var-end() @process @real-name(cp1_act_decl_var_end) {
 decl-var-attr-real-name(name'id) @process @real-name(cp1_act_decl_var_attr_real_name) {
    if (.decl-var.flags & #real-name) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @real-name attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-var.flags |= #real-name
    .decl-var.real-name = name
@@ -568,7 +568,7 @@ decl-var-attr-real-name(name'id) @process @real-name(cp1_act_decl_var_attr_real_
 decl-var-attr-extern() @process @real-name(cp1_act_decl_var_attr_extern) {
    if (.decl-var.flags & #extern) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @extern attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-var.flags |= #extern
 }
@@ -576,7 +576,7 @@ decl-var-attr-extern() @process @real-name(cp1_act_decl_var_attr_extern) {
 decl-var-attr-no-decl() @process @real-name(cp1_act_decl_var_attr_no_decl) {
    if (.decl-var.flags & #no-decl) != #0 {
       'c1.stdout{.input-path '': .last-row '': .last-col ": Duplicate @no-decl attribute. Remove the second occurrence.\n"}
-      'c.exit(#failure)
+      reject()
    }
    .decl-var.flags |= #no-decl
 }

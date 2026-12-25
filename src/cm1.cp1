@@ -1,3 +1,5 @@
+// Report the accumulated diagnostic and return through every caller.
+reject() @real-name(gp_reject)
 require "Posix/fcntl.cp1"
 require "LibCp1/stdout.cp1"
 
@@ -201,15 +203,15 @@ command-line-define(spec'char @const[]) {
    }
    if !valid {
       'c1.stdout{"Invalid -D macro name: " spec "\n"}
-      'c.exit(#failure)
+      reject()
    }
    if .define-c == #define-limit {
       'c1.stdout{"Too many -D arguments; limit is " #define-limit - 3 "\n"}
-      'c.exit(#failure)
+      reject()
    }
    if (name-len + 1) > (#define-arg-byte-limit - .define-arg-pos) {
       'c1.stdout{"The total size of -D macro names exceeds " #define-arg-byte-limit " bytes\n"}
-      'c.exit(#failure)
+      reject()
    }
    name'char[] = &.define-arg-mem[.define-arg-pos]
    'c.memcpy(name, spec, name-len)
@@ -227,7 +229,7 @@ parse(in-path'char @const[]) {
    in-size' = preprocess(in-path, .include-c, .include-v, .define-c, .define-name-v, .define-value-v)
    if in-size == 0 {
       'c1.stdout{preprocess-error-message()}
-      'c.exit(#failure)
+      reject()
    }
    in-data'char[] = .output-mem
 
@@ -311,7 +313,7 @@ parse(in-path'char @const[]) {
             if r1.p1[0] != ''  {
                "line_number_error:;"
                'c1.stdout{"Invalid line marker. Expected a line number and a quoted file name after '#'.\n"}
-               'c.exit(#failure)
+               reject()
             }
             r1.pos++
             if r1.p1[0] != ''" {
@@ -647,7 +649,7 @@ stmt-alloc(size'usz, type'stmt-type, li'line-info)'ref {
    r.pos += .cm1-data-pos
    if (size + 7) > ((32 * 1024 * 1024) - .cm1-data-pos) {
       'c1.stdout{li ": CM1 function exceeds the 32 MiB syntax tree limit\n"}
-      'c.exit(#failure)
+      reject()
    }
    .cm1-data-pos += (size + 7) & (0xffffffff ^ 7) // Align to 8 bytes
    stmt'stmt = r.ref
@@ -663,7 +665,7 @@ decl-c'u32
 new-decl()'u32 {
    if .decl-c >= #decl-limit {
       'c1.stdout{"Too many declarations in this translation unit (limit " #decl-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    return .decl-c++
 }
@@ -677,7 +679,7 @@ global-slot'u32[#id-limit]
 new-type()'type {
    if .type-c >= #type-limit {
       'c1.stdout{"Too many types in one translation unit (limit " #type-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    return .type-v[.type-c++]
 }
@@ -691,11 +693,11 @@ gvar-c'u32
 gvar-decl(type'type, stars'stars, extern'bool, name'id, array-dims'u32[], array-dim-c'u32, li'line-info) @process @real-name(cm1_act_gvar_decl) {
    "#ifdef __EMSCRIPTEN__"
    'c1.stdout{li ": CM1 web builds do not support global variables. Move this declaration into a function.\n"}
-   'c.exit(#failure)
+   reject()
    "#endif"
    if .gvar-c >= #gvar-limit {
       'c1.stdout{li ": Too many global variables (limit " #gvar-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    gvar' = .gvar-v[.gvar-c++]
    gvar.name = name
@@ -742,7 +744,7 @@ field-max-align'u32
 field(type'type, stars'stars, name'id, array-dims'u32[], array-dim-c'u32, li'line-info) {
    if .field-c >= #field-limit {
       'c1.stdout{li ": Too many fields in one struct or union (limit " #field-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    field' = .field-v[.field-c++]
    field.type-src = type
@@ -788,7 +790,7 @@ aggregate-begin(type'type, is-union'bool, li'line-info, typedef'bool) @process @
    } else {
       if type.field-v != null {
          'c1.stdout{li ": Redefining the struct or union '" type.name "'\n"}
-         'c.exit(#failure)
+         reject()
       }
       .current-type = type
       .current-stars = #0
@@ -817,7 +819,7 @@ aggregate-end() @process @real-name(cm1_act_aggregate_end) {
    // Keep the cursor in elements, just like the array subscript.
    if field-c > (#field-mem-limit - .field-mem-c) {
       'c1.stdout{"Too many aggregate fields in this translation unit (limit " #field-mem-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    field-v'field.[] = &.field-mem-v[.field-mem-c]
    .field-mem-c += field-c
@@ -855,11 +857,11 @@ enum-begin(type'type, typedef'bool, li'line-info) @process @real-name(cm1_act_en
    } else {
       if type.kind != #enum {
          'c1.stdout{li ": Tag '" type.name "' is not an enum\n"}
-         'c.exit(#failure)
+         reject()
       }
       if type.field-v != null {
          'c1.stdout{li ": Redefining enum '" type.name "'\n"}
-         'c.exit(#failure)
+         reject()
       }
       d' = new-decl()
       .decl-type-v[d] = #enum
@@ -878,7 +880,7 @@ enum-begin(type'type, typedef'bool, li'line-info) @process @real-name(cm1_act_en
 enum-member(name'id, explicit-value'i64, explicit'bool, li'line-info) @process @real-name(cm1_act_enum_member) {
    if .enum-slot[name] != 0 {
       'c1.stdout{li ": Enumerator '" name "' was already declared\n"}
-      'c.exit(#failure)
+      reject()
    }
    value'i64 = .enum-next-value
    if explicit {
@@ -886,11 +888,11 @@ enum-member(name'id, explicit-value'i64, explicit'bool, li'line-info) @process @
    }
    if (||, value < ('i64(-2147483647) - 1), value > 'i64(2147483647)) {
       'c1.stdout{li ": Enumerator '" name "' is outside the int32_t range\n"}
-      'c.exit(#failure)
+      reject()
    }
    if .enum-member-c == #enum-member-limit {
       'c1.stdout{li ": Too many enumerators (limit " #enum-member-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    member' = .enum-member-v[.enum-member-c++]
    .enum-slot[name] = .enum-member-c
@@ -903,7 +905,7 @@ enum-end() @process @real-name(cm1_act_enum_end) {
    member-c' = .enum-member-c - .enum-member-start
    if member-c > 65535 {
       'c1.stdout{"Too many enumerators in one enum\n"}
-      'c.exit(#failure)
+      reject()
    }
    type.field-c = 'u16(member-c)
    type.enum-member-start = .enum-member-start
@@ -928,7 +930,7 @@ struct 'line-info[path'char @const[], row'u32, col'u32] {
 typedef-name(id'id, stars'stars, li'line-info) @process @real-name(cm1_act_typedef_name) {
    if .typedef-slot[id] != 0 {
       'c1.stdout{li ": Duplicate typedef for '" id "'\n"}
-      'c.exit(#failure)
+      reject()
    }
    type' = .current-type
    type2' = new-type()
@@ -1262,7 +1264,7 @@ scalar-convert-assignment(src-type'type, src-stars'stars, src-null'bool,
 bc-arithmetic-compound(op'assign-op, lhs-type'type, rhs-type'type, li'line-info) {
    if (||, !lhs-type.is-arithmetic(), !rhs-type.is-arithmetic()) {
       'c1.stdout{li ": Operator '" assignment-symbol(op) "' requires arithmetic operands, got " lhs-type.kind " and " rhs-type.kind ".\n"}
-      'c.exit(#failure)
+      reject()
    }
    if (||, lhs-type.is-floating(), rhs-type.is-floating()) {
       result-type' = arithmetic-common-type(lhs-type, rhs-type)
@@ -1273,7 +1275,7 @@ bc-arithmetic-compound(op'assign-op, lhs-type'type, rhs-type'type, li'line-info)
          case #div { bc-float-binary(#div, lhs-type, rhs-type, result-type) }
          default {
             'c1.stdout{li ": Operator '" assignment-symbol(op) "' requires integer operands, got " lhs-type.kind " and " rhs-type.kind ".\n"}
-            'c.exit(#failure)
+            reject()
          }
       }
       bc-number-convert(result-type, lhs-type)
@@ -1315,7 +1317,7 @@ builtin-type-token(tok'token)'type {
       case #void { return .type-v[0] }
       default {
          'c1.stdout{"Internal error: Token '" tok.cp1-name() "' is not an integer type\n"}
-         'c.exit(#failure)
+         reject()
       }
    }
    return null
@@ -1341,12 +1343,12 @@ type-storage-size(type'type, stars'stars, li'line-info)'u32 {
    if type.is-aggregate() {
       if type.field-v == null {
          'c1.stdout{li ": Struct or union type is incomplete\n"}
-         'c.exit(#failure)
+         reject()
       }
       return type.size
    }
    'c1.stdout{li ": Type '" type.kind "' does not have a size\n"}
-   'c.exit(#failure)
+   reject()
    return 0
 }
 array-const-sizeof(type'type, stars'stars, li'line-info)'u32 @process @real-name(cm1_act_array_const_sizeof) {
@@ -1375,31 +1377,31 @@ type-storage-align(type'type, stars'stars, li'line-info)'u32 {
    if type.is-aggregate() {
       if type.field-v == null {
          'c1.stdout{li ": Struct or union type is incomplete\n"}
-         'c.exit(#failure)
+         reject()
       }
       return type.align
    }
    'c1.stdout{li ": Type '" type.kind "' does not have an alignment\n"}
-   'c.exit(#failure)
+   reject()
    return 0
 }
 array-decl(type'type, stars'stars, array-dims'u32[], array-dim-c'u32, li'line-info, out-start'u32&, out-size'u32&) {
    if array-dim-c > (#array-dim-limit - .array-dim-count) {
       'c1.stdout{li ": Too many array dimensions (limit " #array-dim-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    out-start = .array-dim-count
    out-size = type-storage-size(type, stars, li)
    if out-size == 0 {
       'c1.stdout{li ": Cannot declare an array of a zero-size type\n"}
-      'c.exit(#failure)
+      reject()
    }
    loop i' = 0; array-dim-c; i++ {
       dim' = array-dims[i]
       .array-dim-v[.array-dim-count++] = dim
       if dim > (0xffffffff / out-size) {
          'c1.stdout{li ": Array size is too large\n"}
-         'c.exit(#failure)
+         reject()
       }
       out-size *= dim
    }
@@ -1410,7 +1412,7 @@ tag-type-get(id'id, kind'type-kind)'type {
       type' = .type-v[slot - 1]
       if type.kind != kind {
          'c1.stdout{"Tag '" id "' was used with conflicting struct, union, or enum kinds\n"}
-         'c.exit(#failure)
+         reject()
       }
       return type
    }
@@ -1438,7 +1440,7 @@ cm1-string-crc32c-v'u32[#string-limit]
 cm1-string-put(pos'u32&, value'u32, li'line-info) {
    if pos >= (#cm1-string-byte-limit - 1) {
       'c1.stdout{li ": String literal storage limit exceeded\n"}
-      'c.exit(#failure)
+      reject()
    }
    .cm1-bytecode.str[pos++] = 'char(value)
 }
@@ -1452,7 +1454,7 @@ cm1-integer-literal-value(raw'char @const[], raw-len'u32, limit'u64,
    signedness'char @const[], type-name'char @const[], li'line-info)'u64 {
    if raw-len < 2 {
       'c1.stdout{li ": Invalid " signedness " integer literal\n"}
-      'c.exit(#failure)
+      reject()
    }
    base'u32 = 10
    start'u32 = 0
@@ -1472,12 +1474,12 @@ cm1-integer-literal-value(raw'char @const[], raw-len'u32, limit'u64,
             break
          }
          'c1.stdout{li ": Invalid " signedness " integer literal\n"}
-         'c.exit(#failure)
+         reject()
       }
       digit' = 'u64(digit-i32)
       if value > ((limit - digit) / base) {
          'c1.stdout{li ": " signedness " integer literal exceeds " type-name "\n"}
-         'c.exit(#failure)
+         reject()
       }
       value = (value * base) + digit
    }
@@ -1497,7 +1499,7 @@ cm1-u64-literal-value(raw'char @const[], raw-len'u32, li'line-info)'u64 {
 }
 cm1-char-literal-error(li'line-info, message'char @const[]) {
    'c1.stdout{li ": " message "\n"}
-   'c.exit(#failure)
+   reject()
 }
 cm1-char-literal-value(raw'char @const[], raw-len'u32, li'line-info)'i32 {
    if (||, raw-len < 3, raw[0] != 'char(39), raw[raw-len - 1] != 'char(39)) {
@@ -1585,7 +1587,7 @@ cm1-string-intern-candidate(start'u32, pos'u32, li'line-info, out-len'u32&)'u32 
    }
    if .cm1-string-count == #string-limit {
       'c1.stdout{li ": Too many unique string literals (limit " #string-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    .cm1-bytecode.str[pos++] = ''\0
    index' = .cm1-string-count++
@@ -1617,7 +1619,7 @@ cm1-string-intern-printf-text(decoded'char @const[], len'u32, li'line-info, out-
 cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
    if (||, raw-len < 2, raw[0] != 'char(34), raw[raw-len - 1] != 'char(34)) {
       'c1.stdout{li ": Invalid string literal\n"}
-      'c.exit(#failure)
+      reject()
    }
    end' = raw-len - 1
    loop i' = 1; i < end; {
@@ -1628,7 +1630,7 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
       }
       if i == end {
          'c1.stdout{li ": Incomplete escape sequence in string literal\n"}
-         'c.exit(#failure)
+         reject()
       }
       escaped'u8 = 'u8(raw[i++])
       if escaped == ''a {
@@ -1659,13 +1661,13 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
          }
          if value > 255 {
             'c1.stdout{li ": Octal escape is too large for a byte\n"}
-            'c.exit(#failure)
+            reject()
          }
          cm1-string-put(pos, value, li)
       } elif escaped == ''x {
          if i == end {
             'c1.stdout{li ": Hexadecimal escape requires at least one digit\n"}
-            'c.exit(#failure)
+            reject()
          }
          value'u32 = 0
          digit-c' = 0
@@ -1674,7 +1676,7 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
             if digit < 0 { break }
             if value > ((255 - digit) / 16) {
                'c1.stdout{li ": Hexadecimal escape is too large for a byte\n"}
-               'c.exit(#failure)
+               reject()
             }
             value = (value * 16) + digit
             digit-c++
@@ -1682,7 +1684,7 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
          }
          if digit-c == 0 {
             'c1.stdout{li ": Hexadecimal escape requires at least one digit\n"}
-            'c.exit(#failure)
+            reject()
          }
          cm1-string-put(pos, value, li)
       } elif (||, escaped == ''u, escaped == ''U) {
@@ -1690,20 +1692,20 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
          if escaped == ''U { hex-c = 8 }
          if hex-c > (end - i) {
             'c1.stdout{li ": Incomplete universal character escape\n"}
-            'c.exit(#failure)
+            reject()
          }
          codepoint'u32 = 0
          loop j' = 0; hex-c; j++ {
             digit' = cm1-string-hex-value(raw[i++])
             if digit < 0 {
                'c1.stdout{li ": Invalid universal character escape\n"}
-               'c.exit(#failure)
+               reject()
             }
             codepoint = (codepoint * 16) + digit
          }
          if (||, codepoint > 0x10ffff, (&&, codepoint >= 0xd800, codepoint <= 0xdfff)) {
             'c1.stdout{li ": Invalid Unicode code point in string literal\n"}
-            'c.exit(#failure)
+            reject()
          }
          if codepoint <= 0x7f {
             cm1-string-put(pos, codepoint, li)
@@ -1722,7 +1724,7 @@ cm1-string-decode(raw'char @const[], raw-len'u32, li'line-info, pos'u32&) {
          }
       } else {
          'c1.stdout{li ": Unsupported escape sequence in string literal\n"}
-         'c.exit(#failure)
+         reject()
       }
    }
 }
@@ -1956,7 +1958,7 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
                if (||, type.is-aggregate(), type.kind == #enum) {
                      if (&&, gvar.stars-final == #0, type.field-v == null) {
                         'c1.stdout{gvar.info ": Struct, union, or enum '" type.name "' was used but it was never defined\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      output-type-name(f, type)
                      f.add{gvar.stars-src ''  gvar.name}
@@ -1964,7 +1966,7 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
                      type2' = gvar.type-final
                      if (&&, type2.is-aggregate(), gvar.stars-final == #0, type2.field-v == null) {
                         'c1.stdout{gvar.info ": Struct or union '" gvar.type-src.name "' was used but it was never defined\n"}
-                        'c.exit(#failure)
+                        reject()
                      }
                      f.add{type.name gvar.stars-src ''  gvar.name}
                } else {
@@ -2107,7 +2109,19 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
                         f.add{"   cm1_push_ptr(" farg.name ");\n"}
                      }
                   }
-                  f.add{"   cm1_run(" func.func-idx ");\n"}
+                  // Failed calls leave no result on the stack. Return a zero
+                  // value of the declared type and preserve cm1_last_error().
+                  f.add{"   if (!cm1_run(" func.func-idx ")) return"}
+                  if func.stars-final != #0 {
+                     f.add{" NULL"}
+                  } elif func.type-final.is-aggregate() {
+                     f.add{" ("}
+                     output-type-name(f, func.type-final)
+                     f.add{"){0}"}
+                  } elif func.type-final.kind != #void {
+                     f.add{" 0"}
+                  }
+                  f.add{";\n"}
                   if func.stars-final == #0 {
                      type2' = func.type-final
                      if type2.is-aggregate() {
@@ -2326,7 +2340,7 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
                if func.code != null { continue }
                'c1.stdout{func.info ": Function '" func.name "' is selected for CM1 bytecode but has no definition. Provide a function body or configure it as a C function.\n"}
             }
-            'c.exit(#failure)
+            reject()
          }
          r2.ref = func.code
          offset-v[j++] = (r2.pos - r1.pos) + offset-start

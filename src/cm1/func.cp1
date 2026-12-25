@@ -43,7 +43,7 @@ check-signature(f'func, result'type, stars'stars, argc'u8) {
    }
    if argc != f.arg-c {
       'c1.stdout{.func-info ": '" f.name "' has " argc " parameters, expected " f.arg-c " from " f.info ''\n}
-      'c.exit(#failure)
+      reject()
    }
    loop i' = 0; argc; i++ {
       old' = .func-decl-arg-v[f.arg-start + i]
@@ -68,12 +68,12 @@ func-add(with-code'bool)'func {
       }
       if f.code != null {
          'c1.stdout{.func-info ": Duplicate definition of '" f.name "'. First defined at " f.info ''\n}
-         'c.exit(#failure)
+         reject()
       }
    } else {
       if .func-c >= #func-limit {
          'c1.stdout{.func-info ": Too many functions in this translation unit (limit " #func-limit ")\n"}
-         'c.exit(#failure)
+         reject()
       }
       f = .func-v[.func-c++]
       f.name = .func-name
@@ -178,11 +178,11 @@ struct 'func-decl-arg[info'line-info., type-src'type, type-final'type, stars-src
 func-decl-arg(type'type, stars'stars, name'id, li'line-info) @process @real-name(cm1_act_func_decl_arg) {
    if .func-arg-c >= #expr-call-arg-limit {
       'c1.stdout{li ": Too many function parameters (limit " #expr-call-arg-limit ")\n"}
-      'c.exit(#failure)
+      reject()
    }
    if .func-decl-arg-c >= (#expr-call-arg-limit * #func-limit) {
       'c1.stdout{li ": Function parameter table is full\n"}
-      'c.exit(#failure)
+      reject()
    }
    .func-arg-c++
    da' = .func-decl-arg-v[.func-decl-arg-c++]

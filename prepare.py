@@ -8,6 +8,7 @@ import argparse
 import json
 import re
 import subprocess
+from src.returns import checked_returns
 
 BUILD = Path('build')
 SYNTAX = Path('src/syntax')
@@ -29,10 +30,34 @@ def runtime():
               f'static const unsigned int cm1_{ext}_len = sizeof cm1_{ext};\n')
 
 
+def parser_checks(text):
+    # Keep Lemon's internal checks recoverable, including in embedded builds.
+    # The vendored template uses assertions in void, int and action functions.
+    result = None
+    lines = []
+    for line in text.splitlines(keepends=True):
+        header = re.match(r'^(?:static )?(\w+) \w+\(', line)
+        if header:
+            result = header[1]
+        if 'assert(' in line:
+            zero = {'void': '(void)0', 'int': '0', 'YYACTIONTYPE': 'YY_ERROR_ACTION'}[result]
+            line = line.replace('assert(', f'GP_PARSER_CHECK({zero}, ')
+        lines.append(line)
+    return ''.join(lines)
+
+
 def grammar(lang, out):
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run([BUILD/'lemon', '-l', '-q', '-d'+str(out), '-Tvendor/lemon/lempar.c',
                     SYNTAX/(lang+'.y')], check=True)
+    # A single input token can cause several reductions. Stop before Lemon
+    # dispatches the next action with an invalid semantic value.
+    parser = out/(lang+'.c')
+    text, count = re.subn(r'(      yyact = yy_reduce\(.*?\);)',
+                          r'\1\n      if (gp_failed) return;', parser.read_text())
+    if count != 1:
+        raise ValueError('Unexpected Lemon reduction loop')
+    write(parser, parser_checks(text))
     subprocess.run(['re2c', '--no-generation-date', '-i', '--utf8', '--input-encoding', 'utf8',
                     SYNTAX/(lang+'.re'), '-o', out/'lex.c'], check=True)
     # The lexer, CP1 enum and diagnostic renderer share Lemon's token numbering.
@@ -171,6 +196,8 @@ def generate(compiler):
     actions('cm1', BUILD/'cm1', BUILD/'cm1/frontend.inc', cm1)
     compile_cp1('host.c', *['src/'+n+'.cp1' for n in
                 ('options','files','arena','pipeline','bindings','diagnostics')])
+    checked_returns([BUILD/'host.c', BUILD/'parser.inc', BUILD/'compiler.inc',
+                     BUILD/'cm1/frontend.inc'])
     for name in ('cli', 'reuse'):
         compile_cp1(name+'.c', 'src/'+name+'.cp1', 'src/api.cp1')
 

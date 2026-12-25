@@ -25,7 +25,7 @@ enum 'struct[#nil = -1, #0, #1]'i32 {
       loop i' = 0; s.fvar-c; i++ {
          s.fvar-v[i].decl.type = at-validate(s.fvar-v[i].decl.type, s-at, s-file, s-row, s-col)
          if !s.fvar-v[i].decl.process(s-file, s-row, s-col, s-at) {
-            'c.exit(#failure)
+            reject()
             return
          }
       }

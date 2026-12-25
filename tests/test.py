@@ -6,8 +6,11 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+from failures import DiagnosticCases
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT/'tests'
@@ -24,7 +27,9 @@ def many_templates(count):
     return source + "main()'cint {\n" + checks + '   return 0\n}\n'
 
 
-class Programs(unittest.TestCase):
+class Programs(DiagnosticCases, unittest.TestCase):
+    bin = BIN
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(dir=ROOT/'build')
         self.addCleanup(tmp.cleanup)
@@ -60,6 +65,21 @@ class Programs(unittest.TestCase):
         self.execute(output)
         self.assertFalse((self.work/'cp1-tmp').exists())
         return (self.work/output).read_bytes()
+
+    def test_self_hosted_passes(self):
+        # Generate all passes again in a separate directory. This exercises the
+        # full language on real source, including both parsers and the host.
+        for name in ('src', 'include', 'vendor'):
+            (self.work/name).symlink_to(ROOT/name, target_is_directory=True)
+        (self.work/'build').mkdir()
+        shutil.copy(ROOT/'build/lemon', self.work/'build')
+        self.invoke(sys.executable, ROOT/'prepare.py', '--compiler', BIN/'cp1-compile',
+                    helpers=True)
+        for name in ('parser.inc', 'compiler.inc', 'cm1/frontend.inc', 'host.c', 'cli.c', 'reuse.c'):
+            with self.subTest(name=name):
+                produced = (self.work/'build'/name).read_bytes()
+                self.assertEqual(hashlib.sha256(produced).digest(),
+                                 hashlib.sha256((ROOT/'build'/name).read_bytes()).digest())
 
     def test_features(self):
         for source in sorted((HERE/'cases').glob('*.cp1')):

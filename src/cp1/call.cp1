@@ -254,7 +254,7 @@ farg-process(e-in-out'expr-i&, ca-ref'i8, ca-value'value, fd-arg'decl-var-data, 
             parent' = fd-arg.type.ptr().parent.ptr()
             if (parent.type == #basic) && (parent.name.basic == #relative) {
                'c1.stdout{"Cannot infer the type of '" vd.name "' from the unresolved parameter type of '" f-name "'. Declare the variable type explicitly.\n"}
-               'c.exit(#failure)
+               reject()
             }
             vd.type = fd-arg.type
             vd.type-info.init()
@@ -297,6 +297,14 @@ farg-process(e-in-out'expr-i&, ca-ref'i8, ca-value'value, fd-arg'decl-var-data, 
       }
    }
    if !e.value(r, false, ca-value) { return false }
+   if (&&, fd-arg.type-info.array-c == 0, fd-arg.type-info.ref-v[0] == 1, fd-arg.type != ca-value.type) {
+      expected' = integer-bytes(fd-arg.type)
+      actual' = integer-bytes(ca-value.type)
+      if (&&, expected != 0, actual != 0, actual != expected) {
+         'c1.stdout{"Type mismatch for argument #" 'u32(arg-num + 1) " of '" f-name "'. Expected " type-name(fd-arg.type) "&, got " type-name(ca-value.type) ". An integer reference requires matching storage widths.\n"}
+         return false
+      }
+   }
    if !compatible(ca-value.type, ca-value.info.star-c + ca-value.type.pointer(), fd-arg.type, fd-arg.type-info.star-c + fd-arg.type.pointer()) {
       'c1.stdbuf{"Type mismatch for argument "}
       if arg-num == -1 {

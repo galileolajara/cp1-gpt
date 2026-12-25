@@ -80,7 +80,7 @@ using 'expr-i {
          at-idx = at.parent
       }
       'c1.stdout{"Unknown global variable '." name "'. Check the namespace and imports.\n"}
-      'c.exit(#failure)
+      reject()
    }
    write-gvar(expr'expr) @case.write() @inline {
       e'expr-gvar = expr
