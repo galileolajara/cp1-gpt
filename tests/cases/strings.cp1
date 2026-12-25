@@ -1,0 +1,12 @@
+require "LibC/string.cp1"
+'c = 'libc
+main()'cint {
+   s'char[] = "a\tb\nc\\d\""
+   if 'c.strlen(s) != 8 { return 1 }
+   if s[1] != ''\t { return 2 }
+   if s[3] != ''\n { return 3 }
+   if s[5] != ''\\ { return 4 }
+   if s[7] != ''" { return 5 }
+   if 'c.strcmp("alpha", "beta") == 0 { return 6 }
+   return 0
+}

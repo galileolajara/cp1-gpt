@@ -1,0 +1,5 @@
+meta #broken @js {
+#  os.chdir("subdir")
+#  std.exit(0)
+}
+#broken{}

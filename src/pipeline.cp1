@@ -1,0 +1,140 @@
+require "LibC/string.cp1"
+require "LibC/stdio.cp1"
+require "Posix/unistd.cp1"
+'c = 'libc
+'x = 'posix
+using 'engine {
+   struct 'span[data'ref, len'usz]
+   struct 'job[
+      virtual-path'char[], source'span.,
+      generated'span., name'char[256],
+   ]
+   #depth-limit = 16
+   jobs'job.[#depth-limit]
+   depth'u32
+   body'span.
+   header'span.
+   image-limit'usz
+   parse(path'char[], data'u8[], len'usz, mode'u8) @real-name(gp_parser)
+   compile(paths'char[][], count'u16, defines'char[][], defs'u16, watermark'bool,
+           all'bool, debug'char[], comment'char[], keyword'char[], native'bool) @real-name(gp_backend)
+   read-generated(path'char[], len'u16, copy'bool, require'bool) @real-name(_Tcp1_Fread_4)
+   run-js(path'char[], data'char[], len'usz)'cint @real-name(cp1_qjs)
+   include <unistd.h> {
+      restore(fd'x'fd)'cint @no-decl(fchdir)
+   }
+   expand-js(path'char[], data'char[], len'usz) {
+      // JS has an os module. Restore the caller's cwd even on std.exit.
+      cwd' = 'x.open(".", #rdonly)
+      if cwd == #nil { fail("Cannot save current directory for QuickJS") }
+      status' = run-js(path, data, len)
+      restored' = restore(cwd)
+      cwd.close()
+      if restored != 0 { fail("Cannot restore directory after QuickJS") }
+      if status != 0 { fail("JavaScript template failed") }
+   }
+   expand-native(path'char[], data'char[], len'usz) @real-name(gp_expand_native)
+   include <stdio.h> {
+      format(dst'char[], limit'usz, fmt'char[])'cint @var-args @no-decl(snprintf)
+   }
+   image-buffer(size'usz)'ref @process @real-name(gp_image_buffer) {
+      .image-limit = size
+      return reserve(.image-limit)
+   }
+   save-image(header'bool, data'ref, len'usz) @process @real-name(gp_save_image) {
+      if len > .image-limit { fail("Parser image exceeds its reserved capacity") }
+      if header {
+         .header.data = data
+         .header.len = len
+      } else {
+         .body.data = data
+         .body.len = len
+      }
+   }
+   parse-to-files(path'char[], dest'char[]) {
+      location(path, 1, 1)
+      n' = 'c.strlen(dest)
+      if (n < 7) || (&&, 'c.memcmp(&dest[n - 6], ".cp1-b", 6) != 0,
+                           'c.memcmp(&dest[n - 6], ".cp1-h", 6) != 0) {
+         fail("Output must end with .cp1-b or .cp1-h")
+      }
+      output' = clone(dest)
+      data' = load(path, size?, false)
+      parse(path, data, size, 0)
+      output[n - 1] = ''b
+      save(output, .body.data, .body.len)
+      output[n - 1] = ''h
+      save(output, .header.data, .header.len)
+   }
+   // Rewind every temporary allocation made by the lexer and parser.
+   // The caller retains only the serialized bytes needed by the reader.
+   load-unit(path'char[], require'bool)'ref @process @real-name(gp_load_unit) {
+      mark' = .used
+      job' = .jobs[.depth]
+      data'u8[]
+      size'usz
+      if (job.virtual-path != null) && ('c.strcmp(path, job.virtual-path) == 0) {
+         size = job.source.len
+         copy'u8[] = alloc(size + 64)
+         data = &copy[1]
+         'c.memcpy(data, job.source.data, size)
+         job.virtual-path = null
+         location(path, 1, 1)
+      } else {
+         data = load(path, size, true)
+      }
+      if require {
+         parse(path, data, size, 1)
+         return keep(mark, .body.data, .body.len)
+      }
+      parse(path, data, size, 2)
+      return keep(mark, .header.data, .header.len)
+   }
+   compiled(data'ref, len'usz) @process @real-name(gp_compiled) {
+      .jobs[.depth].generated.data = data
+      .jobs[.depth].generated.len = len
+   }
+   // A template's input, generated C, VM output and parsed result all stay
+   // in memory. Only the final parser image lives as long as the outer job.
+   meta-begin(path'char[], name'char[], row'u32, arg'u32) @process @real-name(gp_meta_begin) {
+      job' = .jobs[.depth]
+      n' = format(job.name, 256, "meta-%s-%08x.cp1", name, arg)
+      if (n < 0) || (n >= 256) { fail("Template name is too long") }
+      trace(path, row)
+   }
+   hex(buf'char[], crc'u32)'u32 @process @real-name(gp_hex) {
+      format(buf, 13, "// %08x ", crc)
+      return 12
+   }
+   consume(job'job, require'bool, mark'usz) {
+      job.virtual-path = job.name
+      job.source.len = .result-len
+      job.source.data = keep(mark, .result, .result-len)
+      read-generated(job.name, 'c.strlen(job.name), true, require)
+      untrace()
+   }
+   js-end(data'char[], len'u32, require'bool) @process @real-name(gp_js_end) {
+      job' = .jobs[.depth]
+      mark' = .used
+      expand-js(job.name, data, len)
+      consume(job, require, mark)
+   }
+   meta-end(data'char[], len'u32, require'bool) @process @real-name(gp_meta_end) {
+      if (.depth + 1) >= #depth-limit { fail("Nested template limit exceeded") }
+      mark' = .used
+      parent' = .jobs[.depth]
+      .depth++
+      child' = .jobs[.depth]
+      child.virtual-path = parent.name
+      child.source.data = data
+      child.source.len = len
+      paths'char[1][]
+      paths[0] = parent.name
+      compile(paths, 1, null, 0, false, false, null, null, null, true)
+      .depth--
+      code' = keep(mark, child.generated.data, child.generated.len)
+      reset-vm()
+      expand-native(parent.name, code, child.generated.len)
+      consume(parent, require, mark)
+   }
+}

@@ -1,0 +1,16 @@
+using 'numbers {
+   #offset = 3
+   add(x'i32)'i32 { return x + #offset }
+   add(x'i32, y'i32)'i32 { return x + y }
+   factorial(n'i32)'i32 {
+      if n < 2 { return 1 }
+      return n * factorial(n - 1)
+   }
+}
+'n = 'numbers
+main()'cint {
+   if 'n.add(4) != 7 { return 1 }
+   if 'n.add(4, 5) != 9 { return 2 }
+   if 'n.factorial(6) != 720 { return 3 }
+   return 0
+}

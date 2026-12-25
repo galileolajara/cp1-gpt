@@ -1,0 +1,50 @@
+// A compilation unit receives validated options, owns no files, and returns
+// its C buffer to the caller. The host supplies imports and template results.
+define-v'char[][]
+define-len-v'u16[]
+define-c'u16
+debug-func-prefix'char @const[]
+debug-func-prefix-len'u8
+load-unit(path'char[], require'bool)'ref @real-name(gp_load_unit)
+meta-begin(path'char[], name'char[], row'u32, arg'u32) @real-name(gp_meta_begin)
+quickjs-hex(data'char[], code-crc32c'u32)'u32 @real-name(gp_hex)
+js-end(data'char[], len'u32, require'bool) @real-name(gp_js_end)
+meta-end(data'char[], len'u32, require'bool) @real-name(gp_meta_end)
+compiled(data'ref, len'usz) @real-name(gp_compiled)
+location(path'char[], row'u32, col'u32) @real-name(gp_location)
+
+compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], count'u16,
+   watermark'bool, process-all'bool, debug'char[], comment-for-func'char[],
+   keyword-for-gvar'char[], native'bool)'cint @process @real-name(gp_compile_unit) {
+   .emit-cm1 = native
+   .debug-func-prefix = debug
+   if debug != null { .debug-func-prefix-len = 'c.strlen(debug) }
+   .define-c = count
+   .define-v = definitions
+   'c.malloc-arr(.define-len-v, count)
+   loop i' = 0; count; i++ {
+      .define-len-v[i] = 'c.strlen(definitions[i])
+   }
+   comment-for-func-len' = 0
+   keyword-for-gvar-len' = 0
+   if comment-for-func != null {
+      comment-for-func-len = 'c.strlen(comment-for-func)
+   }
+   if keyword-for-gvar != null {
+      keyword-for-gvar-len = 'c.strlen(keyword-for-gvar)
+   }
+   // @initialize
+   loop i' = 0; input-file-c; i++ {
+      path' = input-file-v[i]
+      inc' = include-add('c.strlen(path), path)
+      if !inc.validate(err?) {
+         location(path, 1, 1)
+         err.print(inc)
+         return 1
+      }
+      import(inc, true, #nil)
+   }
+   // @analyze-and-emit
+   compiled(.output-data, .output-len)
+   return 0
+}

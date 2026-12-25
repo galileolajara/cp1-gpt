@@ -1,0 +1,8 @@
+main()'cint {
+   x'f32 = 1.25f
+   y'f64 = 2.5F
+   if (x * 4.0f) != 5.0f { return 1 }
+   if (y / 2.0F) != 1.25F { return 2 }
+   if 'i32(y) != 2 { return 3 }
+   return 0
+}

@@ -1,0 +1,19 @@
+// All bytecode stores go through one capacity check. Use memcpy for
+// operands, since a multibyte operand can follow a single-byte opcode.
+#code-limit = 16 * 1024 * 1024
+code-end'usz
+emit(data'ref, size'usz) @inline {
+   if size > (.code-end - .cm1-bytecode-wtr.pos) {
+      'c1.stdout{"CM1 bytecode exceeds 16 MiB\n"}
+      'c.exit(#failure)
+   }
+   'c.memcpy(.cm1-bytecode-wtr.ref, data, size)
+   .cm1-bytecode-wtr.pos += size
+}
+bc-op(op'op) { emit(&op, 1) }
+bc-n8(val'u8) { emit(&val, 1) }
+bc-n16(val'u16) { emit(&val, 2) }
+bc-n32(val'u32) { emit(&val, 4) }
+bc-n64(val'u64) { emit(&val, 8) }
+bc-f32(val'f32) { emit(&val, 4) }
+bc-f64(val'f64) { emit(&val, 8) }

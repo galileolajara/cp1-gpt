@@ -1,0 +1,4 @@
+meta #broken @js {
+#  throw Error("intentional JS failure")
+}
+#broken{}

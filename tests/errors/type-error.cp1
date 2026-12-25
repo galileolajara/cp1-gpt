@@ -1,0 +1,5 @@
+main()'cint {
+   text'char[] = "abc"
+   if text == 45 { return 1 }
+   return 0
+}

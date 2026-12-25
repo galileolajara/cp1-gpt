@@ -1,0 +1,30 @@
+using 'cp1 {
+   // Octal uses exactly three digits so an adjacent digit cannot extend it.
+   escaped(c'char, quote'char) {
+      byte' = 'u8(c)
+      if (c == quote) || (byte == 92) {
+         .output-data[.output-len++] = 92
+      } elif (byte < 32) || (byte == 127) {
+         .output-data[.output-len++] = 92
+         .output-data[.output-len++] = 48 + (byte >> 6)
+         .output-data[.output-len++] = 48 + ((byte >> 3) & 7)
+         c = 'char(48 + (byte & 7))
+      }
+      .output-data[.output-len++] = c
+   }
+   write-char(c'char) {
+      output-reserve(6)
+      .output-data[.output-len++] = 39
+      escaped(c, 'char(39))
+      .output-data[.output-len++] = 39
+   }
+   write-str-node(len'i32, data'ref) {
+      ptr'char[] = data
+      output-reserve((len * 4) + 2)
+      .output-data[.output-len++] = 34
+      loop i' = 0; len; i++ {
+         escaped(ptr[i], 'char(34))
+      }
+      .output-data[.output-len++] = 34
+   }
+}

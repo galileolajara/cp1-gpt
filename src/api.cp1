@@ -1,0 +1,14 @@
+// Public ABI. argv contains options and operands only, no process name.
+include "cp1.h" {
+   struct 'context[
+      workspace'ref @real-name,
+      workspace-size'usz @real-name(workspace_size),
+      include-dir'char[] @real-name(include_dir),
+      cm1-include-dir'char[] @real-name(cm1_include_dir),
+      peak-bytes'usz @real-name(peak_bytes),
+      diagnostic'char[8192] @real-name,
+   ] @real-name(Cp1Context) @no-decl
+   cp1-compile(ctx'context, count'cint, args'char[][])'cint @no-decl(cp1_compile)
+   cp1-parse(ctx'context, source'char[], output'char[])'cint @no-decl(cp1_parse)
+   cm1-compile(ctx'context, count'cint, args'char[][])'cint @no-decl(cm1_compile)
+}

@@ -1,0 +1,4 @@
+meta #bad {
+#  "missing_symbol();"
+}
+#bad{}

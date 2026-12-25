@@ -1,0 +1,20 @@
+enum 'operation[#inc, #double]'u8
+struct 'counter[op'operation, value'i32] {
+   apply(c'this) {
+      switch.action(c) c.op {
+      }
+   }
+}
+using 'counter {
+   action-inc(c'this) @case.action() { c.value++ }
+   action-double(c'this) @case.action() { c.value *= 2 }
+}
+main()'cint {
+   c'counter.
+   c.value = 20
+   c.op = #inc
+   c.apply()
+   c.op = #double
+   c.apply()
+   return c.value - 42
+}

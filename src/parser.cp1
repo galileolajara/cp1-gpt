@@ -1,0 +1,31 @@
+update-position(row'u32, col'u32) @real-name(gp_position)
+// A compiler request needs only the body or the interface. The standalone
+// parser emits both. Return the chosen image directly to the caller.
+save-image(header'bool, data'ref, size'usz) @real-name(gp_save_image)
+image-buffer(size'usz)'ref {
+   bytes' = (size * 8) + 4096
+   start'wtr.
+   start.ref = reserve-image(bytes)
+   .image-end = start.pos + bytes
+   return start.ref
+}
+reserve-image(size'usz)'ref @real-name(gp_image_buffer)
+parse-file(path'char[], source'u8[], in-size'usz, mode'u8)'cint @process @real-name(cp1_parse_file) {
+   if false { export() }
+   .decl-include = #nil
+   .include-map.paths = true
+   .func-main = #nil
+   .input-path = path
+   in-data' = preprocess(path, source, in-size)
+   // @parse-tokens
+   // @serialize-body
+   if mode != 2 {
+      save-image(false, w-begin.ref, w.pos - w-begin.pos)
+   }
+   if mode == 1 { return 0 }
+   if mode == 0 { w-begin.ref = image-buffer(in-size) }
+   // @serialize-header
+   save-image(true, w-begin.ref, w.pos - w-begin.pos)
+   return 0
+}
+}

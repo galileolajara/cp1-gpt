@@ -1,0 +1,54 @@
+update-position(row'u32, col'u32) @real-name(gp_position)
+stdout-then-print-error(buf'char[], len'u32) @real-name(stdout_then_print_error)
+// One frontend supplies standalone bindings and CP1's template VM.
+save-c(data'ref, len'usz) @real-name(gp_cm_c)
+save-bytecode(data'ref, len'usz, strings'ref, size'usz) @real-name(gp_cm_bytecode)
+id-printf'id
+setup-types() {
+   builtin-type("void"#, #void)
+   builtin-type("int8_t"#, #i8)
+   builtin-type("uint8_t"#, #u8)
+   builtin-type("int16_t"#, #i16)
+   builtin-type("uint16_t"#, #u16)
+   builtin-type("int32_t"#, #i32)
+   builtin-type("uint32_t"#, #u32)
+   builtin-type("int64_t"#, #i64)
+   builtin-type("uint64_t"#, #u64)
+   builtin-type("float"#, #f32)
+   builtin-type("double"#, #f64)
+   builtin-type("char"#, #char)
+   .typename-id-v[0] = id-get("bool"#)
+   .typename-type-v[0] = .type-v[2]
+   .typename-c = 1
+   .id-printf = id-get("printf"#)
+   .cm1-bytecode-wtr.ref = .cm1-bytecode.buf
+   .code-end = .cm1-bytecode-wtr.pos + #code-limit
+}
+
+build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][],
+      inc-c'u8, defines'char[][], def-c'u8) @process @real-name(gp_cm_build) {
+   if false { export() }
+   clear-memory()
+   .cfg-has-cm1 = bytecode
+   loop i' = 0; count; i++ {
+      id-get(names[i], 'c.strlen(names[i]))
+   }
+   .cfg-func-list = .id-c
+   command-line-define("__CM1__=1")
+   command-line-define("__STDC__=1")
+   command-line-define("__STDC_VERSION__=199901")
+   loop i' = 0; def-c; i++ {
+      command-line-define(defines[i])
+   }
+   loop i' = 0; inc-c; i++ {
+      .include-v[.include-c++] = includes[i]
+   }
+   setup-types()
+   parse(in-path)
+   // @emit-c
+      save-c(f.mem, f-len)
+   }
+   // @emit-bytecode
+      save-bytecode(offset-v, offset-start + 4 + bc-len, .cm1-bytecode.str, .cm1-string-pos)
+   }
+}

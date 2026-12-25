@@ -1,0 +1,116 @@
+require "LibC/string.cp1"
+'c = 'libc
+using 'engine {
+   // CM1 bytecode refers to globals by 16-bit index. Give each invocation
+   // a new set of zero-initialized cells and a private definition list.
+   struct 'definition[next'definition, key'char[], key-size'u32, value'char[], size'u32]
+   definitions'definition
+   globals'ref[65536]
+   global-c'u32
+   result'char[]
+   result-len'usz
+   result-cap'usz
+   enum 'builtin[#output, #line, #render, #define, #matches, #count]'u8
+   bindings'builtin['builtin#count]
+   reset-vm() {
+      loop i' = 0; 'base('builtin#count); i++ { .bindings[i] = #count }
+      .definitions = null
+      .global-c = 0
+      .result-cap = 4096
+      .result = reserve(.result-cap)
+      .result-len = 0
+   }
+   global(i'u32, size'u32) @process @real-name(cp1_meta_global) {
+      if i >= 65536 { fail("Too many template globals") }
+      .globals[i] = alloc(size)
+      .global-c = i + 1
+   }
+   cell(i'u16)'ref @process @real-name(gp_cell) {
+      if i >= .global-c { fail("Invalid CM1 global index") }
+      return .globals[i]
+   }
+   define(k'char[], n'u32, v'char[], len'u32) {
+      d'definition = alloc('definition['usz])
+      d.key = 'c.memcpy(reserve(n), k, n)
+      d.key-size = n
+      d.value = 'c.memcpy(reserve(len), v, len)
+      d.size = len
+      d.next = .definitions
+      .definitions = d
+   }
+   lookup(k'char[], n'u32)'definition {
+      d' = .definitions
+      loop d != null {
+         if (d.key-size == n) && ('c.memcmp(d.key, k, n) == 0) { return d }
+         d = d.next
+      }
+      return null
+   }
+   matches(k'char[], n'u32, v'char[], len'u32)'bool {
+      d' = lookup(k, n)
+      return (d != null) && (d.size == len) && ('c.memcmp(d.value, v, len) == 0)
+   }
+   append(text'char[], len'u32) {
+      if (.result-len + len) >= .result-cap {
+         loop (.result-len + len) >= .result-cap { .result-cap *= 2 }
+         .result = resize(.result, .result-cap)
+      }
+      'c.memcpy(&.result[.result-len], text, len)
+      .result-len += len
+   }
+   render(text'char[], len'u32) {
+      start' = 'u32(0)
+      loop i' = 'u32(0); (i + 1) < len; i++ {
+         if (text[i] != ''$) || (text[i + 1] != ''{) { continue }
+         end' = i + 2
+         loop (end < len) && (text[end] != ''}) { end++ }
+         if end == len { break }
+         d' = lookup(&text[i + 2], (end - i) - 2)
+         if d != null {
+            append(&text[start], i - start)
+            append(d.value, d.size)
+            start = end + 1
+            i = end
+         }
+      }
+      append(&text[start], len - start)
+   }
+   bind(index'u16, op'u32) @process @real-name(cp1_meta_bind) {
+      if (index >= 'base('builtin#count)) || (op >= 'base('builtin#count)) {
+         fail("Invalid CM1 host binding")
+      }
+      .bindings[index] = 'builtin(op)
+   }
+   pop-size()'u32 @real-name(gp_pop_size)
+   pop-text()'char[] @real-name(gp_pop_text)
+   push-result(value'bool) @real-name(gp_push_result)
+   invoke(index'u16) @process @real-name(gp_invoke) {
+      if (index >= 'base('builtin#count)) || (.bindings[index] == #count) {
+         fail("Unknown CM1 host call")
+      }
+      op' = .bindings[index]
+      if op == #line {
+         append("\n"#)
+      } else {
+         len' = pop-size()
+         text' = pop-text()
+         if op == #output { append(text, len)
+         } elif op == #render { render(text, len)
+         } else {
+            n' = pop-size()
+            key' = pop-text()
+            if op == #matches {
+               push-result(matches(key, n, text, len))
+               return
+            }
+            define(key, n, text, len)
+         }
+      }
+      // CM1 reserves a result slot even for void functions.
+      push-result(false)
+   }
+   js-result(text'char[], len'usz) @process @real-name(gp_js_result) {
+      .result-len = len
+      .result = 'c.memcpy(reserve(len + 1), text, len)
+   }
+}

@@ -1,0 +1,20 @@
+ticks'i32
+tick() { .ticks++ }
+main()'cint {
+   sum' = 0
+   loop i' = 0; i < 10; i++ {
+      tick()
+      if i == 7 { break }
+      if (i % 2) == 0 { continue }
+      sum += i
+   }
+   if (sum != 9) || (.ticks != 8) { return 1 }
+   loop 4 { sum *= 2 }
+   if sum != 144 { return 2 }
+   loop {
+      sum--
+      if sum == 140 { break }
+   }
+   if sum < 140 { return 3 } elif sum > 140 { return 4 }
+   return 0
+}

@@ -1,0 +1,81 @@
+require "Posix/unistd.cp1"
+require "LibC/string.cp1"
+'c = 'libc
+'x = 'posix
+using 'engine {
+   // Keep the location independent of the arena. Reporting must work even
+   // after a capacity error, or a jump out of a nested compilation.
+   struct 'site[path'char[#path-limit], row'u32, col'u32]
+   current'site.
+   history'site.[#depth-limit]
+   history-len'u32
+   reset-location() @process @real-name(gp_reset_location) {
+      .history-len = 0
+      location("<arguments>", 1, 1)
+   }
+   position(row'u32, col'u32) @process @real-name(gp_position) {
+      .current.row = row
+      .current.col = col
+      if row == 0 { .current.row = 1 }
+      if col == 0 { .current.col = 1 }
+   }
+   location(path'char[], row'u32, col'u32) @process @real-name(gp_location) {
+      format(.current.path, #path-limit, "%s", path)
+      position(row, col)
+   }
+   trace(path'char[], row'u32) {
+      location(path, row, 1)
+      if .history-len == #depth-limit { fail("Template nesting limit exceeded") }
+      'c.memcpy(.history[.history-len++], .current, 'site['usz])
+   }
+   untrace() {
+      .history-len--
+      'c.memcpy(.current, .history[.history-len], 'site['usz])
+   }
+   // Read a short excerpt only on failure. Files can be absent for virtual
+   // sources, so the location and expansion chain are always independent.
+   excerpt(dest'char[], cap'usz)'usz {
+      if .current.path[0] == ''< { return 0 }
+      if .current.col > 240 { return 0 }
+      fd' = 'x.open(.current.path, #rdonly)
+      if fd == #nil { return 0 }
+      buf'char[4096]
+      line'char[241]
+      row' = 'u32(1)
+      count' = 0
+      loop row <= .current.row {
+         n' = fd.read(buf, 4096)
+         if n <= 0 { break }
+         loop i' = 0; i < n; i++ {
+            if buf[i] == ''\n {
+               row++
+               if row > .current.row { break }
+            } elif (&&, row == .current.row, count < 240, buf[i] != ''\r) {
+               line[count++] = buf[i]
+            }
+         }
+      }
+      fd.close()
+      if (count == 0) || (cap <= (count + .current.col + 10)) { return 0 }
+      line[count] = 0
+      len' = format(dest, cap, "  %s\n  ", line)
+      loop i' = 1; i < .current.col; i++ {
+         if (i <= count) && (line[i - 1] == ''\t) { dest[len++] = ''\t } else { dest[len++] = 'char(32) }
+      }
+      dest[len++] = ''^
+      dest[len++] = ''\n
+      dest[len] = 0
+      return len
+   }
+   explain(dest'char[], cap'usz, msg'char[]) @process @real-name(gp_explain) {
+      n' = format(dest, cap, "%s:%u:%u: error: %s\n", .current.path, .current.row, .current.col, msg)
+      if (n < 0) || (n >= cap) { return }
+      n += excerpt(&dest[n], cap - n)
+      loop .history-len != 0 {
+         untrace()
+         n += format(&dest[n], cap - n, "%s:%u:%u: note: while expanding template\n",
+                     .current.path, .current.row, .current.col)
+         if (n < 0) || (n >= cap) { return }
+      }
+   }
+}

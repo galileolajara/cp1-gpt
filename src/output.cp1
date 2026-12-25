@@ -1,0 +1,26 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+   output-data'char[] @real-name(output_data)
+   output-cap'u32
+   output-len'u32 @real-name(output_len)
+   output(fmt'c1'fmt) @meta(f-reserve, f, output) @inline { fmt.cap = 0 }
+   output-reserve(len'u32) {
+      if len <= (.output-cap - .output-len) { return }
+      loop len > (.output-cap - .output-len) {
+         if .output-cap >= 0x40000000 { codec-error("Generated C exceeds 1 GiB") }
+         .output-cap *= 2
+      }
+      'c.realloc-arr(.output-data, .output-cap)
+   }
+}
+using 'libcp1 {
+   using 'fmt {
+      f-reserve-output(fmt'this) {
+         'cp1.output-reserve(fmt.cap)
+         fmt.len = 'cp1.output-len
+         fmt.ptr = 'cp1.output-data
+      }
+      f-output(fmt'this) { 'cp1.output-len = fmt.len }
+   }
+}

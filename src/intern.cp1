@@ -1,0 +1,38 @@
+// Store index + 1 so an empty bucket is zero. Only clear the slots used
+// by the preceding run. The order in which names are interned stays stable.
+#slot-count = 262144
+slots'u32[#slot-count]
+used-slot'u32[#id-limit]
+reset-ids() {
+   loop i' = 0; 'base(.id-c); i++ {
+      .slots[.used-slot[i]] = 0
+   }
+   .id-c = 'id(0)
+}
+id-get(ptr'char @const[], lensz'usz)'id {
+   if lensz > 255 {
+      'c1.stdout{"Identifier exceeds 255 bytes\n"}
+      'c.exit(#failure)
+   }
+   len' = 'u8(lensz)
+   hash' = crc32c(0, ptr, len)
+   slot' = hash & (#slot-count - 1)
+   loop .slots[slot] != 0 {
+      i' = 'id(.slots[slot] - 1)
+      if (&&, i[]crc32c == hash, i[]len == len, 'c.memcmp(i[]ptr, ptr, len) == 0) {
+         return i
+      }
+      slot = (slot + 1) & (#slot-count - 1)
+   }
+   if 'base(.id-c) == #id-limit {
+      'c1.stdout{"Too many identifiers in one translation unit\n"}
+      'c.exit(#failure)
+   }
+   id' = .id-c++
+   id[]crc32c = hash
+   id[]len = len
+   id[]ptr = ptr
+   .used-slot[id] = slot
+   .slots[slot] = 'base(.id-c)
+   return id
+}

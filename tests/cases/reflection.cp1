@@ -1,0 +1,12 @@
+struct 'point[x'i32]
+meta #emit @js @reflection {
+#  if (!("point" in cp1_refl.root.types)) throw Error("missing point")
+#  if (globalThis.used) throw Error("stale JS globals")
+#  globalThis.used = true
+   value-${arg.name}()'cint {
+      return ${arg.n}
+   }
+}
+#emit{name:"a",n:17}
+#emit{name:"b",n:25}
+main()'cint { return (value-a() + value-b()) - 42 }

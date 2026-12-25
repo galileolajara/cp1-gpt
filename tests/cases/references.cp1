@@ -1,0 +1,19 @@
+swap(a'i32&, b'i32&) {
+   tmp' = a
+   a = b
+   b = tmp
+}
+sum(values'i32[], n'i32)'i32 {
+   total' = 0
+   loop i' = 0; n; i++ { total += values[i] }
+   return total
+}
+main()'cint {
+   values'i32[8]
+   loop i' = 0; 8; i++ { values[i] = i * i }
+   swap(values[1], values[7])
+   if values[1] != 49 { return 1 }
+   if values[7] != 1 { return 2 }
+   if sum(values, 8) != 140 { return 3 }
+   return 0
+}

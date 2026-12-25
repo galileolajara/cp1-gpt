@@ -1,0 +1,28 @@
+meta #make {
+^  second'bool
+#  if .second {
+#     D("name"#, "two"#)
+#  } else {
+#     if D-is("name"#, "two"#) { O("stale definitions"#) }
+#     D("name"#, "one"#)
+#  }
+$  get-${name}()'cint {
+#     if .second {
+      return 2
+#     } else {
+      return 1
+#     }
+$  }
+}
+#make{
+.second = true
+}
+#make{}
+meta #last {
+#  if D-is("name"#, "one"#) { O("stale state"#) }
+   three()'cint { return 3 }
+}
+#last{}
+main()'cint {
+   return (get-one() + get-two() + three()) - 6
+}

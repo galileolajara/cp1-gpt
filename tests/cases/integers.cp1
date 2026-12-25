@@ -1,0 +1,16 @@
+main()'cint {
+   v' = 127
+   v += 128
+   if v != 255 { return 1 }
+   if ((v << 4) >> 3) != 510 { return 2 }
+   if ((v ^ 0x0f) & 0xff) != 240 { return 3 }
+   if (16383 + 1) != 16384 { return 4 }
+   if (2097151 + 1) != 2097152 { return 5 }
+   if (268435455 + 1) != 268435456 { return 6 }
+   x' = 4294967297u64
+   if (x >> 32) != 1u64 { return 7 }
+   y' = 72057594037927937u64
+   if (y >> 56) != 1u64 { return 8 }
+   if (17 % 5) != 2 { return 9 }
+   return 0
+}

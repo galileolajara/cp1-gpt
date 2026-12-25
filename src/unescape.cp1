@@ -1,0 +1,14 @@
+char-escape-value(c'char)'i32 {
+   if c == ''a { return 7 }
+   if c == ''b { return 8 }
+   if c == ''f { return 12 }
+   if c == ''n { return 10 }
+   if c == ''r { return 13 }
+   if c == ''t { return 9 }
+   if c == ''v { return 11 }
+   if c == ''0 { return 0 }
+   if (||, c == ''\\, c == ''", c == 'char(39)) { return c }
+   'c1.stdout{.input-path '': .row '': .col ": Invalid character escape '\\" c "'\n"}
+   'c.exit(#failure)
+   return 0
+}

@@ -1,0 +1,120 @@
+require "LibC/stdio.cp1"
+require "LibC/string.cp1"
+require "Posix/unistd.cp1"
+'c = 'libc
+'x = 'posix
+using 'engine {
+   directory(cm'bool)'char[] @real-name(gp_directory)
+   #path-limit = 4096
+   #include-limit = 64
+   includes'char[#include-limit][]
+   inc-c'u8
+   add-include(path'char[]) {
+      if (.inc-c == #include-limit) || (path[0] == ''\0) {
+         fail("Missing include directory or too many include paths")
+      }
+      .includes[.inc-c++] = path
+   }
+   clone(s'char[])'char[] {
+      size' = 'c.strlen(s) + 1
+      return 'c.memcpy(reserve(size), s, size)
+   }
+   // Seek before reserving. Close the descriptor before reporting any error.
+   load(path'char[], len'usz&, search'bool)'u8[] {
+      location(path, 1, 1)
+      fd' = 'x.open(path, #rdonly)
+      full'char[#path-limit]
+      if (fd == #nil) && search {
+         loop i' = 0; .inc-c; i++ {
+            dir' = .includes[i]
+            n' = 'c.strlen(dir)
+            if ((n + 'c.strlen(path)) + 2) > #path-limit {
+               fail("Include path is too long")
+            }
+            'c.memcpy(full, dir, n)
+            if dir[n - 1] != ''/ { full[n++] = ''/ }
+            'c.strcpy(&full[n], path)
+            fd = 'x.open(full, #rdonly)
+            if fd != #nil {
+               path = full
+               location(path, 1, 1)
+               break
+            }
+         }
+      }
+      if fd == #nil { fail("Cannot open input file") }
+      end' = fd.seek(0, #end)
+      if (end < 0) || (fd.seek(0, #set) != 0) {
+         fd.close()
+         fail("Cannot seek input file")
+      }
+      len = 'usz(end)
+      if (len > (16 * 1024 * 1024)) || ((len + 128) > room()) {
+         fd.close()
+         fail("Input exceeds 16 MiB or the available workspace")
+      }
+      data'u8[] = reserve(len + 64)
+      data[0] = ''\n
+      pos' = 'usz(0)
+      loop pos < len {
+         got' = fd.read(&data[pos + 1], len - pos)
+         if got <= 0 {
+            fd.close()
+            fail("Short read while loading input")
+         }
+         pos += got
+      }
+      fd.close()
+      'c.memset(&data[len + 1], 0, 63)
+      if 'c.memchr(&data[1], 0, len) != null {
+         row' = 'u32(1)
+         col' = 'u32(1)
+         loop i' = 1; data[i] != 0; i++ {
+            if data[i] == ''\n {
+               row++
+               col = 1
+            } else { col++ }
+         }
+         position(row, col)
+         fail("Unexpected NUL in source file")
+      }
+      if search && (.depth == 0) { dependency(path) }
+      return &data[1]
+   }
+   write-all(fd'x'fd, data'u8[], len'usz)'bool {
+      pos' = 'usz(0)
+      loop pos < len {
+         n' = fd.write(&data[pos], len - pos)
+         if n <= 0 { return false }
+         pos += n
+      }
+      return true
+   }
+   publish(path'char[], data'ref, size'usz, extra'ref, extra-size'usz) {
+      location(path, 1, 1)
+      tmp'char[#path-limit]
+      n' = 'c.strlen(path)
+      if (n == 0) || ((n + 12) >= #path-limit) { fail("Invalid output path") }
+      'c.memcpy(tmp, path, n)
+      'c.strcpy(&tmp[n], ".tmp.XXXXXX")
+      fd' = 'x.mkstemp(tmp)
+      if fd == #nil { fail("Cannot create output file") }
+      ok' = write-all(fd, data, size) && write-all(fd, extra, extra-size)
+      if (fd.close() != 0) || !ok || ('c.rename(tmp, path) != 0) {
+         'x.unlink(tmp)
+         fail("Cannot publish output file")
+      }
+   }
+   save(path'char[], data'ref, size'usz) { publish(path, data, size, null, 0) }
+   deps'char[]
+   deps-len'usz
+   deps-cap'usz
+   dependency(path'char[]) {
+      if .deps == null { return }
+      n' = 'c.strlen(path)
+      if (.deps-len + n + 2) >= .deps-cap { fail("Dependency list exceeds reserved space") }
+      .deps[.deps-len++] = 'char(32)
+      'c.memcpy(&.deps[.deps-len], path, n)
+      .deps-len += n
+   }
+}

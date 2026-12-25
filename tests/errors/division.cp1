@@ -1,0 +1,5 @@
+meta #broken {
+^  zero'i32
+#  if (42 / .zero) == 1 { O("unexpected"#) }
+}
+#broken{}

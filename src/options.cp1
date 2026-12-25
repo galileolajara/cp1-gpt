@@ -1,0 +1,139 @@
+require "LibC/string.cp1"
+'c = 'libc
+using 'engine {
+   cm-build(path'char[], bytecode'bool, names'char[][], count'u32, inc'char[][],
+      inc-c'u8, defs'char[][], def-c'u8) @real-name(gp_cm_build)
+   c-code'span.
+   bytecode'span.
+   strings'span.
+   cm-c(data'ref, len'usz) @process @real-name(gp_cm_c) {
+      .c-code.data = data
+      .c-code.len = len
+   }
+   cm-bytecode(data'ref, len'usz, extra'ref, size'usz) @process @real-name(gp_cm_bytecode) {
+      .bytecode.data = data
+      .bytecode.len = len
+      .strings.data = extra
+      .strings.len = size
+   }
+   // Parse configuration before the CM1 frontend starts. Names are views
+   // of the workspace buffer, which stays live through bytecode emission.
+   cm-command(n'cint, args'char[][]) {
+      if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
+      if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
+      cfg'char[] = load(args[1], len?, false)
+      cfg[len++] = ''\n
+      names'char[][]
+      names = reserve(8192 * 'ref['usz])
+      count' = 'u32(0)
+      mode' = false
+      start' = 'usz(0)
+      line' = 'u32(1)
+      loop i' = 'usz(0); i < len; i++ {
+         if cfg[i] != ''\n { continue }
+         cfg[i] = 0
+         if (i > start) && (cfg[i - 1] == ''\r) { cfg[i - 1] = 0 }
+         name'char[] = &cfg[start]
+         if line == 1 {
+            mode = 'c.strcmp(name, "CM1") == 0
+            if !mode && ('c.strcmp(name, "C") != 0) { fail("Expected CM1 or C on the first configuration line") }
+         } elif name[0] != ''\0 {
+            if (count >= 8192) || ('c.strlen(name) > 255) {
+               location(args[1], line, 1)
+               fail("Too many function names or name exceeds 255 bytes")
+            }
+            names[count++] = name
+         } else { break }
+         start = i + 1
+         line++
+      }
+      defs'char[120][]
+      dc' = 'u8(0)
+      loop i' = 4; i < n; {
+         arg' = args[i++]
+         if (arg[0] != ''-) || (&&, arg[1] != ''I, arg[1] != ''D) { fail("Expected -I or -D") }
+         val'char[] = &arg[2]
+         if val[0] == ''\0 {
+            if i == n { fail("Option requires a value") }
+            val = args[i++]
+         }
+         if arg[1] == ''I { add-include(val) } else {
+            if dc == 120 { fail("Too many defines") }
+            defs[dc++] = val
+         }
+      }
+      add-include(directory(true))
+      location(args[0], 1, 1)
+      cm-build(args[0], mode, names, count, .includes, .inc-c, defs, dc)
+      save(args[2], .c-code.data, .c-code.len)
+      publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len)
+   }
+
+   cp-command(n'cint, args'char[][]) {
+      paths'char[][] = reserve(n * 'ref['usz])
+      defs'char[][] = reserve(n * 'ref['usz])
+      count' = 'u16(0)
+      dc' = 'u16(0)
+      output'char[] = null
+      debug'char[] = null
+      comment'char[] = null
+      keyword'char[] = null
+      deps'char[] = null
+      watermark' = false
+      all' = false
+      loop i' = 0; i < n; {
+         arg' = args[i++]
+         if arg[0] != ''- {
+            if 'c.strlen(arg) > 255 { fail("Input path exceeds 255 bytes") }
+            paths[count++] = arg
+         } elif 'c.strcmp(arg, "-w") == 0 { watermark = true
+         } elif 'c.strcmp(arg, "-P") == 0 { all = true
+         } else {
+            opt' = arg[1]
+            if opt == ''\0 { fail("Invalid option '-'") }
+            value'char[] = &arg[2]
+            if value[0] == ''\0 {
+               if i == n { fail("Option requires a value") }
+               value = args[i++]
+            }
+            if opt == ''I { add-include(value)
+            } elif opt == ''D {
+               if 'c.strlen(value) > 255 { fail("Definition exceeds 255 bytes") }
+               defs[dc++] = value
+            } elif opt == ''c { output = value
+            } elif opt == ''g { deps = value
+            } elif opt == ''d {
+               if 'c.strlen(value) > 255 { fail("Debug prefix exceeds 255 bytes") }
+               debug = value
+            } elif opt == ''F { comment = value
+            } elif opt == ''G { keyword = value
+            } else { fail("Unknown compiler option") }
+         }
+      }
+      if (count == 0) || (output == null) {
+         fail("Usage: cp1-compile -c output.c input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P]")
+      }
+      add-include(directory(false))
+      if deps != null {
+         .deps-cap = 256 * 1024
+         .deps = reserve(.deps-cap)
+         .deps-len = format(.deps, .deps-cap, "%s:", output)
+      }
+      compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false)
+      out' = .jobs[0].generated
+      save(output, out.data, out.len)
+      if deps != null {
+         .deps[.deps-len++] = ''\n
+         save(deps, .deps, .deps-len)
+      }
+   }
+   dispatch(tool'cint, n'cint, args'char[][]) @process @real-name(gp_dispatch) {
+      .depth = 0
+      .inc-c = 0
+      .deps = null
+      'c.memset-arr(.jobs, #depth-limit)
+      if tool == 0 { cp-command(n, args)
+      } elif tool == 1 { parse-to-files(args[0], args[1])
+      } else { cm-command(n, args) }
+   }
+}

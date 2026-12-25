@@ -1,0 +1,105 @@
+require "LibC/string.cp1"
+'c = 'libc
+using 'engine {
+   // One linear workspace for a whole call. All return paths discard it.
+   // Allocations are 16-byte aligned. The preceding word holds the old size
+   // for array growth in language passes that use realloc.
+   union 'address[ptr'ref, pos'usz, bytes'u8[], words'usz[]]
+   default-space'u8[(64 * 1024 * 1024) + 16]
+   start'address.
+   used'usz
+   limit'usz
+   high'usz
+   fail(message'char[]) @real-name(gp_fail)
+   begin(memory'ref, size'usz) @process @real-name(gp_begin) {
+      .used = 0
+      .high = 0
+      init-crc()
+      if memory == null {
+         memory = .default-space
+         size = 64 * 1024 * 1024
+      }
+      .start.ptr = memory
+      skip' = (0 - .start.pos) & 15
+      if size < (skip + 32) { fail("Workspace is too small") }
+      .start.pos += skip
+      .limit = size - skip
+   }
+   peak()'usz @process @real-name(gp_peak) { return .high }
+   room()'usz @process @real-name(gp_room) { return .limit - .used }
+   advance(size'usz) {
+      if (size > room()) || (((size + 15) & (-1 ^ 15)) > room()) {
+         fail("Compilation workspace exhausted. Increase workspace_size")
+      }
+      .used += (size + 15) & (-1 ^ 15)
+      if .used > .high { .high = .used }
+   }
+   reserve(size'usz)'ref {
+      begin' = .used
+      advance(16)
+      advance(size)
+      p'address.
+      p.ptr = &.start.bytes[begin]
+      p.words[0] = size
+      return &p.bytes[16]
+   }
+   alloc(size'usz)'ref @process @real-name(gp_alloc) {
+      p' = reserve(size)
+      'c.memset(p, 0, size)
+      return p
+   }
+   resize(old'ref, size'usz)'ref @process @real-name(gp_resize) {
+      if old == null { return alloc(size) }
+      p'address.
+      p.ptr = old
+      p.pos -= 16
+      prev' = p.words[0]
+      if size <= prev { return old }
+      // Most recently allocated arrays can expand without a copy.
+      offset' = (p.pos - .start.pos) + 16
+      if (offset + ((prev + 15) & (-1 ^ 15))) == .used {
+         .used = offset
+         advance(size)
+         p.words[0] = size
+         'c.memset(&p.bytes[16 + prev], 0, size - prev)
+         return old
+      }
+      fresh' = alloc(size)
+      'c.memcpy(fresh, old, prev)
+      return fresh
+   }
+   // Compact an inner pass down to its one live result.
+   keep(mark'usz, data'ref, size'usz)'ref {
+      .used = mark
+      result'u8[] = reserve(size + 1)
+      'c.memmove(result, data, size)
+      result[size] = 0
+      return result
+   }
+}
+using 'engine {
+   // Tree nodes never grow. They need no allocation headers.
+   nodes(size'i32)'ref @process @real-name(qalloc) {
+      pos' = .used
+      advance('usz(size))
+      return 'c.memset(&.start.bytes[pos], 0, size)
+   }
+   crc-table'u32[256]
+   init-crc() {
+      if .crc-table[1] != 0 { return }
+      loop i' = 'u32(0); 256; i++ {
+         x' = i
+         loop 8 {
+            if (x & 1) != 0 { x = (x >> 1) ^ 0x82f63b78 } else { x = x >> 1 }
+         }
+         .crc-table[i] = x
+      }
+   }
+   crc(crc'u32, data'u8[], size'u32)'u32 @process @real-name(crc32c) {
+      crc ^= 0xffffffff
+      loop i' = 'u32(0); size; i++ {
+         crc = .crc-table[(crc ^ data[i]) & 255] ^ (crc >> 8)
+      }
+      return crc ^ 0xffffffff
+   }
+}

@@ -1,0 +1,3 @@
+main()'cint {
+   return no-such-function()
+}

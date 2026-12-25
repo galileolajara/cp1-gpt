@@ -1,0 +1,14 @@
+data'columns.
+struct 'columns[x'i32[8], y'i32[8]]
+enum 'row[#first, #second]'u32 @soa-field(.data.)
+set(r'row, n'i32) {
+   r[]x = n
+   r[]y = n * 2
+}
+main()'cint {
+   set(#first, 7)
+   set(#second, 14)
+   if .data.x[0] != 7 { return 1 }
+   if .data.y[1] != 28 { return 2 }
+   return 0
+}

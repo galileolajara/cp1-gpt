@@ -1,0 +1,28 @@
+require "LibCp1/fmt.cp1"
+// CM1 C bindings are emitted only by standalone jobs. Grow the output
+// in the current workspace instead of keeping a global 64 MiB buffer.
+using 'libcp1 {
+   resize(ptr'ref, size'usz)'ref @real-name(gp_resize)
+   struct 'sprintf[mem'char[], len'u32, capacity'u32] {
+      add(sf'this, fmt'fmt) @meta(f-reserve, f, sprintf-add) @inline {
+         fmt.len = 0
+         fmt.cap = 0
+         fmt.user-data = sf
+      }
+   }
+   using 'fmt {
+      f-reserve-sprintf-add(fmt'this) {
+         sf'sprintf = fmt.user-data
+         if (sf.len + fmt.cap) >= sf.capacity {
+            if sf.capacity == 0 { sf.capacity = 8192 }
+            loop (sf.len + fmt.cap) >= sf.capacity { sf.capacity *= 2 }
+            sf.mem = resize(sf.mem, sf.capacity)
+         }
+         fmt.ptr = &sf.mem[sf.len]
+      }
+      f-sprintf-add(fmt'this) @inline {
+         sf'sprintf = fmt.user-data
+         sf.len += fmt.len
+      }
+   }
+}

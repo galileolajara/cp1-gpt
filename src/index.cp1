@@ -1,0 +1,65 @@
+// Compact open-addressed index into the existing name and scope arrays.
+// Store row + 1 so an empty entry is zero. Resizing never moves the rows.
+struct 'entry[hash'u32, row'u32]
+struct 'index[
+   slots'entry.[], mask'u32, count'u32, paths'bool,
+] {
+   ensure(m'this) {
+      if (m.count * 3) < (m.mask * 2) { return }
+      old' = m.slots
+      size' = m.mask + 1
+      cap' = size * 2
+      if old == null { cap = 64 }
+      m.mask = cap - 1
+      quick-alloc-arr(m.slots, cap)
+      if old == null { return }
+      loop i' = 0; size; i++ {
+         row' = old[i].row
+         if row == 0 { continue }
+         hash' = old[i].hash
+         pos' = hash & m.mask
+         loop m.slots[pos].row != 0 { pos = (pos + 1) & m.mask }
+         m.insert(pos, hash, row)
+      }
+   }
+   insert(m'this, pos'u32, hash'u32, row'u32) {
+      m.slots[pos].hash = hash
+      m.slots[pos].row = row
+   }
+   get-or-insert(m'this, str'char[], len'u8, val'i32)'i32 {
+      m.ensure()
+      hash' = crc32c(0, str, len)
+      pos' = hash & m.mask
+      loop m.slots[pos].row != 0 {
+         if hash == m.slots[pos].hash {
+            i' = 'i32(m.slots[pos].row - 1)
+            if m.paths {
+               if (.include-len-v[i] == len) && ('c.memcmp(str, .include-str-v[i], len) == 0) { return i }
+            } elif (.id-len-v[i] == len) && ('c.memcmp(str, .id-str-v[i], len) == 0) { return i }
+         }
+         pos = (pos + 1) & m.mask
+      }
+      m.insert(pos, hash, val + 1)
+      m.count++
+      return -1
+   }
+   get-or-insert(m'this, parent'at, type'name-type, name'id, val'i32)'i32 {
+      m.ensure()
+      hash' = (('u32(parent) * 16777619) ^ 'u32(name)) + ('u32(type) * 31)
+      pos' = hash & m.mask
+      loop m.slots[pos].row != 0 {
+         if hash == m.slots[pos].hash {
+            i' = 'i32(m.slots[pos].row - 1)
+            a' = .at-v[i]
+            if (&&, a.parent == parent, a.type == type, a.name.id == name) { return i }
+         }
+         pos = (pos + 1) & m.mask
+      }
+      m.insert(pos, hash, val + 1)
+      m.count++
+      return -1
+   }
+}
+id-map'index.
+include-map'index.
+at-map'index.
