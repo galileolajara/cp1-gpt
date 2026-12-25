@@ -26,33 +26,40 @@ using 'engine {
       size' = 'c.strlen(s) + 1
       return 'c.memcpy(reserve(size), s, size)
    }
-   open-input(path'char[], search'bool)'x'fd {
+   // The cache probes each candidate in the same order as an ordinary
+   // open. A nonzero image length is a hit and owns no source descriptor.
+   open-source(path'char[], candidate'char[], body'bool, build'u32, stamp'u64[],
+               buffer'ref, capacity'usz, length'usz&, checksum'u32&)'x'fd @real-name(gp_open_source)
+   find-source(path'char[], body'bool, stamp'u64[], buffer'ref,
+               length'usz&, checksum'u32&)'x'fd {
       location(path, 1, 1)
-      fd' = 'x.open(path, #rdonly)
+      length = 0
+      capacity' = room() - 32
+      fd' = open-source(path, path, body, build-crc32c(), stamp, buffer, capacity, length, checksum)
+      if (fd != #nil) || (length != 0) { return fd }
       full'char[#path-limit]
-      if (fd == #nil) && search {
-         loop i' = 0; .include-path-count; i++ {
-            dir' = .includes[i]
-            n' = 'c.strlen(dir)
-            if ((n + 'c.strlen(path)) + 2) > #path-limit {
-               fail("Include path is too long")
-            }
-            'c.memcpy(full, dir, n)
-            if dir[n - 1] != ''/ { full[n++] = ''/ }
-            'c.strcpy(&full[n], path)
-            fd = 'x.open(full, #rdonly)
-            if fd != #nil {
-               path = full
-               location(path, 1, 1)
-               break
-            }
+      loop i' = 0; .include-path-count; i++ {
+         dir' = .includes[i]
+         n' = 'c.strlen(dir)
+         if ((n + 'c.strlen(path)) + 2) > #path-limit {
+            fail("Include path is too long")
+         }
+         'c.memcpy(full, dir, n)
+         if dir[n - 1] != ''/ { full[n++] = ''/ }
+         'c.strcpy(&full[n], path)
+         fd = open-source(path, full, body, build-crc32c(), stamp, buffer, capacity, length, checksum)
+         if (fd != #nil) || (length != 0) {
+            location(full, 1, 1)
+            return fd
          }
       }
-      if fd == #nil { io-error("Cannot open input file", error-code()) }
-      return fd
+      io-error("Cannot open input file", error-code())
+      return #nil
    }
    load(path'char[], len'usz&)'u8[] {
-      fd' = open-input(path, false)
+      location(path, 1, 1)
+      fd' = 'x.open(path, #rdonly)
+      if fd == #nil { io-error("Cannot open input file", error-code()) }
       return read-input(fd, len)
    }
    // Seek before reserving. Close the descriptor before reporting any error.

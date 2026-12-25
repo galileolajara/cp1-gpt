@@ -177,7 +177,7 @@ chmod +x "$target"
         results = set(tmp.glob('*/templates.cp1-*.cp1.cp1'))
         self.assertEqual(len(results), 3)
         self.assertEqual(sorted(p.name for p in tmp.rglob('*') if p.is_file() and p not in results),
-                         ['templates.cp1-b', 'templates.cp1-h', 'templates.cp1.cache'])
+                         ['images.idx', 'templates.cp1-b', 'templates.cp1-h'])
 
         source = self.work/'test-meta.cp1'
         source.write_text("meta #hello {\n   x\n}\n#hello{}\nmain()'cint {\n   return 0\n}\n")
@@ -420,7 +420,7 @@ chmod +x "$target"
         self.execute('a.c')
         # Every template in this fixture explicitly opts out of result caching.
         self.assertEqual(sorted(p.name for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()),
-                         ['many.cp1-b', 'many.cp1-h', 'many.cp1.cache'])
+                         ['images.idx', 'many.cp1-b', 'many.cp1-h'])
 
     def test_parser_cache(self):
         # A normal compile should emit exactly the standalone parser's two
@@ -436,15 +436,17 @@ chmod +x "$target"
         self.invoke(BIN/'cp1-parse', 'lib/value.cp1', 'check.cp1-b')
         body, = (self.work/'cp1-tmp').glob('????????/value.cp1-b')
         header = body.with_suffix('.cp1-h')
+        index, = (self.work/'cp1-tmp').glob('*/images.idx')
+        self.assertFalse(list((self.work/'cp1-tmp').rglob('*.cache')))
         for image in (body, header):
             self.assertEqual(image.read_bytes(), (self.work/('check' + image.suffix)).read_bytes())
-        outputs = [body, header, self.work/'out.c', self.work/'out.d']
+        outputs = [body, header, self.work/'out.c', self.work/'out.d', index]
         def stamps():
             return [(p.stat().st_ino, p.stat().st_mtime_ns) for p in outputs]
         original = stamps()
         self.invoke(*command)
         self.assertEqual(stamps(), original)
-        self.assertEqual(outputs[-1].read_text(), 'out.c: app.cp1 lib/value.cp1\n')
+        self.assertEqual(outputs[3].read_text(), 'out.c: app.cp1 lib/value.cp1\n')
 
         # Switch modes without reparsing the imported file.
         root.write_text(root.read_text().replace('require', 'import'))
@@ -473,6 +475,62 @@ chmod +x "$target"
         source.unlink()
         self.assertIn('Cannot open input', self.invoke(*command, status=1))
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_shared_index_recovery(self):
+        # Exercise directory eviction, independent compilations in one
+        # build directory and both truncated and corrupt metadata.
+        dirs = [self.work/f'd{i}' for i in range(24)]
+        for i, directory in enumerate(dirs):
+            directory.mkdir()
+            (directory/'lib.cp1').write_text(f"get{i}()'i32 {{ return {i} }}\n")
+        paths = [f'd{i}/lib.cp1' for i in range(len(dirs))]
+        command = (BIN/'cp1-compile', '-c', 'out.c', *paths)
+        self.invoke(*command)
+        self.invoke(BIN/'cp1-compile', '-c', 'second.c', 'functions.cp1')
+        index, = (self.work/'cp1-tmp').glob('*/images.idx')
+        good = index.read_bytes()
+        def stamps():
+            return [(f.stat().st_ino, f.stat().st_mtime_ns) for f in
+                    [index, *(index.parent/(path+'-b') for path in paths)]]
+        before = stamps()
+        self.invoke(*command)
+        self.assertEqual(before, stamps())
+        for broken in [good[:-1], bytes(b ^ 1 for b in good)]:
+            index.write_bytes(broken)
+            self.invoke(*command)
+            self.assertNotEqual(index.read_bytes(), broken)
+            repaired = stamps()
+            self.invoke(*command)
+            self.assertEqual(repaired, stamps())
+        self.assertFalse(list(index.parent.rglob('*.tmp.*')))
+
+    def test_cache_directory_symlink(self):
+        outside = self.work/'outside'
+        outside.mkdir()
+        (self.work/'cp1-tmp').symlink_to(outside, target_is_directory=True)
+        self.compile('templates.cp1')
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_parallel_cache_writers(self):
+        # Several different source sets share one cache and one dependency.
+        # A subsequent pass should find all of them without any writes.
+        (self.work/'shared.cp1').write_text("answer()'cint { return 42 }\n")
+        commands = []
+        for i in range(8):
+            name = f'main{i}.cp1'
+            (self.work/name).write_text('require "shared.cp1"\n' +
+                                        "main()'cint { return answer() - 42 }\n")
+            commands.append([BIN/'cp1-compile', '-c', f'out{i}.c', name])
+        children = [subprocess.Popen(args, cwd=self.work) for args in commands]
+        self.assertEqual([child.wait(timeout=30) for child in children], [0]*len(children))
+        def snapshot():
+            return {p: p.stat().st_ino for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()}
+        files = snapshot()
+        self.assertEqual(len(files), 19)
+        for command in commands:
+            self.invoke(*command)
+        self.assertEqual(snapshot(), files)
+        self.execute('out0.c')
 
     def test_warm_template_inputs(self):
         # Changing definitions affects template execution on an image hit.
@@ -557,6 +615,56 @@ main()'cint { return (fresh() + value-once() + value-again() + native()) - 42 }
         source.write_text(source.read_text().replace('#per-call @js {', '#per-call @js @no-cache {'))
         self.assertEqual(self.invoke(*command).splitlines(), ['always', 'once', 'again'])
 
+    def test_cached_template_image(self):
+        # More than one write chunk. The warm image must still discover
+        # dependencies, and a damaged image must never reach the decoder.
+        (self.work/'generate.cp1').write_text("""meta #build @js {
+#  print("generated")
+   require "helper.cp1"
+#  for (let i = 0; i < 300; ++i) {
+   value-${i}()'i32 { return ${i} }
+#  }
+}
+#build{}
+main()'cint { return value-299() - helper() }
+""")
+        helper = self.work/'helper.cp1'
+        helper.write_text("helper()'i32 { return 298 }\n")
+        command = (BIN/'cp1-compile', '-c', 'out.c', 'generate.cp1', '-g', 'deps.d')
+        self.assertEqual(self.invoke(*command), 'generated\n')
+        result, = (self.work/'cp1-tmp').glob('*/generate.cp1-*.js.cp1')
+        original = result.read_bytes()
+        marker = original.index(b'// cp1-image ') + len(b'// cp1-image ')
+        self.assertGreater(len(original) - marker, 8192)
+        helper.write_text("helper()'i32 { return 299 }\n")
+        self.assertEqual(self.invoke(*command), '')
+        self.assertIn('helper.cp1', (self.work/'deps.d').read_text())
+        self.execute('out.c')
+        for bad in [original[:marker] + b'ff' + original[marker+2:],
+                    original[:-1], original[:marker] + b'!' + original[marker+1:]]:
+            result.write_bytes(bad)
+            self.assertEqual(self.invoke(*command), 'generated\n')
+            self.assertEqual(result.read_bytes(), original)
+            self.assertEqual(self.invoke(*command), '')
+
+    def test_template_image_mode(self):
+        # Imported images omit non-inline bodies. A cached body from a
+        # require must never turn an interface into a definition.
+        (self.work/'function.cp1').write_text("""meta #emit @js {
+#  print("generated")
+   result()'i32 @inline { return 42 }
+   separate()'i32 { return 43 }
+}
+#emit{}
+""")
+        command = (BIN/'cp1-compile', '-P', '-c', 'out.c', 'main.cp1')
+        for mode in ('require', 'import', 'require'):
+            (self.work/'main.cp1').write_text(f'{mode} "function.cp1"\n' +
+                                               "main()'cint { return result() - 42 }\n")
+            for expected in ('generated\n', ''):
+                self.assertEqual(self.invoke(*command), expected)
+                self.assertEqual('= 43;' in (self.work/'out.c').read_text(), mode == 'require')
+
     def test_cached_reflection(self):
         (self.work/'reflect.cp1').write_text("""require "types.cp1"
 meta #inspect @js @reflection {
@@ -575,6 +683,32 @@ main()'cint { return value() - 42 }
         self.assertIn('inspected', self.invoke(*command))
         self.assertEqual(self.invoke(*command), '')
         self.execute('program.c')
+        source = self.work/'reflect.cp1'
+        source.write_text(source.read_text().replace('@reflection {', '@reflection @no-cache {'))
+        for _ in range(2):
+            self.assertIn('inspected', self.invoke(*command))
+
+    def test_reflection_sees_earlier_expansion(self):
+        # Only the generated declaration changes. The initial parser image
+        # and the arguments to the reflecting template stay identical.
+        (self.work/'observe.cp1').write_text("""meta #first @js @no-cache {
+#  let name = std.loadFile("name.txt")
+   struct '${name}[x'i32]
+}
+#first{}
+meta #second @js @reflection {
+#  print("inspected")
+   value()'i32 { return ${"extra" in cp1_refl.root.types ? 42 : 41} }
+}
+#second{}
+main()'cint { return value() - 42 }
+""")
+        command = (BIN/'cp1-compile', '-c', 'out.c', 'observe.cp1')
+        for name in ('initial', 'extra'):
+            (self.work/'name.txt').write_text(name)
+            self.assertEqual(self.invoke(*command), 'inspected\n')
+            self.assertEqual(self.invoke(*command), '')
+        self.execute('out.c')
 
     def test_native_generator_import(self):
         # An import used by the generator must be checked even when its

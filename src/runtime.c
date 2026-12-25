@@ -9,6 +9,7 @@
 extern void gp_begin(void *, size_t);
 extern void gp_dispatch(int, int, char **);
 extern size_t gp_peak(void);
+extern void gp_cache_finish(void);
 
 /* The generated parsers and the CM1 interpreter have process-wide state.
  * Never allow a second public call to replace the current job. */
@@ -98,6 +99,7 @@ static int run(Cp1Context *ctx, int tool, int n, const char *const *args) {
         }
     }
     if (!gp_failed) gp_dispatch(tool, n, (char **)args);
+    gp_cache_finish();
     int status = gp_failed ? CP1_ERROR : CP1_OK;
     job->peak_bytes = gp_peak();
     if (!ctx && status) fputs(job->diagnostic, stderr);

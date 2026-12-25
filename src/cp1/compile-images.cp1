@@ -21,6 +21,7 @@ struct 'file-data[
    path-len'u16,
    data'ref,
    image-size'u32,
+   image-checksum'u32,
    image-identifiers'id[],
    image-scopes'at[],
    image-constants'cvar[],
@@ -46,7 +47,7 @@ id-add(id-len'u8, id-str'char[])'id {
 }
 read(source-path'char[], path-length'u16, copy-path'bool, require'bool) {
    image'rdr.
-   image.ref = load-unit(source-path, require)
+   image.ref = load-unit(source-path, require, checksum?)
    file-id' = .file-count++
    if .file-capacity <= .file-count {
       .file-capacity = 'file(grow('base(.file-count)))
@@ -64,6 +65,7 @@ read(source-path'char[], path-length'u16, copy-path'bool, require'bool) {
    }
    file.path-len = path-length
    file.data = image.ref
+   file.image-checksum = checksum
    file.crc32c = crc32c(0, source-path, path-length)
 
    reader'rdr.

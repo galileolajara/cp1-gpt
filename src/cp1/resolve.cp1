@@ -80,7 +80,13 @@ reflection-context()'u32 {
    loop .reflected-files < .file-count {
       id' = .reflected-files++
       file' = id.ptr()
-      .reflection-key = image-crc(.reflection-key, file.data, file.image-size)
+      // A verified image already has its zero-seeded CRC. Reuse that
+      // exact value for the first image, then continue the ordered CRC.
+      if (.reflection-key == 0) && (file.image-checksum != 0) {
+         .reflection-key = file.image-checksum
+      } else {
+         .reflection-key = image-crc(.reflection-key, file.data, file.image-size)
+      }
    }
    return .reflection-key
 }

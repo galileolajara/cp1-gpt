@@ -213,6 +213,15 @@ emit-globals(keyword-for-gvar'char[], keyword-for-gvar-len'i32) {
 }
 
 emit-signature(function'decl-func) {
+   // A definition repeats its prototype verbatim. Store offsets because
+   // growing the output buffer may move it between the two passes.
+   if function.signature-length != 0 {
+      output-reserve(function.signature-length)
+      'c.memcpy(&.output-data[.output-len], &.output-data[function.signature-offset], function.signature-length)
+      .output-len += function.signature-length
+      return
+   }
+   function.signature-offset = .output-len
    if (function.flags & #inline) != #0 {
       output{"static inline "}
    }
@@ -230,6 +239,7 @@ emit-signature(function'decl-func) {
       }
       function.parameters[j].decl.write-lvar-type('lvar(j))
    }
+   function.signature-length = .output-len - function.signature-offset
 }
 
 emit-prototypes(comment-for-func'char[], comment-for-func-len'i32) {

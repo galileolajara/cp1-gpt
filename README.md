@@ -120,21 +120,24 @@ containing `meta` blocks, `cp1-compile` already runs those blocks automatically.
 ### Parser cache
 
 CP1 automatically uses `cp1-tmp/<build-checksum>/` in the working directory.
-No configuration is needed. For example, compiling `src/player.cp1` saves
-three files under the checksum directory.
+No configuration is needed. Compiling `src/player.cp1` saves two parser
+images and updates an index shared by all source files in the build.
 
 | File | Purpose |
 | --- | --- |
 | `src/player.cp1-b` | Full body for explicit inputs and `require` |
 | `src/player.cp1-h` | Interface and inline bodies for `import` |
-| `src/player.cp1.cache` | Source file identity, timestamps, image sizes and checksums |
+| `images.idx` | Source identities, timestamps, image sizes and checksums |
 
 The two images match the output of `cp1-parse`. Each build resolves the
 input and its includes again, so `-I` search order and `-g` dependencies
-stay current. On a hit CP1 reads just the requested image and skips parsing.
-The file check uses the device, inode, size, modification time and change
-time of the opened source. A different compiler build gets a separate
-directory. CP1 also checks the template cache before running a generator.
+stay current. CP1 checks the source device, inode, size, modification time
+and change time. On a hit it reads and verifies just the requested image
+without opening the source. On a miss it opens the source and records the
+identity of the file it actually parsed. Each compilation reuses checked
+cache directory handles and publishes index changes once, by atomic rename.
+The index holds up to 65,536 source records. Additional sources still
+compile normally. A different compiler build gets a separate directory.
 
 CP1 can compile without a writable cache. A missing or damaged entry is
 rebuilt on demand. Keep `cp1-tmp/` private to the project and out of version
@@ -149,12 +152,14 @@ definitions. A native template named `emit` in `src/player.cp1` with empty
 arguments produces `src/player.cp1-emit-00000000.cp1.cp1`. Its JavaScript
 counterpart ends in `.js.cp1`. The eight digits identify the arguments.
 
-On a hit CP1 skips the generator and reads the saved CP1 through the
-normal parser, so imports in the generated code are still resolved.
-The last comment in the file checks the result and its inputs. CP1 removes
-that comment before parsing. It replaces stale or damaged results with an
-atomic rename. A reflection template also depends on the parser images
-loaded before the expansion, including earlier generated declarations.
+The file contains readable generated CP1, its parsed image encoded in a
+comment, and a checksum footer. CP1 validates the source, image, import
+mode and template inputs before reusing the image. A hit skips generation
+and parsing. The compiler still processes declarations and resolves every
+import in the generated code. It replaces stale or damaged results with
+an atomic rename. A reflection template also depends on the ordered CRC32C
+of the images loaded before expansion, including earlier generated
+declarations. CP1 reuses the first image's verified checksum when available.
 
 Use `@no-cache` on a template that reads external files, uses the clock or
 needs to run for its side effects. To opt out for one invocation, set

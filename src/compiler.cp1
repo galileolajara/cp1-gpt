@@ -42,7 +42,7 @@ definition-lengths'u16[]
 definition-count'u16
 debug-func-prefix'char @const[]
 debug-func-prefix-len'u8
-load-unit(path'char[], require'bool)'ref @real-name(gp_load_unit)
+load-unit(path'char[], require'bool, checksum'u32&)'ref @real-name(gp_load_unit)
 meta-begin(path'char[], name'char[], row'u32, arg'u32, code'u32, context'u32,
            js'bool, no-cache'bool, require'bool)'bool @real-name(gp_meta_begin)
 quickjs-hex(data'char[], code-crc32c'u32)'u32 @real-name(gp_hex)

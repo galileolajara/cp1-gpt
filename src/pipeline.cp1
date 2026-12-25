@@ -6,7 +6,7 @@ require "Posix/unistd.cp1"
 using 'engine {
    struct 'span[data'ref, len'usz]
    struct 'job[
-      virtual-path'char[], source'span.,
+      virtual-path'char[], source'span., image'span.,
       generated'span., name'char[256],
    ]
    #depth-limit = 16
@@ -84,48 +84,51 @@ using 'engine {
       output[n - 1] = ''h
       save(output, .header.data, .header.len)
    }
-   cache-read(path'char[], fd'x'fd, body'bool, build'u32, stamp'u64[],
-              buffer'ref, capacity'usz)'usz @real-name(gp_cache_read)
-   cache-write(path'char[], build'u32, stamp'u64[], body'ref, body-size'usz,
-               header'ref, header-size'usz) @real-name(gp_cache_write)
+   store-images(path'char[], body-required'bool, stamp'u64[], body'ref, body-size'usz,
+                header'ref, header-size'usz)'u32 @real-name(gp_store_images)
    // File-backed units share the original compiler's body/header cache.
    // Generated inputs arrive in memory from the interpreter or result cache.
-   load-unit(path'char[], require'bool)'ref @process @real-name(gp_load_unit) {
+   load-unit(path'char[], require'bool, checksum'u32&)'ref @process @real-name(gp_load_unit) {
       mark' = .used
+      checksum = 0
       job' = .jobs[.depth]
       if (job.virtual-path != null) && ('c.strcmp(path, job.virtual-path) == 0) {
+         job.virtual-path = null
+         location(path, 1, 1)
+         if job.image.data != null { return job.image.data }
          size' = job.source.len
          copy'u8[] = alloc(size + 64)
          'c.memcpy(&copy[1], job.source.data, size)
-         job.virtual-path = null
-         location(path, 1, 1)
-         if require { parse(path, &copy[1], size, 1) }
-         else { parse(path, &copy[1], size, 2) }
+         if require {
+            parse(path, &copy[1], size, 1)
+            job.image.len = .body.len
+            job.image.data = keep(mark, .body.data, .body.len)
+         } else {
+            parse(path, &copy[1], size, 2)
+            job.image.len = .header.len
+            job.image.data = keep(mark, .header.data, .header.len)
+         }
+         return job.image.data
       } else {
          // A native generator can itself import files. Its output then
          // depends on more than the template body and arguments.
          if (.depth != 0) && (.history-len != 0) {
             .history[.history-len - 1].reusable = false
          }
-         fd' = open-input(path, true)
-         // Probe the actual open file, including when -I resolved the path.
-         // Leave room for the arena header and sentinel on a hit.
-         stamp'u64[7]
          if room() < 32 {
-            fd.close()
             fail("Insufficient workspace to load this file. Increase workspace_size")
          }
+         stamp'u64[7]
          buffer'ref = &.start.bytes[.used + 16]
-         length' = cache-read(path, fd, require, build-crc32c(), stamp, buffer, room() - 32)
+         fd' = find-source(path, require, stamp, buffer, length?, checksum)
          if length != 0 {
-            fd.close()
             if .depth == 0 { dependency(.current.path) }
             return keep(mark, buffer, length)
          }
          data' = read-input(fd, size?)
          if .depth == 0 { dependency(.current.path) }
          parse(path, data, size, 0)
-         cache-write(path, build-crc32c(), stamp, .body.data, .body.len, .header.data, .header.len)
+         checksum = store-images(path, require, stamp, .body.data, .body.len, .header.data, .header.len)
       }
       // Discard the whole parser workspace except the selected image.
       if require { return keep(mark, .body.data, .body.len) }
@@ -135,10 +138,12 @@ using 'engine {
       .jobs[.depth].generated.data = data
       .jobs[.depth].generated.len = len
    }
-   result-read(path'char[], key'u32, context'u32, buffer'ref, capacity'usz)'usz @real-name(gp_result_read)
-   result-write(path'char[], key'u32, context'u32, data'ref, size'usz) @real-name(gp_result_write)
-   // Probe before constructing either generator. Hits take the same parser,
-   // import and declaration path as newly generated CP1.
+   result-read(path'char[], key'u32, context'u32, body'bool,
+               buffer'ref, capacity'usz)'usz @real-name(gp_read_result)
+   result-write(path'char[], key'u32, context'u32, body'bool,
+                data'ref, size'usz, image'ref, length'usz) @real-name(gp_write_result)
+   // A hit bypasses execution and parsing, but still registers declarations
+   // and imports through the same image reader as a fresh expansion.
    meta-begin(path'char[], name'char[], row'u32, arg'u32, code'u32, context'u32,
               js'bool, no-cache'bool, require'bool)'bool @process @real-name(gp_meta_begin) {
       job' = .jobs[.depth]
@@ -158,22 +163,25 @@ using 'engine {
       frame.reusable = true
       if room() < 32 { return false }
       buffer'ref = &.start.bytes[.used + 16]
-      len' = result-read(frame.cache-path, frame.cache-key, frame.context, buffer, room() - 32)
+      len' = result-read(frame.cache-path, frame.cache-key, frame.context, require, buffer, room() - 32)
       if len == 0 { return false }
-      .result = buffer
-      .result-len = len
-      consume(job, require, .used, true)
+      job.virtual-path = job.name
+      job.image.data = keep(.used, buffer, len)
+      job.image.len = len
+      read-generated(job.name, 'c.strlen(job.name), true, require)
+      untrace()
       return true
    }
    hex(buf'char[], crc'u32)'u32 @process @real-name(gp_hex) {
       format(buf, 13, "// %08x ", crc)
       return 12
    }
-   consume(job'job, require'bool, mark'usz, hit'bool) {
+   consume(job'job, require'bool, mark'usz) {
       // Reclaiming the VM workspace also invalidates its generated C.
       frame' = .history[.history-len - 1]
       frame.stage.data = null
       job.virtual-path = job.name
+      job.image.data = null
       job.source.len = .result-len
       job.source.data = keep(mark, .result, .result-len)
       frame.stage.data = job.source.data
@@ -182,12 +190,13 @@ using 'engine {
       read-generated(job.name, 'c.strlen(job.name), true, require)
       // Both backends emit XXXXXXXX instead of the code checksum for
       // per-invocation opt-outs. Admit only successfully parsed output.
-      if frame.reusable && !hit {
+      if frame.reusable {
          expected'char[13]
          hex(expected, frame.code)
          frame.reusable = (job.source.len >= 12) && ('c.memcmp(expected, job.source.data, 12) == 0)
          if frame.reusable {
-            result-write(frame.cache-path, frame.cache-key, frame.context, job.source.data, job.source.len)
+            result-write(frame.cache-path, frame.cache-key, frame.context, require,
+                         job.source.data, job.source.len, job.image.data, job.image.len)
          }
       }
       // An outer cache hit must never hide a nested opt-out or file read.
@@ -199,7 +208,7 @@ using 'engine {
       mark' = .used
       trace-program(data, len, ".js")
       expand-js(job.name, data, len)
-      consume(job, require, mark, false)
+      consume(job, require, mark)
    }
    // cp1-meta reads a file. An embedded template supplies its source in memory.
    run-meta(path'char[], data'char[], len'u32) {
@@ -207,6 +216,7 @@ using 'engine {
       mark' = .used
       .depth++
       child' = .jobs[.depth]
+      child.image.data = null
       child.virtual-path = null
       if data != null { child.virtual-path = path }
       child.source.data = data
@@ -232,6 +242,6 @@ using 'engine {
       parent' = .jobs[.depth]
       trace-program(data, len, ".cp1")
       run-meta(parent.name, data, len)
-      consume(parent, require, mark, false)
+      consume(parent, require, mark)
    }
 }

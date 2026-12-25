@@ -322,6 +322,8 @@ meta #build-ast {
       ]
       struct 'decl-func[
 #  if .compile {
+         signature-offset'u32,
+         signature-length'u32,
          next-in-queue'func,
          overload-next'func,
          file'file,
