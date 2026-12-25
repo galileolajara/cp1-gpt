@@ -1,0 +1,122 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+// Use the resolved types so diagnostics include pointer depth and tag names.
+describe(t'type, stars'stars) {
+   switch t.kind {
+      case #i8 { 'c1.stdbuf{"int8_t"} }
+      case #u8 { 'c1.stdbuf{"uint8_t"} }
+      case #i16 { 'c1.stdbuf{"int16_t"} }
+      case #u16 { 'c1.stdbuf{"uint16_t"} }
+      case #i32 { 'c1.stdbuf{"int32_t"} }
+      case #u32 { 'c1.stdbuf{"uint32_t"} }
+      case #i64 { 'c1.stdbuf{"int64_t"} }
+      case #u64 { 'c1.stdbuf{"uint64_t"} }
+      case #f32 { 'c1.stdbuf{"float"} }
+      case #f64 { 'c1.stdbuf{"double"} }
+      default {
+         'c1.stdbuf{t.kind}
+         if (&&, t.kind >= #struct, t.name != #nil) { 'c1.stdbuf{" " t.name} }
+      }
+   }
+   if stars != #0 { 'c1.stdbuf{stars} }
+}
+requires-type(li'line-info, reason'char[], t'type, stars'stars) {
+   'c1.stdbuf{li ": " reason ", got "}
+   describe(t, stars)
+   'c1.stdout{''\n}
+   'c.exit(#failure)
+}
+mismatch(li'line-info, context'char[], expected'type, depth'stars, actual'type, got'stars) {
+   'c1.stdbuf{li ": Type mismatch in " context ". Expected "}
+   expected-type(expected, depth, actual, got)
+}
+expected-type(expected'type, depth'stars, actual'type, got'stars) {
+   describe(expected, depth)
+   'c1.stdbuf{", got "}
+   describe(actual, got)
+   'c1.stdout{''\n}
+   'c.exit(#failure)
+}
+check-member(li'line-info, t'type, depth'stars, field'id, arrow'bool) {
+   if (&&, t.is-aggregate(), (||, (&&, depth == #0, !arrow), (&&, depth == #1, arrow))) { return }
+   'c1.stdbuf{li ": Cannot access member '" field "' on "}
+   describe(t, depth)
+   if !t.is-aggregate() {
+      'c1.stdout{". Member access requires a struct or union.\n"}
+   } elif depth == #0 {
+      'c1.stdout{". Use '." field "' on a value.\n"}
+   } elif depth == #1 {
+      'c1.stdout{". Use '->" field "' on a pointer.\n"}
+   } else {
+      'c1.stdout{". Dereference to a single pointer before using '->" field "'.\n"}
+   }
+   'c.exit(#failure)
+}
+unknown-member(li'line-info, t'type, name'id) {
+   'c1.stdbuf{li ": "}
+   describe(t, #0)
+   'c1.stdbuf{" has no member '" name "'."}
+   if t.field-c != 0 {
+      'c1.stdbuf{" Available members: "}
+      loop i' = 0; t.field-c; i++ {
+         if i == 5 { 'c1.stdbuf{", ..."} break }
+         if i != 0 { 'c1.stdbuf{", "} }
+         'c1.stdbuf{t.field-v[i].name}
+      }
+   }
+   'c1.stdout{''\n}
+   'c.exit(#failure)
+}
+assignment-symbol(op'assign-op)'char[] {
+   switch op {
+      case #set { return "=" }
+      case #add { return "+=" }
+      case #sub { return "-=" }
+      case #mul { return "*=" }
+      case #div { return "/=" }
+      case #mod { return "%=" }
+      case #shl { return "<<=" }
+      case #shr { return ">>=" }
+      case #and { return "&=" }
+      case #xor { return "^=" }
+      case #or { return "|=" }
+   }
+   return "?"
+}
+invalid-assignment(li'line-info, op'assign-op, t'type, depth'stars) {
+   'c1.stdbuf{li ": CM1 does not support '" assignment-symbol(op) "' on "}
+   describe(t, depth)
+   'c1.stdout{". Use '=' with a compatible value.\n"}
+   'c.exit(#failure)
+}
+math-symbol(op'math-op)'char[] {
+   switch op {
+      case #add { return "+" }
+      case #sub { return "-" }
+      case #mul { return "*" }
+      case #div { return "/" }
+      case #mod { return "%" }
+      case #shl { return "<<" }
+      case #shr { return ">>" }
+      case #and { return "&" }
+      case #xor { return "^" }
+      case #or { return "|" }
+      case #lt { return "<" }
+      case #le { return "<=" }
+      case #gt { return ">" }
+      case #ge { return ">=" }
+      case #eq { return "==" }
+      case #ne { return "!=" }
+   }
+   return "?"
+}
+math-error(expr'expr-math, reason'char[], left'type, ls'stars, right'type, rs'stars) {
+   'c1.stdbuf{expr.base.info ": Operator '" math-symbol(expr.op) "' " reason ". Got "}
+   describe(left, ls)
+   'c1.stdbuf{" and "}
+   describe(right, rs)
+   'c1.stdout{''\n}
+   'c.exit(#failure)
+}
+}

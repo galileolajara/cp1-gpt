@@ -1,0 +1,9 @@
+enum 'flag[#off, #on]'u8 {
+   begin(x'this, branch'bool) @overload-if-begin { }
+}
+main()'cint {
+   v'flag = #on
+   if v { return 0 }
+   elif v { return 1 }
+   return 2
+}

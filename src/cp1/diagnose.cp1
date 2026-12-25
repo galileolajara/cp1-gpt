@@ -1,0 +1,60 @@
+'c1 = 'libcp1
+using 'cp1 {
+type-name(t'at)'char[] {
+   if t == #nil { return "no value" }
+   at' = t.ptr()
+   if at.type == #basic { return at.name.basic.cp1-name() }
+   if at.name.id == #nil { return "unnamed type" }
+   return at.name.id.str()
+}
+describe(t'at, stars'i8) {
+   'c1.stdbuf{type-name(t)}
+   loop i' = 0; stars; i++ { 'c1.stdbuf{"[]"} }
+}
+operand-error(left'value, right'value) {
+   'c1.stdbuf{"' between "}
+   describe(left.type, left.info.star-c)
+   'c1.stdbuf{" and "}
+   describe(right.type, right.info.star-c)
+   'c1.stdout{''\n}
+}
+condition-error(keyword'char[], v'value) {
+   if v.type == #nil {
+      'c1.stdout{"'" keyword "' requires a bool condition. The expression returns no value.\n"}
+      return
+   }
+   'c1.stdbuf{"'" keyword "' requires a bool condition, got "}
+   describe(v.type, v.info.star-c)
+   'c1.stdout{". Use a comparison that returns bool.\n"}
+}
+branch-error(keyword'char[], t'at) {
+   'c1.stdout{"'" keyword "' on enum '" type-name(t) "' requires @overload-if-else because it defines @overload-if-begin. Add a function such as otherwise(branch'bool) @overload-if-else { } to the enum.\n"}
+}
+overload-arity(f'decl-func, attribute'char[], count'u32) {
+   'c1.stdbuf{f.file '': f.begin-row '': f.begin-col ": " attribute " on '" f.decl.name "' requires one parameter group with " count}
+   if count == 1 { 'c1.stdbuf{" parameter"} } else { 'c1.stdbuf{" parameters"} }
+   if f.this-idx != -1 { 'c1.stdbuf{" including 'this'"} }
+   'c1.stdbuf{". Found " f.farg-c}
+   if f.farg-c == 1 { 'c1.stdbuf{" parameter"} } else { 'c1.stdbuf{" parameters"} }
+   if f.group-c != 1 { 'c1.stdbuf{" in " f.group-c " groups"} }
+   'c1.stdout{".\n"}
+}
+call-error(f'decl-func, count'u32, groups'u32, receiver'at) {
+   expected' = 'u32(f.farg-c)
+   if receiver == #nil {
+      'c1.stdbuf{"No matching call to '" f.decl.name "'."}
+   } else {
+      'c1.stdbuf{"No matching method '" f.decl.name "' on '" type-name(receiver) "'."}
+      expected--
+   }
+   'c1.stdbuf{" Supplied " count}
+   if count == 1 { 'c1.stdbuf{" argument"} } else { 'c1.stdbuf{" arguments"} }
+   'c1.stdbuf{". Candidate at " f.file '': f.begin-row '': f.begin-col " expects "}
+   if (f.flags & #var-args) != #0 { 'c1.stdbuf{"at least "} }
+   'c1.stdbuf{expected}
+   if (groups != 1) || (f.group-c != 1) {
+      'c1.stdbuf{". Argument groups supplied: " groups ", expected " f.group-c}
+   }
+   'c1.stdout{". Check the argument types and grouping.\n"}
+}
+}
