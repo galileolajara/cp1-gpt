@@ -18,10 +18,10 @@ main()'cint {
    cp[0] = "-c"
    cp[1] = "session.c"
    cp[2] = "templates.cp1"
-   cm'char[4][]
-   cm[1] = "twice.cfg"
-   cm[2] = "binding.c"
-   cm[3] = "binding.cm1"
+   cm1'char[4][]
+   cm1[1] = "twice.cfg"
+   cm1[2] = "binding.c"
+   cm1[3] = "binding.cm1"
    if !check(ctx, cp1-compile(ctx, 3, cp), 1, "workspace") { return 1 }
    ctx.workspace-size = #capacity
    peak' = 'usz(0)
@@ -29,12 +29,14 @@ main()'cint {
       if !check(ctx, cp1-parse(ctx, "syntax.cp1", "bad.cp1-b"), 1, "syntax.cp1:2:11:") { return 2 }
       if cp1-parse(ctx, "integers.cp1", "session.cp1-b") != 0 { return 3 }
       if ctx.diagnostic[0] != ''\0 { return 4 }
-      cp[2] = "cm-error.cp1"
+      cp[2] = "cm1-error.cp1"
       if !check(ctx, cp1-compile(ctx, 3, cp), 1, "missing_symbol") { return 5 }
-      cm[0] = "broken.c"
-      if !check(ctx, cm1-compile(ctx, 4, cm), 1, "broken.c:2:") { return 6 }
-      cm[0] = "twice.c"
-      if cm1-compile(ctx, 4, cm) != 0 { return 7 }
+      cm1[0] = "broken.c"
+      if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "broken.c:2:") { return 6 }
+      cm1[0] = "invalid.c"
+      if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "invalid.c:2:") { return 12 }
+      cm1[0] = "twice.c"
+      if cm1-compile(ctx, 4, cm1) != 0 { return 7 }
       cp[2] = "js-error.cp1"
       if !check(ctx, cp1-compile(ctx, 3, cp), 1, "intentional JS failure") { return 8 }
       cp[2] = "templates.cp1"

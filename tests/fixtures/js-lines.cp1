@@ -1,0 +1,9 @@
+meta #js-code @js {
+^  const multiplier = 2
+#  const result = arg.n * multiplier
+$  answer()'cint {
+      return ${result}
+$  }
+}
+#js-code{n:21}
+main()'cint { return answer() - 42 }

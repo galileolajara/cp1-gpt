@@ -1,0 +1,216 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+stmt-break(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_break) {
+   s'stmt-break
+   quick-alloc-one(s)
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #break)
+   if .nest-stack-c <= 0 {
+      'c1.stdout{.input-path '': begin-row '': begin-col ": Cannot have a break because it:S not inside a loop\n"}
+      'c.exit(#failure)
+   }
+   s.nest = .nest-stack-c - 1
+}
+
+stmt-continue(id'id, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_continue) {
+   s'stmt-continue
+   quick-alloc-one(s)
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #continue)
+   if .nest-stack-c <= 0 {
+      'c1.stdout{.input-path '': begin-row '': begin-col ": Cannot have a continue because it:S not inside a loop\n"}
+      'c.exit(#failure)
+   }
+   s.nest = .nest-stack-c - 1
+}
+
+stmt-if-begin() @process @real-name(cp1_act_stmt_if_begin) {
+   stmt-space-begin()
+   .decl-func-ctx-space.flags |= #skip-lvar-decl
+}
+
+stmt-elif-begin() @process @real-name(cp1_act_stmt_elif_begin) {
+}
+
+stmt-if-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_if_set) {
+   s'stmt-if
+   quick-alloc-one(s)
+   s.expr = expr
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #if)
+   stmt-space-begin()
+}
+
+stmt-elif-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_elif_set) {
+   s'stmt-if-elif
+   quick-alloc-one(s)
+   s.expr = expr
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #if-elif)
+   stmt-space-begin()
+}
+
+stmt-else-set() @process @real-name(cp1_act_stmt_else_set) {
+   s'stmt-if-else
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #if-else)
+   stmt-space-begin()
+}
+
+stmt-if-end() @process @real-name(cp1_act_stmt_if_end) {
+   stmt-space-end()
+}
+
+stmt-elif-end() @process @real-name(cp1_act_stmt_elif_end) {
+   stmt-space-end()
+}
+
+stmt-else-end() @process @real-name(cp1_act_stmt_else_end) {
+   stmt-space-end()
+}
+
+stmt-if-end-ifs() @process @real-name(cp1_act_stmt_if_end_ifs) {
+   s'stmt-if-end
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #if-end)
+   stmt-space-end()
+}
+
+stmt-loop-begin() @process @real-name(cp1_act_stmt_loop_begin) {
+   stmt-space-begin()
+   .decl-func-ctx-space.flags |= #skip-lvar-decl
+}
+
+stmt-loop-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, continu'stmt-space) @process @real-name(cp1_act_stmt_loop_set) {
+   s'stmt-loop
+   quick-alloc-one(s)
+   .nest-stack-id-v[.nest-stack-c] = .nest-id++
+   .nest-stack-ptr-v[.nest-stack-c].do = s
+   .nest-stack-c++
+   s.expr = expr
+   s.continu = continu
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #loop)
+   stmt-space-begin()
+}
+
+stmt-loop-end() @process @real-name(cp1_act_stmt_loop_end) {
+   .nest-stack-c -= 1
+   stmt-space-end()
+   s'stmt-loop-end
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #loop-end)
+   stmt-space-end()
+}
+
+stmt-return(e'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_return) {
+   s'stmt-return
+   quick-alloc-one(s)
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #return)
+   s.expr = e
+}
+
+stmt-space-begin-detach()'stmt-space @process @real-name(cp1_act_stmt_space_begin_detach) {
+   return stmt-space-begin(false)
+}
+
+stmt-space-end()'stmt-space @process @real-name(cp1_act_stmt_space_end) {
+   ret' = .decl-func-ctx-space
+   .decl-func-ctx-space = .decl-func-ctx-space.parent
+   return ret
+}
+
+expr2stmt(e-idx'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32) @process @real-name(cp1_act_expr2stmt) {
+   s'stmt-expr
+   quick-alloc-one(s)
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #expr)
+   s.expr = e-idx
+   e' = e-idx.ptr()
+   if e.type == #assign {
+      assign'expr-assign = e
+      assign.is-stmt = true
+   }
+}
+
+stmt-lvar-add(name'id, set'expr-i, row'u32, col'u32) @process @real-name(cp1_act_stmt_lvar_add) {
+   lvar-i' = .decl-func-ctx-space.lvar-new(name, row, col)
+   lvar' = lvar-i.ptr()
+   .decl-var.name = name
+   lvar.decl.copy-from(.decl-var)
+   if set == 'expr-i(-2) {
+      lvar.flags |= #set-expr
+   } elif set != #nil {
+      e2' = expr-lvar(name, 0, row, col)
+      expr2'expr-lvar = e2.ptr()
+      expr2.decl = true
+      e' = expr-assign(e2, set, #eq)
+      expr2stmt(e, row, col, row, col)
+   }
+}
+
+stmt-lvar-end(end-row'u32, end-col'u32) @process @real-name(cp1_act_stmt_lvar_end) {
+}
+
+stmt-switch-expr-add(expr'expr-i) @process @real-name(cp1_act_stmt_switch_expr_add) {
+   expr-i' = .switch-expr-c++
+   if .switch-expr-cap <= .switch-expr-c {
+      old-cap' = .switch-expr-cap
+      grow(.switch-expr-cap, .switch-expr-c)
+      realloc(.switch-expr-v, .switch-expr-cap, old-cap)
+   }
+   .switch-expr-v[expr-i] = expr
+}
+
+stmt-switch-case-begin(begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, fall-through'bool) @process @real-name(cp1_act_stmt_switch_case_begin) {
+   expr-c' = .switch-expr-c
+   .switch-expr-c = 0
+   s'stmt-case
+   quick-alloc-plus(s, 'stmt-case-item['usz] * expr-c)
+   s.fall-through = fall-through
+   s.expr-c = expr-c
+   loop i' = 0; expr-c; i++ {
+      s.expr-v[i].expr = .switch-expr-v[i]
+   }
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #case)
+   stmt-space-begin()
+}
+
+stmt-switch-case-end() @process @real-name(cp1_act_stmt_switch_case_end) {
+   stmt-space-end()
+   s'stmt-case-end
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #case-end)
+}
+
+stmt-switch-default-begin(begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, fall-through'bool) @process @real-name(cp1_act_stmt_switch_default_begin) {
+   s'stmt-default
+   quick-alloc-one(s)
+   s.fall-through = fall-through
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #default)
+   stmt-space-begin()
+}
+
+stmt-switch-default-end() @process @real-name(cp1_act_stmt_switch_default_end) {
+   stmt-space-end()
+   s'stmt-default-end
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #default-end)
+}
+
+stmt-switch-begin() @process @real-name(cp1_act_stmt_switch_begin) {
+   stmt-space-begin()
+   .decl-func-ctx-space.flags |= #skip-lvar-decl
+}
+
+stmt-switch-set(expr'expr-i, begin-row'u32, begin-col'u32, end-row'u32, end-col'u32, cases'expr-i) @process @real-name(cp1_act_stmt_switch_set) {
+   s'stmt-switch
+   quick-alloc-one(s)
+   s.expr = expr
+   s.cases = cases
+   stmt-push(s.base, begin-row, begin-col, end-row, end-col, #switch)
+   .switch-expr-c = 0
+}
+
+stmt-switch-end() @process @real-name(cp1_act_stmt_switch_end) {
+   s'stmt-switch-end
+   quick-alloc-one(s)
+   stmt-push(s.base, 0, 0, 0, 0, #switch-end)
+   stmt-space-end()
+}
+}

@@ -1,3 +1,509 @@
+require "LibCp1/stdout.cp1"
+require "LibCp1/sprintf.cp1"
+require "LibC/stdio.cp1"
+require "LibC/stdlib.cp1"
+require "LibC/string.cp1"
+require "Posix/unistd.cp1"
+require "Posix/fcntl.cp1"
+'c = 'libc
+'c1 = 'libcp1
+'x = 'posix
+using 'cp1 {
+#build-common-codes{
+.compile = true
+}
+func-head-outputted-c'i32
+func-head-outputted-v'func[]
+func-body-outputted-c'i32
+func-body-outputted-v'func[]
+struct 'basic-type[
+   method-c'i32,
+   method-cap'i32,
+   method-v'func[],
+]
+basic-type'basic-type.['basic-type-id#count]
+basic-type(t'basic-type-id)'at @inline {
+   return t
+}
+ctx-begin-row'u32
+ctx-begin-col'u32
+ctx-end-row'u32
+ctx-end-col'u32
+ctx-func'decl-func
+ctx-func-id'func
+file-c'file
+file-cap'file
+file-v'file-data.[]
+enum 'file[#nil = -1, #0]'i32 {
+   ptr(f'this)'file-data @inline {
+      return .file-v[f]
+   }
+   path(f'this)'char[] @inline {
+      return f.ptr().path
+   }
+   path-len(f'this)'u16 @inline {
+      return f.ptr().path-len
+   }
+}
+struct 'file-data[
+   crc32c'u32,
+   path'char[],
+   path-len'u16,
+   data'ref,
+   id-table'id[],
+   at-table'at[],
+   cvar-table'cvar[],
+]
+id-table'id[]
+include-table-cap'i32
+include-table'include[]
+at-table'at[]
+cvar-table'cvar[]
+id-add(id-len'u8, id-str'char[])'id {
+   found' = .id-map.get-or-insert(id-str, id-len, .id-c)
+   if found != -1 { return found }
+   id-idx' = .id-c++
+   if .id-cap <= .id-c {
+      old-cap' = .id-cap
+      grow(.id-cap, .id-c)
+      realloc(.id-len-v, .id-cap, old-cap)
+      realloc(.id-str-v, .id-cap, old-cap)
+      realloc(.id-c-name-v, .id-cap, old-cap)
+   }
+   .id-len-v[id-idx] = id-len
+   .id-str-v[id-idx] = id-str
+   return id-idx
+}
+read(in-path-cp1'char[], in-path-cp1-len'u16, strdup'bool, require'bool) {
+   r-begin'rdr.
+   r-begin.ref = load-unit(in-path-cp1, require)
+   file-idx' = .file-c++
+   if .file-cap <= .file-c {
+      old-cap' = .file-cap
+      .file-cap = 'file(grow('base(.file-c)))
+      realloc(.file-v, 'base(.file-cap), 'base(old-cap))
+   }
+   file' = .file-v[file-idx]
+   if strdup {
+      path'char[]
+      quick-alloc-arr(path, in-path-cp1-len + 1)
+      'c.memcpy(path, in-path-cp1, in-path-cp1-len)
+      path[in-path-cp1-len] = ''\0
+      file.path = path
+   } else {
+      file.path = in-path-cp1
+   }
+   file.path-len = in-path-cp1-len
+   file.data = r-begin.ref
+   file.crc32c = crc32c(0, in-path-cp1, in-path-cp1-len)
+
+   r'rdr.
+   r.ref = r-begin.ref
+   if true {
+      id-c' = r.n()
+      quick-alloc-arr(.id-table, id-c)
+      file.id-table = .id-table
+      loop i' = 0; id-c; i++ {
+         id-len' = r.n1()
+         id-str' = r.char
+         r.pos += id-len + 1
+         .id-table[i] = id-add(id-len, id-str)
+      }
+   }
+   if true {
+      include-c' = r.n()
+      if .include-table-cap <= include-c {
+         old-cap' = .include-table-cap
+         grow(.include-table-cap, include-c)
+         realloc(.include-table, .include-table-cap, old-cap)
+      }
+      loop i' = 0; include-c; i++ {
+         include-len' = r.n1()
+         include-str' = r.ref
+         r.pos += include-len + 1
+         .include-table[i] = include-add(include-len, include-str)
+      }
+   }
+   if true {
+      at-c' = r.n()
+      quick-alloc-arr(.at-table, at-c)
+      file.at-table = .at-table
+      at-type'name-type
+      loop i' = 0; at-c; i++ {
+         at-type.rd(r)
+         if at-type == #basic {
+            'basic-type-id.rd(basic?, r)
+            .at-table[i] = basic-type(basic)
+         } else {
+            'at.rd(at-parent?, r)
+            'id.rd(at-name?, r)
+            found' = .at-map.get-or-insert(at-parent, at-type, at-name, 'base(.at-c))
+            if found == -1 {
+               at-idx' = .at-c++
+               if .at-cap <= .at-c {
+                  old-cap' = .at-cap
+                  .at-cap = 'at(grow('base(.at-c)))
+                  realloc(.at-v, 'base(.at-cap), 'base(old-cap))
+               }
+               at' = .at-v[at-idx]
+               at.init(at-type, at-parent, at-name)
+               .at-table[i] = 'at(at-idx)
+            } else {
+               .at-table[i] = 'at(found)
+            }
+         }
+      }
+   }
+   if true {
+      cvar-c' = 'cvar(r.n())
+      quick-alloc-arr(.cvar-table, 'base(cvar-c))
+      file.cvar-table = .cvar-table
+      cvar-begin' = .cvar-c
+      .cvar-c += cvar-c
+      if .cvar-cap <= .cvar-c {
+         old-cap' = .cvar-cap
+         .cvar-cap = 'cvar(grow('base(.cvar-c)))
+         realloc(.cvar-v, 'base(.cvar-cap), 'base(old-cap))
+      }
+      loop cvar-idx' = cvar-begin, i' = 0; cvar-c; cvar-idx++ i++ {
+         cvar' = .cvar-v[cvar-idx]
+         cvar.file = file-idx
+         cvar.include.rd(r)
+         cvar.at.rd(r)
+         cvar.decl.rd(r)
+         cvar.flags.rd(r)
+         cvar.row = r.n()
+         cvar.col = r.n()
+         name' = cvar.decl.name
+
+         at' = cvar.at.ptr()
+         cvar-v' = at.cvar-v
+         loop j' = 0; at.cvar-c; j++ {
+            cvar2' = cvar-v[j].ptr()
+            if cvar2.decl.name == name {
+               'c1.stdout{file-idx '': cvar.row '': cvar.col ": Cannot declare constant '" name "' because it was already declared at " cvar2.file '': cvar2.row '': cvar2.col "\n"}
+               'c.exit(#failure)
+            }
+         }
+         at-cvar-idx' = at.cvar-c++
+         if at.cvar-cap <= at.cvar-c {
+            old-cap' = at.cvar-cap
+            grow(at.cvar-cap, at.cvar-c)
+            realloc(at.cvar-v, at.cvar-cap, old-cap)
+            cvar-v = at.cvar-v
+         }
+         cvar-v[at-cvar-idx] = cvar-idx
+         if (cvar.flags & #set-expr) != #0 {
+            cvar.expr-set.rd(r)
+         } else {
+            cvar.last-cvar.rd(r)
+         }
+         .cvar-table[i] = cvar-idx
+      }
+   }
+   if true {
+      gvar-c' = 'gvar(r.n())
+      gvar-begin' = .gvar-c
+      .gvar-c += gvar-c
+      if .gvar-cap <= .gvar-c {
+         old-cap' = .gvar-cap
+         .gvar-cap = 'gvar(grow('base(.gvar-c)))
+         realloc(.gvar-v, 'base(.gvar-cap), 'base(old-cap))
+      }
+      loop gvar-idx' = gvar-begin, i' = 0; gvar-c; gvar-idx++ i++ {
+         gvar' = .gvar-v[gvar-idx]
+         gvar.include.rd(r)
+         gvar.at.rd(r)
+         gvar.decl.rd(r)
+         gvar.row = r.n()
+         gvar.col = r.n()
+         gvar.file = file-idx
+         name' = gvar.decl.name
+
+         at' = gvar.at.ptr()
+         gvar-v' = at.gvar-v
+         loop j' = 0; at.gvar-c; j++ {
+            gvar2' = gvar-v[j].ptr()
+            if gvar2.decl.name == name {
+               'c1.stdout{file-idx '': gvar.row '': gvar.col ": Cannot declare global variable '" name "' because it was already declared at " gvar2.file '': gvar2.row '': gvar2.col "\n"}
+               'c.exit(#failure)
+            }
+         }
+         at-gvar-idx' = at.gvar-c++
+         if at.gvar-cap <= at.gvar-c {
+            old-cap' = at.gvar-cap
+            grow(at.gvar-cap, at.gvar-c)
+            realloc(at.gvar-v, at.gvar-cap, old-cap)
+            gvar-v = at.gvar-v
+         }
+         gvar-v[at-gvar-idx] = gvar-idx
+      }
+   }
+   enum-c' = 'enum(r.n())
+   e-idx-begin' = .enum-c
+   .enum-c += enum-c
+   if .enum-cap <= .enum-c {
+      old-cap' = .enum-cap
+      .enum-cap = 'enum(grow('base(.enum-c)))
+      realloc(.enum-v, 'base(.enum-cap), 'base(old-cap))
+   }
+   loop e-idx' = e-idx-begin; enum-c; e-idx++ {
+      e'enum-data
+      quick-alloc-one(e)
+      .enum-v[e-idx] = e
+      e.file = file-idx
+      e.begin-row = r.n()
+      e.begin-col = r.n()
+      e.end-row = r.n()
+      e.end-col = r.n()
+      e.include.rd(r)
+      e.at.rd(r)
+      e.base-type.rd(r)
+      e.flags.rd(r)
+      e.overload-get-last = #nil
+      e.overload-set-last = #nil
+      e.overload-math-last = #nil
+      e.overload-bools-last = #nil
+      e.overload-compare-last = #nil
+      e.overload-if-begin = #nil
+      e.overload-if-else = #nil
+      e.overload-if-end = #nil
+      e.overload-statement = #nil
+      at-i' = e.at
+      at' = at-i.ptr()
+      if at.def != #undefined {
+         'c1.stdbuf{file-idx '': e.begin-row '': e.begin-col ": Cannot define enum " at.name.id " because it was already defined as "}
+         if at.def == #struct {
+            s' = at.decl.structt.ptr()
+            'c1.stdout{"struct at " s.file '': s.begin-row '': s.begin-col "\n"}
+         } else {
+            s' = at.decl.enumm.ptr()
+            'c1.stdout{"enum at " s.file '': s.begin-row '': s.begin-col "\n"}
+         }
+         'c.exit(#failure)
+      }
+      at.decl.enumm = e-idx
+      at.def = #enum
+      if (e.flags & #real-name) != #0 {
+         e.real-name.rd(r)
+      } else {
+         e.real-name = #nil
+      }
+      if (e.flags & #soa-field) != #0 {
+         e.soa-field-gvar-at.rd(r)
+         e.soa-field-gvar-id.rd(r)
+      }
+   }
+   struct-c' = 'struct(r.n())
+   s-idx-begin' = .struct-c
+   .struct-c += struct-c
+   if .struct-cap <= .struct-c {
+      old-cap' = .struct-cap
+      .struct-cap = 'struct(grow('base(.struct-c)))
+      realloc(.struct-v, 'base(.struct-cap), 'base(old-cap))
+   }
+   loop s-idx' = s-idx-begin; struct-c; s-idx++ {
+      fvar-c' = r.n1()
+      s'struct-data
+      quick-alloc-plus(s, 'fvar-data['usz] * fvar-c)
+      .struct-v[s-idx] = s
+      s.file = file-idx
+      s.fvar-c = fvar-c
+      s.begin-row = r.n()
+      s.begin-col = r.n()
+      s.end-row = r.n()
+      s.end-col = r.n()
+      s.include.rd(r)
+      s.at.rd(r)
+      s.flags.rd(r)
+      at-i' = s.at
+      at' = at-i.ptr()
+      if at.def != #undefined {
+         'c1.stdbuf{file-idx '': s.begin-row '': s.begin-col ": Cannot define struct " at.name.id " because it was already defined as "}
+         if at.def == #enum {
+            e' = at.decl.enumm.ptr()
+            'c1.stdout{"enum at " e.file '': e.begin-row '': e.begin-col ''\n}
+         } else {
+            s2' = at.decl.structt.ptr()
+            'c1.stdout{"struct at " s2.file '': s2.begin-row '': s2.begin-col ''\n}
+         }
+         'c.exit(#failure)
+      }
+      at.decl.structt = s-idx
+      at.def = #struct
+      loop j' = 0; fvar-c; j++ {
+         fvar' = s.fvar-v[j]
+         fvar.decl.rd(r)
+      }
+      if (s.flags & #real-name) != #0 {
+         s.real-name.rd(r)
+      } else {
+         s.real-name = #nil
+      }
+      if (s.flags & #aligned) != #0 {
+         s.aligned = r.n()
+      }
+   }
+   func-c' = 'func(r.n())
+   f-idx-begin' = .func-c
+   .func-c += func-c
+   if .func-cap <= .func-c {
+      old-cap' = .func-cap
+      .func-cap = 'func(grow('base(.func-c)))
+      realloc(.func-v, 'base(.func-cap), 'base(old-cap))
+   }
+   loop f-idx' = f-idx-begin; func-c; f-idx++ {
+      farg-c' = r.n1()
+      f'decl-func
+      quick-alloc-plus(f, 'farg['usz] * farg-c)
+      .func-v[f-idx] = f
+      f.farg-c = farg-c
+      f.file = file-idx
+      f.begin-row = r.n()
+      f.begin-col = r.n()
+      f.end-row = r.n()
+      f.end-col = r.n()
+      f.include.rd(r)
+      f.at.rd(r)
+      f.angle = r.n1() != 0
+      f.decl.rd(r)
+      f.lvar-c = #0
+      .ctx-func = f
+      .ctx-func-id = f-idx
+      loop j' = 0; farg-c; j++ {
+         farg' = f.farg-v[j]
+         farg.rd(r)
+      }
+      this-idx' = 'i8(r.n1())
+      f.this-idx = this-idx
+      if this-idx != -1 {
+         f.this-group = r.n1()
+      }
+      group-c' = r.n1()
+      f.group-c = group-c
+      loop i' = 0; group-c; i++ {
+         f.group-v[i] = r.n1()
+      }
+      f.flags.rd(r)
+      if (f.flags & #real-name) != #0 {
+         f.real-name.rd(r)
+      } else {
+         f.real-name = #nil
+      }
+      if (f.flags & #meta-method) != #0 {
+         f.meta-method-prefix1.rd(r)
+         f.meta-method-prefix2.rd(r)
+         f.meta-method-end1.rd(r)
+      }
+      if (f.flags & #case) != #0 {
+         f.cas.rd(r)
+      }
+      if (f.flags & #decl) != #0 {
+         len' = r.n()
+         f.decl-len = len
+         f.decl-str = quick-alloc(len + 1)
+         'c.memcpy(f.decl-str, r.ref, len)
+         f.decl-str[len] = 0
+         r.pos += len
+      }
+      f.overload = 'overload(r.n1())
+      bind-function(f-idx)
+   }
+   'func.rd(func-main?, r)
+   if func-main != #nil {
+      func-main += f-idx-begin
+      if .func-main != #nil {
+         first' = .func-main.ptr()
+         second' = func-main.ptr()
+         'c1.stdout{"There are more than one function with @main attribute, first is " first.file '': first.begin-row '': first.begin-col " and second is " file-idx '': second.begin-row '': second.begin-col ''\n}
+         'c.exit(#failure)
+      }
+      .func-main = func-main
+   }
+   loop f-idx' = f-idx-begin; func-c; f-idx++ {
+      f' = .func-v[f-idx]
+      if (f.flags & #has-body) == #0 { continue }
+      size' = r.n4()
+      f.body-file-pos = r.pos - r-begin.pos
+      r.pos += size
+   }
+   loop r.n() {
+      'include.rd(path?, r)
+      require2' = r.b()
+      import(path, require2 && require, file-idx)
+   }
+   template-code-idx-begin' = .template-code-c
+   template-code-c' = 'template-code(r.n())
+   .template-code-c += template-code-c
+   if .template-code-cap <= .template-code-c {
+      old-cap' = .template-code-cap
+      .template-code-cap = 'template-code(grow('base(.template-code-c)))
+      realloc(.template-code-v, 'base(.template-code-cap), 'base(old-cap))
+   }
+   loop i' = template-code-idx-begin; template-code-c; i++ {
+      td' = .template-code-v[i]
+      td.name.rd(r)
+      td.row = r.n()
+      td.line-c = r.n()
+      td.no-cache = r.b()
+      td.js = r.b()
+      td.with-reflection = r.b()
+      td.code-len = r.n()
+      td.code-crc32c = r.n4()
+      td.code = r.p1
+      r.pos += td.code-len
+      td.at.rd(r)
+      td.file = file-idx
+      register-template(i)
+   }
+   loop r.n() {
+      ti'template-inst-data. = ?
+      ti.name.rd(r)
+      ti.row = r.n()
+      ti.col = r.n()
+      ti.arg-len = r.n()
+      ti.arg-crc32c = r.n4()
+      ti.arg = r.char
+      r.pos += ti.arg-len
+      ti.at.rd(r)
+      ti.file = file-idx
+      ti.require = require
+      template-inst(ti)
+   }
+}
+process-first'func
+process-last'func
+func-in-process'u8[]
+include-is-outputted'u8[]
+include-outputted-c'i32
+include-outputted-v'include[]
+cvar-is-outputted'u8[]
+cvar-outputted-c'i32
+cvar-outputted-v'cvar[]
+gvar-is-outputted'u8[]
+gvar-outputted-c'i32
+gvar-outputted-v'gvar[]
+enum-is-outputted'u8[]
+enum-outputted-c'i32
+enum-outputted-v'enum[]
+struct-is-outputted'u8[]
+struct-outputted-c'i32
+struct-outputted-v'struct[]
+// Set only for nested native template compilations.
+emit-cm1'bool
+id-add'id
+id-sub'id
+id-mul'id
+id-div'id
+id-eq'id
+id-ne'id
+id-gt'id
+id-ge'id
+id-lt'id
+id-le'id
+id-and'id
+id-or'id
+
 // A compilation unit receives validated options, owns no files, and returns
 // its C buffer to the caller. The host supplies imports and template results.
 define-v'char[][]
@@ -33,10 +539,29 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
    if keyword-for-gvar != null {
       keyword-for-gvar-len = 'c.strlen(keyword-for-gvar)
    }
-   // @initialize
+   .include-map.paths = true
+   .func-main = #nil
+
+   loop type' = 'basic-type-id(0); 'basic-type-id#count; type++ {
+      at-idx' = .at-c++
+      if .at-cap <= .at-c {
+         old-cap' = .at-cap
+         .at-cap = 'at(grow('base(.at-c)))
+         realloc(.at-v, 'base(.at-cap), 'base(old-cap))
+      }
+      at' = .at-v[at-idx]
+      at.init(#basic, #root, 'id(type))
+   }
+
    loop i' = 0; input-file-c; i++ {
       path' = input-file-v[i]
-      inc' = include-add('c.strlen(path), path)
+      size' = 'c.strlen(path)
+      if size > 255 {
+         location(path, 1, 1)
+         'c1.stdout{"CP1 source path exceeds 255 bytes\n"}
+         return 1
+      }
+      inc' = include-add(size, path)
       if !inc.validate(err?) {
          location(path, 1, 1)
          err.print(inc)
@@ -44,7 +569,776 @@ compile-unit(input-file-v'char[][], input-file-c'u16, definitions'char[][], coun
       }
       import(inc, true, #nil)
    }
-   // @analyze-and-emit
+   resolve-inputs()
+
+   loop f-idx' = 'func(0); .func-c; f-idx++ {
+      f' = f-idx.ptr()
+      if f.this-idx != -1 {
+         at' = f.at.ptr()
+         if at.type == #struct-enum {
+            if at.decl.enumm == #nil {
+               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on " at.name.id " which is not defined\n"}
+               'c.exit(#failure)
+            }
+            if at.def == #struct {
+               t' = at.decl.structt.ptr()
+               t-method-idx' = t.method-c++
+               if t.method-cap <= t.method-c {
+                  old-cap' = t.method-cap
+                  grow(t.method-cap, t.method-c)
+                  realloc(t.method-v, t.method-cap, old-cap)
+               }
+               t.method-v[t-method-idx] = f-idx
+            } elif at.def == #enum {
+               t' = at.decl.enumm.ptr()
+               t-method-idx' = t.method-c++
+               if t.method-cap <= t.method-c {
+                  old-cap' = t.method-cap
+                  grow(t.method-cap, t.method-c)
+                  realloc(t.method-v, t.method-cap, old-cap)
+               }
+               t.method-v[t-method-idx] = f-idx
+            } else {
+               'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on " at.name.id " which is not a struct or enum\n"}
+               'c.exit(#failure)
+            }
+         } elif at.type == #basic {
+            t' = .basic-type[at.name.basic]
+            t-method-idx' = t.method-c++
+            if t.method-cap <= t.method-c {
+               old-cap' = t.method-cap
+               grow(t.method-cap, t.method-c)
+               realloc(t.method-v, t.method-cap, old-cap)
+            }
+            t.method-v[t-method-idx] = f-idx
+         } else {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": function using 'this' was declared on a type that's not a struct or enum\n"}
+            'c.exit(#failure)
+         }
+      }
+   }
+
+   if .func-main != #nil {
+      f' = .func-main.ptr()
+      f.real-name = id-add(4, "main")
+      f.flags |= #real-name
+   }
+
+   .id-add = id-add(3, "add")
+   .id-sub = id-add(3, "sub")
+   .id-mul = id-add(3, "mul")
+   .id-div = id-add(3, "div")
+   .id-eq = id-add(2, "eq")
+   .id-ne = id-add(2, "ne")
+   .id-gt = id-add(2, "gt")
+   .id-ge = id-add(2, "ge")
+   .id-lt = id-add(2, "lt")
+   .id-le = id-add(2, "le")
+   .id-and = id-add(3, "and")
+   .id-or = id-add(2, "or")
+
+   if true {
+      func-c8' = ('base(.func-c) + 7) >> 3
+      quick-alloc-arr(.func-in-process, func-c8)
+      quick-alloc-arr(.func-head-outputted-v, 'base(.func-c))
+      quick-alloc-arr(.func-body-outputted-v, 'base(.func-c))
+   }
+   if true {
+      include-c8' = (.include-c + 7) >> 3
+      quick-alloc-arr(.include-is-outputted, include-c8)
+      quick-alloc-arr(.include-outputted-v, .include-c)
+   }
+   if true {
+      cvar-c8' = ('base(.cvar-c) + 7) >> 3
+      quick-alloc-arr(.cvar-is-outputted, cvar-c8)
+      quick-alloc-arr(.cvar-outputted-v, 'base(.cvar-c))
+   }
+   if true {
+      gvar-c8' = ('base(.gvar-c) + 7) >> 3
+      quick-alloc-arr(.gvar-is-outputted, gvar-c8)
+      quick-alloc-arr(.gvar-outputted-v, 'base(.gvar-c))
+   }
+   if true {
+      enum-c8' = ('base(.enum-c) + 7) >> 3
+      quick-alloc-arr(.enum-is-outputted, enum-c8)
+      quick-alloc-arr(.enum-outputted-v, 'base(.enum-c))
+   }
+   if true {
+      struct-c8' = ('base(.struct-c) + 7) >> 3
+      quick-alloc-arr(.struct-is-outputted, struct-c8)
+      quick-alloc-arr(.struct-outputted-v, 'base(.struct-c))
+   }
+
+   // process the main function
+   .process-first = #nil
+   .process-last = #nil
+
+   loop f-idx' = 'func(0); .func-c; f-idx++ {
+      f' = f-idx.ptr()
+      if f.overload == #get {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-get is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 1) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-get must have exactly 1 argument only\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         if f.decl.type != f.at {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-get must have a return type same as the namespace where it was declared\n"}
+            'c.exit(#failure)
+         }
+         e' = at.decl.enumm.ptr()
+         f.list1-prev = e.overload-get-last
+         e.overload-get-last = f-idx
+      } elif f.overload == #set {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-set is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx != 0 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-set must have 'this' as the first argument\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 4) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-set must have exactly 3 arguments only\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         f.list1-prev = e.overload-set-last
+         e.overload-set-last = f-idx
+      } elif f.overload == #math {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-math is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx != 0 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-math must have 'this' as the first argument\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 3) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-math must have exactly 2 arguments only\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         f.list1-prev = e.overload-math-last
+         e.overload-math-last = f-idx
+      } elif f.overload == #bools {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-bools is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx != 0 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-bools must have 'this' as the first argument\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 3) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-bools must have exactly 2 arguments only\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         f.list1-prev = e.overload-bools-last
+         e.overload-bools-last = f-idx
+      } elif f.overload == #compare {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-compare is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx != 0 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-compare must have 'this' as the first argument\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 3) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-compare must have exactly 2 arguments only\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         f.list1-prev = e.overload-compare-last
+         e.overload-compare-last = f-idx
+      } elif f.overload == #if-begin {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-begin is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx != 0 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-begin must have 'this' as the first argument\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 2) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-begin must have exactly 1 argument\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         if e.overload-if-begin != #nil {
+            f2' = e.overload-if-begin.ptr()
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-begin because there's already a function with @overload-if-begin at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c.exit(#failure)
+         }
+         e.overload-if-begin = f-idx
+      } elif f.overload == #if-else {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-else is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 1) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-else must have exactly 1 argument\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         if e.overload-if-else != #nil {
+            f2' = e.overload-if-else.ptr()
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-else because there's already a function with @overload-if-else at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c.exit(#failure)
+         }
+         e.overload-if-else = f-idx
+      } elif f.overload == #if-end {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-if-end is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 0) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-if-end must have no arguments\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         if e.overload-if-end != #nil {
+            f2' = e.overload-if-end.ptr()
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-if-end because there's already a function with @overload-if-end at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c.exit(#failure)
+         }
+         e.overload-if-end = f-idx
+      } elif f.overload == #statement {
+         at' = f.at.ptr()
+         if at.def != #enum {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement is only applicable to enum types\n"}
+            'c.exit(#failure)
+         }
+         if f.this-idx == -1 {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": @overload-statement is only applicable to methods\n"}
+            'c.exit(#failure)
+         }
+         if (f.farg-c != 1) || (f.group-c != 1) {
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": functions with @overload-statement must have no arguments\n"}
+            'c.exit(#failure)
+         }
+         if !f-idx.process-later() { return -1 }
+         e' = at.decl.enumm.ptr()
+         if e.overload-statement != #nil {
+            f2' = e.overload-statement.ptr()
+            'c1.stdout{f.file '': f.begin-row '': f.begin-col ": cannot activate @overload-statement because there's already a function with @overload-statement at " f2.file '': f2.begin-row '': f2.begin-col "\n"}
+            'c.exit(#failure)
+         }
+         e.overload-statement = f-idx
+      }
+   }
+   if process-all {
+      loop f-i' = 'func(0); .func-c; f-i++ {
+         f' = f-i.ptr()
+         if !f-i.process-later() {
+            'c.exit(#failure)
+         }
+      }
+   } else {
+      if .func-main != #nil {
+         if !.func-main.process-later() {
+            'c.exit(#failure)
+         }
+      }
+
+      loop f-i' = 'func(0); .func-c; f-i++ {
+         f' = f-i.ptr()
+         if (f.flags & #process) != #0 {
+            if !f-i.process-later() {
+               'c.exit(#failure)
+            }
+         }
+      }
+   }
+
+   loop .process-first != #nil {
+      f-i' = .process-first
+      .process-first = #nil
+      .process-last = #nil
+      loop {
+         if !f-i.process-now() { return -1 }
+         f' = f-i.ptr()
+         f-i = f.process-next
+         if f-i == #nil { break }
+      }
+   }
+
+   loop i' = 0; .func-head-outputted-c; i++ {
+      f-idx' = .func-head-outputted-v[i]
+      f' = f-idx.ptr()
+      if (f.flags & #no-decl) != #0 { continue }
+      if (f.flags & #decl) != #0 {
+         continue
+      }
+      .ctx-func = f
+      loop l' = 'lvar(0); f.lvar-c; l++ {
+         if !l.process() {
+            'c.exit(#failure)
+         }
+      }
+   }
+
+   .output-cap = 8192
+   'c.malloc-arr(.output-data, .output-cap)
+   if watermark {
+      output{"// Generated by Cp1\n"}
+   }
+   loop i' = 0; .cvar-outputted-c; i++ {
+      c-i' = .cvar-outputted-v[i]
+      c' = c-i.ptr()
+      if c.include != #nil {
+         c.include.output()
+      }
+   }
+   loop i' = 0; .enum-outputted-c; i++ {
+      e-i' = .enum-outputted-v[i]
+      e' = e-i.ptr()
+      if e.include != #nil {
+         e.include.output()
+      }
+   }
+   loop i' = 0; .struct-outputted-c; i++ {
+      s-i' = .struct-outputted-v[i]
+      s' = s-i.ptr()
+      if s.include != #nil {
+         s.include.output()
+      }
+   }
+   loop i' = 0; .gvar-outputted-c; i++ {
+      g-i' = .gvar-outputted-v[i]
+      g' = g-i.ptr()
+      if g.include != #nil {
+         g.include.output()
+      }
+   }
+   loop i' = 0; .func-head-outputted-c; i++ {
+      f-idx' = .func-head-outputted-v[i]
+      f' = f-idx.ptr()
+      row' = f.begin-row
+      col' = f.begin-col
+      if f.decl.type != #nil {
+         f.decl.type.output(f.file, row, col)
+      }
+      loop j' = 0; f.farg-c; j++ {
+         f.farg-v[j].decl.type.output(f.file, row, col)
+      }
+      if f.include != #nil {
+         f.include.output()
+      }
+      if (f.flags & #cp1-name) != #0 {
+         at' = f.at.ptr()
+         loop j' = 0, v' = at.cvar-v; at.cvar-c; j++ {
+            cvar' = v[j]
+            if (cvar.ptr().flags & #as-enum) != #0 {
+               cvar.process()
+            }
+         }
+      }
+   }
+   if .emit-cm1 {
+      // CM1 knows the fixed-width types, size_t and bool intrinsically.
+      // Supply the remaining macros without opening external headers.
+      output{"#define true 1\n#define false 0\n#define NULL 0\n"}
+   } else {
+      output{"#include <stdint.h>\n#include <stdbool.h>\n"}
+      output{"#include <stddef.h>\n"}
+   }
+   loop i' = 0; .include-outputted-c; i++ {
+      inc' = .include-outputted-v[i]
+      if inc.str()[0] == ''[ {
+         str'char[] = &inc.str()[1]
+         output{str, inc.len() - 2}
+      } else {
+         output{"#include " inc ''\n}
+      }
+   }
+   loop i' = 0; .cvar-outputted-c; i++ {
+      c-i' = .cvar-outputted-v[i]
+      c' = c-i.ptr()
+      if (c.decl.flags & #no-decl) != #0 {
+         continue
+      }
+      output{"#define "}
+      c-i.write()
+      output{'' }
+      if (c.flags & #set-expr) != #0 {
+         output{''(}
+         c.expr-set.write()
+         output{'')}
+      } elif c.last-cvar != #nil {
+         if (c.last-cvar.ptr().flags & #dont-count) != #0 {
+            c.last-cvar.write()
+         } else {
+            plus' = 1
+            loop {
+               c2' = c.last-cvar.ptr()
+               if (c2.decl.flags & #no-decl) != #0 {
+                  break
+               }
+               if (c2.flags & #set-expr) != #0 {
+                  break
+               }
+               if c2.last-cvar != #nil {
+                  if (c2.last-cvar.ptr().flags & #dont-count) != #0 {
+                     c = c2
+                     continue
+                  }
+               } else {
+                  break
+               }
+               plus++
+               c = c2
+            }
+            output{''(}
+            c.last-cvar.write()
+            output{" + " plus '')}
+         }
+      } else {
+         output{''0}
+      }
+      output{''\n}
+   }
+   loop i' = 0; .enum-outputted-c; i++ {
+      e-i' = .enum-outputted-v[i]
+      e' = e-i.ptr()
+      if (e.flags & #no-decl) != #0 {
+         continue
+      }
+      output{"typedef "}
+      e.base-type.write()
+      output{'' }
+      e.at.write()
+      output{";\n"}
+   }
+   loop i' = 0; .struct-outputted-c; i++ {
+      s-i' = .struct-outputted-v[i]
+      s' = s-i.ptr()
+      if (s.flags & #union) != #0 {
+         output{"union "}
+      } else {
+         output{"struct "}
+      }
+      s.at.write-space()
+      if (s.flags & #union) != #0 {
+         output{";\nunion "}
+      } else {
+         output{";\nstruct "}
+      }
+      s.at.write-space()
+      if s.fvar-c == 0 {
+         output{" {\nchar unused;\n}"}
+      } else {
+         output{" {\n"}
+         loop j' = 0; s.fvar-c; j++ {
+            fvar' = s.fvar-v[j]
+            fvar.decl.write-type-fvar()
+            output{";\n"}
+         }
+         output{"}"}
+      }
+      if (s.flags & #aligned) != #0 {
+         output{" __attribute__((aligned(" s.aligned ")))"}
+      }
+      output{";\n"}
+   }
+   loop i' = 0; .gvar-outputted-c; i++ {
+      g-i' = .gvar-outputted-v[i]
+      g' = g-i.ptr()
+      if (g.decl.flags & #no-decl) != #0 { continue }
+      if keyword-for-gvar != null {
+         output{keyword-for-gvar, keyword-for-gvar-len '' }
+      }
+      if (g.decl.flags & #extern) != #0 {
+         output{"extern "}
+      }
+      g.decl.write-type-gvar(g.at)
+      output{";\n"}
+   }
+   loop i' = 0; .func-head-outputted-c; i++ {
+      f-idx' = .func-head-outputted-v[i]
+      f' = f-idx.ptr()
+      if (f.flags & #no-decl) != #0 { continue }
+      if (f.flags & #decl) != #0 {
+         if (&&, f.decl-str[0] == ''#, f.decl-str[1] == '' ) {
+            output{"#define "}
+            f.write()
+            output{''(}
+            loop j' = 0; f.farg-c; j++ {
+               if j != 0 {
+                  output{", "}
+               }
+               output{f.farg-v[j].decl.name}
+            }
+            output{") "}
+            r'rdr. = ?
+            r.ref = f.decl-str
+            r.pos += 2
+            output{r.char, f.decl-len - 2}
+         } else {
+            output{f.decl-str, f.decl-len}
+         }
+         output{''\n}
+         continue
+      }
+      .ctx-func = f
+      if (f.flags & #inline) != #0 {
+         output{"static inline "}
+      }
+      if f.decl.type == #nil {
+         output{"void"}
+      } else {
+         f.decl.type.write-type-info(f.decl.type-info, 0)
+      }
+      output{'' }
+      f.write()
+      output{''(}
+      loop j' = 0; f.farg-c; j++ {
+         if j != 0 {
+            output{", "}
+         }
+         f.farg-v[j].decl.write-lvar-type('lvar(j))
+      }
+      if (f.flags & #cp1-name) != #0 {
+         if comment-for-func != null {
+            output{") { // " comment-for-func, comment-for-func-len "\nswitch(_Le_0) {\n"}
+         } else {
+            output{") {\nswitch(_Le_0) {\n"}
+         }
+         at' = f.at.ptr()
+         loop j' = 0, v' = at.cvar-v; at.cvar-c; j++ {
+            cvar-i' = v[j]
+            cvar' = cvar-i.ptr()
+            if (cvar.flags & #as-enum) == #0 { continue }
+            if (cvar.flags & #no-name) != #0 { continue }
+            output{"case "}
+            cvar-i.write()
+            output{": return \"" cvar.decl.name "\";\n"}
+         }
+         if comment-for-func != null {
+            output{"}\nreturn \"(ERROR)\";\n} // " comment-for-func, comment-for-func-len ''\n}
+         } else {
+            output{"}\nreturn \"(ERROR)\";\n}\n"}
+         }
+      } else {
+         output{");\n"}
+      }
+   }
+   loop i' = 0; .func-body-outputted-c; i++ {
+      f-idx' = .func-body-outputted-v[i]
+      f' = f-idx.ptr()
+      .ctx-func = f
+      .nest-id = 0
+      if (f.flags & #inline) != #0 {
+         output{"static inline "}
+      }
+      if f.decl.type == #nil {
+         output{"void"}
+      } else {
+         f.decl.type.write-type-info(f.decl.type-info, 0)
+      }
+      output{'' }
+      f.write()
+      output{''(}
+      loop j' = 0; f.farg-c; j++ {
+         if j != 0 {
+            output{", "}
+         }
+         f.farg-v[j].decl.write-lvar-type('lvar(j))
+      }
+      if comment-for-func != null {
+         output{") { // " comment-for-func, comment-for-func-len ''\n}
+      } else {
+         output{") {\n"}
+      }
+      if .debug-func-prefix != null {
+         file' = f.file
+         file-path' = file.path()
+         file-path-len' = file.path-len()
+         row' = f.begin-row
+         output{.debug-func-prefix "_begin(\"" file-path, file-path-len "\", " file-path-len ", 0x" file.ptr().crc32c, #hex ", " row ");\n"}
+      }
+      f.stmt-space.write()
+      if .debug-func-prefix != null {
+         output{.debug-func-prefix "_end();\n"}
+      }
+      if comment-for-func != null {
+         output{"} // " comment-for-func, comment-for-func-len ''\n}
+      } else {
+         output{"}\n"}
+      }
+   }
    compiled(.output-data, .output-len)
    return 0
+}
+using 'func {
+   process-later(f-idx'this)'bool {
+      num' = 'u32(f-idx)
+      n3' = num >> 3
+      n17' = 1 << (num & 7)
+      if (.func-in-process[n3] & n17) != 0 { return true }
+      .func-in-process[n3] |= n17
+      f' = f-idx.ptr()
+      old-ctx-func' = .ctx-func
+      .ctx-func = f
+      f-at' = f.at
+      f-file' = f.file
+      f-row' = f.begin-row
+      f-col' = f.begin-col
+      loop j' = 0; f.farg-c; j++ {
+         if !f.farg-v[j].decl.process(f-file, f.farg-v[j].row, f.farg-v[j].col, f-at) {
+            return false
+         }
+      }
+      if f.decl.type != #nil {
+         f.decl.type = at-validate(f.decl.type, f-at, f-file, f-row, f-col)
+         if f.decl.type == #nil {
+            return false
+         }
+         at' = f.decl.type.ptr()
+         if (&&, at.type != #basic, at.decl.structt == #nil) {
+            'c1.stdout{f-file '': f-row '': f-col ": Error, the type '" at.name.id "' used as return type for function '" f.decl.name "' was not defined\n"}
+            'c.exit(#failure)
+         }
+         f.decl.type.finalize(f.decl.type-info, f-row, f-col)
+      }
+      .func-head-outputted-v[.func-head-outputted-c++] = f-idx
+      if (f.flags & #has-body) != #0 {
+         f.process-next = #nil
+         if .process-first == #nil {
+            .process-first = f-idx
+            .process-last = f-idx
+         } else {
+            f-last' = .process-last.ptr()
+            f-last.process-next = f-idx
+            .process-last = f-idx
+         }
+      }
+      if (f.flags & #meta-method) != #0 {
+         prefix' = f.meta-method-prefix1
+         prefix-str' = prefix.str()
+         prefix-len' = prefix.len()
+         end' = f.meta-method-end1
+         end-str' = end.str()
+         end-len' = end.len()
+         name'char[]
+         'c.malloc-arr(name, prefix-len + 1 + 3 + 1)
+         'c.memcpy(name, prefix-str, prefix-len)
+         name[prefix-len] = ''-
+         'c.memcpy(&name[prefix-len + 1], "arr", 3 + 1)
+         f.meta-method-arr1 = id-add(prefix-len + 1 + 3, name)
+         'c.malloc-arr(name, prefix-len + 1 + 4 + 1)
+         'c.memcpy(name, prefix-str, prefix-len)
+         name[prefix-len] = ''-
+         'c.memcpy(&name[prefix-len + 1], "cstr", 4 + 1)
+         f.meta-method-cstr1 = id-add(prefix-len + 1 + 4, name)
+         'c.malloc-arr(name, prefix-len + 1 + end-len + 1)
+         'c.memcpy(name, prefix-str, prefix-len)
+         name[prefix-len] = ''-
+         'c.memcpy(&name[prefix-len + 1], end-str, end-len + 1)
+         f.meta-method-end1 = id-add(prefix-len + 1 + end-len, name)
+         prefix = f.meta-method-prefix2
+         if prefix != #nil {
+            prefix-str = prefix.str()
+            prefix-len = prefix.len()
+            'c.malloc-arr(name, prefix-len + 1 + 3 + 1)
+            'c.memcpy(name, prefix-str, prefix-len)
+            name[prefix-len] = ''-
+            'c.memcpy(&name[prefix-len + 1], "arr", 3 + 1)
+            f.meta-method-arr2 = id-add(prefix-len + 1 + 3, name)
+            'c.malloc-arr(name, prefix-len + 1 + 4 + 1)
+            'c.memcpy(name, prefix-str, prefix-len)
+            name[prefix-len] = ''-
+            'c.memcpy(&name[prefix-len + 1], "cstr", 4 + 1)
+            f.meta-method-cstr2 = id-add(prefix-len + 1 + 4, name)
+            'c.malloc-arr(name, prefix-len + 1 + end-len + 1)
+            'c.memcpy(name, prefix-str, prefix-len)
+            name[prefix-len] = ''-
+            'c.memcpy(&name[prefix-len + 1], end-str, end-len + 1)
+            f.meta-method-end2 = id-add(prefix-len + 1 + end-len, name)
+         }
+      }
+      .ctx-func = old-ctx-func
+      return true
+   }
+   process-now(f-idx'this)'bool {
+      f' = f-idx.ptr()
+      .ctx-func = f
+
+      r'rdr.
+      file' = f.file.ptr()
+      r.ref = file.data
+      .id-table = file.id-table
+      .at-table = file.at-table
+      .cvar-table = file.cvar-table
+      r.pos += f.body-file-pos
+      //    // add a stmt lvars
+      f.lvars-rd(r)
+      f.stmt-space.rd(r, null)
+      s' = f.stmt-space.stmt-first
+      loop s != null {
+         location(file.path, s.begin-row, s.begin-col)
+         .ctx-begin-row = s.begin-row
+         .ctx-begin-col = s.begin-col
+         .ctx-end-row = s.end-row
+         .ctx-end-col = s.end-col
+         if !s.process() {
+            return false
+         }
+         s = s.stmt-next
+      }
+
+      if (f.flags & #no-body) == #0 {
+         .func-body-outputted-v[.func-body-outputted-c++] = f-idx
+      }
+      return true
+   }
+}
+}
+using 'libcp1 {
+   using 'fmt {
+      f-reserve<id'cp1'file>(fmt'this, f'f-cstr) @inline {
+         ptr' = id.ptr()
+         fmt.f-reserve-cstr(ptr.path, ptr.path-len, f)
+      }
+   }
 }

@@ -1,3 +1,6 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
 // Conversions for arithmetic and calls differ from those for comparison.
 // Check numeric pointer depth here while preserving generic ref comparisons.
 comparable(src'at, src-c'u8, des'at, des-c'u8)'bool {
@@ -6,4 +9,5 @@ comparable(src'at, src-c'u8, des'at, des-c'u8)'bool {
       return src-c == des-c
    }
    return compatible(src, src-c, des, des-c)
+}
 }

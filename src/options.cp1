@@ -1,16 +1,16 @@
 require "LibC/string.cp1"
 'c = 'libc
 using 'engine {
-   cm-build(path'char[], bytecode'bool, names'char[][], count'u32, inc'char[][],
-      inc-c'u8, defs'char[][], def-c'u8) @real-name(gp_cm_build)
+   cm1-build(path'char[], bytecode'bool, names'char[][], count'u32, inc'char[][],
+      inc-c'u8, defs'char[][], def-c'u8) @real-name(gp_cm1_build)
    c-code'span.
    bytecode'span.
    strings'span.
-   cm-c(data'ref, len'usz) @process @real-name(gp_cm_c) {
+   cm1-c(data'ref, len'usz) @process @real-name(gp_cm1_c) {
       .c-code.data = data
       .c-code.len = len
    }
-   cm-bytecode(data'ref, len'usz, extra'ref, size'usz) @process @real-name(gp_cm_bytecode) {
+   cm1-bytecode(data'ref, len'usz, extra'ref, size'usz) @process @real-name(gp_cm1_bytecode) {
       .bytecode.data = data
       .bytecode.len = len
       .strings.data = extra
@@ -18,7 +18,7 @@ using 'engine {
    }
    // Parse configuration before the CM1 frontend starts. Names are views
    // of the workspace buffer, which stays live through bytecode emission.
-   cm-command(n'cint, args'char[][]) {
+   cm1-command(n'cint, args'char[][]) {
       if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
       if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
       cfg'char[] = load(args[1], len?, false)
@@ -64,7 +64,7 @@ using 'engine {
       }
       add-include(directory(true))
       location(args[0], 1, 1)
-      cm-build(args[0], mode, names, count, .includes, .inc-c, defs, dc)
+      cm1-build(args[0], mode, names, count, .includes, .inc-c, defs, dc)
       save(args[2], .c-code.data, .c-code.len)
       publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len)
    }
@@ -134,6 +134,6 @@ using 'engine {
       'c.memset-arr(.jobs, #depth-limit)
       if tool == 0 { cp-command(n, args)
       } elif tool == 1 { parse-to-files(args[0], args[1])
-      } else { cm-command(n, args) }
+      } else { cm1-command(n, args) }
    }
 }

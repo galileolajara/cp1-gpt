@@ -1,0 +1,31 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+struct 'stmt-continue[
+   base'stmt.,
+   nest'u8,
+]
+using 'stmt-space {
+   wr-continue(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
+      s'stmt-continue = stmt
+      w.n1(s.nest)
+   }
+   rd-continue(space'stmt-space, r'rdr) @case.rd() @inline {
+      s'stmt-continue
+      quick-alloc-one(s)
+      s.nest = r.n1()
+      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #continue)
+   }
+}
+using 'stmt {
+   write-continue(stmt'stmt) @case.write() @inline {
+      s'stmt-continue = stmt
+      output{"goto continue_" .nest-stack-id-v[s.nest] ";\n"}
+   }
+   process-continue(stmt'stmt, ok'bool&) @case.process() @inline {
+      s'stmt-continue = stmt
+      ok = true
+   }
+}
+
+}

@@ -1,0 +1,146 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+// The preprocessor terminates its output with a zero byte. Token contents
+// are copied before the next token can reuse the decoding buffer.
+text-buffer'char[]
+text-limit'u32
+template-code-line-c'u32
+text-error(row'u32, col'u32, message'char[]) {
+   update-position(row, col)
+   codec-error(message)
+}
+scan-string(lex'lexer) @process @real-name(cp1_act_scan_string) {
+   if .text-buffer == null { quick-alloc-arr(.text-buffer, .text-limit) }
+   str' = lex.start
+   i' = 1
+   n' = 0
+   loop {
+      c' = str[i++]
+      if c == ''" { break }
+      if (c == 0) || (c == ''\n) { text-error(lex.row, lex.col, "Unterminated string literal") }
+      if c == ''\\ {
+         if str[i] == 0 { text-error(lex.row, lex.col, "Incomplete string escape") }
+         c = char-escape-value(str[i++])
+      }
+      .text-buffer[n++] = c
+   }
+   .string-buf = .text-buffer
+   .string-len = n
+   lex.cursor = &str[i]
+}
+scan-arguments(lex'lexer) @process @real-name(cp1_act_scan_arguments) {
+   text'char[] = &lex.start[1]
+   depth' = 1
+   i' = 0
+   quote'char = 0
+   loop depth != 0 {
+      c' = text[i++]
+      if c == 0 {
+         if quote != 0 { text-error(lex.row, lex.col, "Unterminated quote in template arguments") }
+         text-error(lex.row, lex.col, "Missing closing brace in template arguments")
+      }
+      if quote != 0 {
+         if c == quote {
+            quote = 0
+         } elif c == ''\\ {
+            if text[i] == 0 { text-error(lex.row, lex.col, "Incomplete escape in template arguments") }
+            i++
+         }
+      } elif (||, c == ''", c == 'char(39), c == 'char(96)) {
+         quote = c
+      } elif c == ''{ {
+         depth++
+      } elif c == ''} {
+         depth--
+      }
+   }
+   .string-buf = text
+   .string-len = i - 1
+   lex.cursor = &text[i]
+}
+// Two tag bits distinguish literal text, substitutions, statements and
+// declarations. Store lengths as two bytes even at odd buffer offsets.
+template-line(line'char[], len'u32, tag'u32, js'bool, row'u32) {
+   n' = 'u32(.string-len)
+   pos' = n + 2
+   if (pos > .text-limit) || (len > (.text-limit - pos)) {
+      text-error(row, 1, "Template exceeds the source buffer")
+   }
+   if js && (tag < 2) {
+      loop j' = 0; len; j++ {
+         if line[j] == 'char(96) {
+            if pos >= .text-limit { text-error(row, 1, "Template exceeds the source buffer") }
+            .text-buffer[pos++] = ''\\
+         }
+         if pos >= .text-limit { text-error(row, 1, "Template exceeds the source buffer") }
+         .text-buffer[pos++] = line[j]
+      }
+   } else {
+      'c.memcpy(&.text-buffer[pos], line, len)
+      pos += len
+   }
+   size' = (pos - n) - 2
+   if size >= 0x4000 { text-error(row, 1, "Encoded template line exceeds 16383 bytes") }
+   .text-buffer[n] = 'char(size)
+   .text-buffer[n + 1] = 'char((size >> 8) | tag)
+   .string-len = pos
+}
+scan-block(lex'lexer, js'bool) @process @real-name(cp1_act_scan_block) {
+   if .text-buffer == null { quick-alloc-arr(.text-buffer, .text-limit) }
+   header' = lex.meta-start
+   lex.meta-start = null
+   row' = lex.row
+   indent' = 0
+   loop header > lex.source {
+      header--
+      if header[0] == ''\n { break }
+      if header[0] != ''  { text-error(row, 1, "A meta declaration must start on its own line") }
+      indent++
+   }
+   code' = lex.start
+   if code[1] != ''\n { text-error(row, lex.col, "A meta opening brace must be followed by a newline") }
+   .template-code-line-c = 0
+   .string-buf = .text-buffer
+   .string-len = 0
+   baseline' = -1
+   i' = 2
+   loop {
+      row++
+      line'char[] = &code[i]
+      len' = 0
+      loop line[len] != ''\n {
+         if line[len] == 0 { text-error(lex.row, lex.col, "Missing closing brace for meta declaration") }
+         len++
+      }
+      i += len + 1
+      first' = 0
+      loop line[first] == ''  { first++ }
+      if first == len {
+         template-line(line, 0, 0, js, row)
+      } elif first == indent {
+         c' = line[first]
+         if c == ''} {
+            lex.cursor = &line[first + 1]
+            return
+         }
+         tag' = 0
+         if c == ''# { tag = 0x80 }
+         if c == ''^ { tag = 0xc0 }
+         if c == ''$ { tag = 0x40 }
+         if (tag == 0) || (line[first + 1] != '' ) {
+            text-error(row, first + 1, "Expected an indented line or a template directive")
+         }
+         // Directive text includes its newline.
+         template-line(&line[first + 2], (len - first) - 1, tag, js, row)
+      } else {
+         if baseline == -1 { baseline = first }
+         if (first < indent) || (first < baseline) {
+            text-error(row, first + 1, "Template line is indented too little")
+         }
+         template-line(&line[baseline], len - baseline, 0, js, row)
+      }
+      .template-code-line-c++
+   }
+}
+}

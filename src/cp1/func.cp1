@@ -1,0 +1,142 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+enum 'func[#nil = -1, #0, #1]'i32 {
+   wr(f'this, w'wtr) @inline {
+      w.n('base(f) + 1)
+   }
+   rd(f'this&, r'rdr) @inline {
+      f = 'func(r.n() - 1)
+   }
+   ptr(f'this)'decl-func @inline {
+      return .func-v[f]
+   }
+}
+enum 'func-flags[
+   #0,
+   #has-body = 1,
+   #inline = 2,
+   #process = 4,
+   #var-args = 8,
+   #no-decl = 16,
+   #no-body = 32,
+   #real-name = 64,
+   #case = 128,
+   #cp1-name = 256,
+   #decl = 512,
+   #meta-method = 1024,
+   ]'u32 {
+   wr(e'this, w'wtr) @inline {
+      w.n('base(e))
+   }
+   rd(e'this&, r'rdr) @inline {
+      e = 'func-flags(r.n())
+   }
+}
+enum 'func-flags2[
+   #0,
+   #main = 1,
+]'u32
+using 'decl-func {
+   write(f'this) {
+      if (f.flags & #real-name) != #0 {
+         output{f.real-name}
+      } else {
+         f.at.write-space()
+         output{"_F" f.decl.name.c-name()}
+         if f.angle {
+            loop i' = 0; f.group-v[0]; i++ {
+               type' = f.farg-v[i].decl.type.ptr()
+               if type.type == #basic {
+                  output{"_T" type.name.basic.cp1-name()}
+               } else {
+                  output{"_T" type.name.id.c-name()}
+               }
+            }
+         }
+         loop i' = 0; f.group-c; i++ {
+            output{''_ 'u32(f.group-v[i])}
+         }
+      }
+   }
+   lvars-rd(f'this, r'rdr) {
+      lvar-c' = 'lvar(r.n())
+      f.lvar-c = lvar-c
+      quick-alloc-arr(f.lvar-v, 'base(lvar-c))
+      loop i' = 0; f.lvar-c; i++ {
+         l' = f.lvar-v[i]
+         l.row = r.n()
+         l.col = r.n()
+         l.decl.rd(r)
+         l.flags.rd(r)
+      }
+   }
+   lvars-wr(f'this, w'wtr, header'bool) {
+      w.n('base(f.lvar-c))
+      loop i' = 0; f.lvar-c; i++ {
+         l' = f.lvar-v[i]
+         w.n(l.row)
+         w.n(l.col)
+         l.decl.wr(w, header)
+         l.flags.wr(w)
+      }
+   }
+}
+struct 'farg[
+   row'u32,
+   col'u32,
+   decl'decl-var-data.,
+   ] {
+   rd(f'this, r'rdr) {
+      f.row = r.n()
+      f.col = r.n()
+      f.decl.rd(r)
+   }
+   wr(f'this, w'wtr, header'bool) {
+      w.n(f.row)
+      w.n(f.col)
+      f.decl.wr(w, header)
+   }
+   copy-from(f'this, src'farg) {
+      f.row = src.row
+      f.col = src.col
+      f.decl.copy-from(src.decl)
+   }
+}
+func-c'func
+func-cap'func
+func-v'decl-func[]
+decl-func-name'id
+decl-func-row'u32
+decl-func-col'u32
+decl-func-overload'overload
+decl-func-flags'func-flags
+decl-func-flags2'func-flags2
+decl-func-real-name'id
+decl-func-decl-str'char[]
+decl-func-decl-len'i32
+decl-func-case'id
+// #cp1-farg-limit = 1024
+decl-farg-v'farg.[]
+decl-farg-group-c'i8
+decl-farg-group-v'i8[#expr-carg-group-limit]
+decl-farg-c'i32
+decl-farg-cap'i32
+decl-func-this-idx'i8
+decl-func-this-group'i8
+decl-func-space'stmt-space
+decl-func-ctx-space'stmt-space
+decl-func-meta-method-prefix1'id
+decl-func-meta-method-prefix2'id
+decl-func-meta-method-end'id
+#expr-call-nest-limit'i32 = 8
+#expr-carg-group-limit'i32 = 256
+expr-call-c'i8
+#cp1-carg-limit'i32 = 64
+expr-call-carg-c'u8[#expr-call-nest-limit]
+expr-call-carg-v'expr-i[#expr-call-nest-limit][#cp1-carg-limit]
+expr-call-cgrp-c'u8[#expr-call-nest-limit]
+expr-call-cgrp-v'u8[#expr-call-nest-limit][#expr-carg-group-limit]
+id-blank'id
+
+}

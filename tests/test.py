@@ -1,5 +1,6 @@
 """Exercise both APIs and standalones with no helper executables on PATH."""
 from pathlib import Path
+import hashlib
 import os
 import shlex
 import shutil
@@ -9,13 +10,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT/'tests'
-PARENT = ROOT.parent
+FIXTURES = HERE/'fixtures'
 BIN = ROOT/'bin'
 CC = shlex.split(os.environ.get('CC', 'cc')) + shlex.split(os.environ.get('CFLAGS', ''))
 
 
 def many_templates(count):
-    pair = (PARENT/'tests/reuse/pair.cp1.in').read_text()
+    pair = (FIXTURES/'pair.cp1.in').read_text()
     source = ''.join(pair.replace('@N@', str(i)) for i in range(count))
     checks = ''.join(f'   if set-{i}-ok() != {i} {{ return 1 }}\n'
                      f'   if check-{i}() != {i+10} {{ return 2 }}\n' for i in range(count))
@@ -33,6 +34,7 @@ class Programs(unittest.TestCase):
         (self.work/'subdir').mkdir()
         (self.work/'twice.c').write_text('int twice(int v) { return v*2; }\n')
         (self.work/'twice.cfg').write_text('CM1\ntwice\n')
+        (self.work/'invalid.c').write_text('int twice(int v) {\n int a[1/0]; return v; }\n')
         (self.work/'broken.c').write_text('int twice(int v) {\n   return v + ;\n}\n')
 
     def invoke(self, *args, status=0, helpers=False):
@@ -62,17 +64,15 @@ class Programs(unittest.TestCase):
                 self.compile(source.name, output=source.stem+'.c')
 
     def test_parser_images(self):
-        # The reference executable is optional on a cold checkout.
-        original = PARENT/'bin/cp1-parse'
+        # Compare both formats with known compatible parser output.
+        images = {name: digest for digest, name in
+                  (line.split() for line in (HERE/'images.sha256').read_text().splitlines())}
         for source in sorted((HERE/'cases').glob('*.cp1')):
             with self.subTest(name=source.stem):
                 self.invoke(BIN/'cp1-parse', source.name, 'new.cp1-h')
-                self.invoke(original if original.exists() else BIN/'cp1-parse',
-                            source.name, 'ref.cp1-b')
-                for suffix in ('.cp1-b', '.cp1-h'):
-                    data = (self.work/('new'+suffix)).read_bytes()
-                    self.assertTrue(data)
-                    self.assertEqual(data, (self.work/('ref'+suffix)).read_bytes())
+                for kind in ('b', 'h'):
+                    data = (self.work/('new.cp1-'+kind)).read_bytes()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), images[source.name+'-'+kind])
         (self.work/'empty.cp1').write_bytes(b'')
         self.invoke(BIN/'cp1-parse', 'empty.cp1', 'empty.cp1-b')
         (self.work/'nul.cp1').write_bytes(b'// ok\nmain()\0')
@@ -81,7 +81,7 @@ class Programs(unittest.TestCase):
     def test_diagnostics_preserve_output(self):
         expected = {'division': ('1:', 'Division by zero'), 'js-exit': ('1:', 'std.exit(0)'),
                     'syntax': ('2:11', 'syntax error'), 'unknown': ('2:', 'no-such-function'),
-                    'type-error': ('3:', 'Type mismatch'), 'cm-error': ('1:', 'missing_symbol'),
+                    'type-error': ('3:', 'Type mismatch'), 'cm1-error': ('1:', 'missing_symbol'),
                     'js-error': ('1:', 'intentional JS failure'), 'native-error': ('1:', 'missing-helper')}
         dest = self.work/'keep.c'
         dest.write_text('previous output')
@@ -133,7 +133,7 @@ class Programs(unittest.TestCase):
 
     def test_reuse_utility(self):
         pairs = ['templates.cp1', 'first.c', 'syntax.cp1', 'bad.c', 'unknown.cp1', 'bad.c',
-                 'js-error.cp1', 'bad.c', 'reflection.cp1', 'middle.c', 'cm-error.cp1', 'bad.c',
+                 'js-error.cp1', 'bad.c', 'reflection.cp1', 'middle.c', 'cm1-error.cp1', 'bad.c',
                  'native-error.cp1', 'bad.c', 'js-exit.cp1', 'bad.c', 'division.cp1', 'bad.c',
                  'templates.cp1', 'last.c']
         log = self.invoke(BIN/'cp1-reuse', *pairs, status=7)
@@ -151,7 +151,7 @@ class Programs(unittest.TestCase):
         self.assertFalse((self.work/'cp1-tmp').exists())
 
     def test_imports_and_nested_meta(self):
-        shutil.copy(PARENT/'tests/reuse/nested.cp1', self.work)
+        shutil.copy(FIXTURES/'nested.cp1', self.work)
         lib = self.work/'lib'
         lib.mkdir()
         (lib/'late.cp1').write_text("late()'cint { return 42 }\n")
@@ -163,7 +163,7 @@ class Programs(unittest.TestCase):
         self.compile('use.cp1', 'defs.cp1')
 
     def test_mixed_templates(self):
-        shutil.copy(PARENT/'tests/meta.cp1', self.work)
+        shutil.copy(FIXTURES/'meta.cp1', self.work)
         self.compile('meta.cp1', '-Dmode=checked')
 
     def test_options(self):
@@ -175,6 +175,146 @@ class Programs(unittest.TestCase):
         debug = (self.work/'debug.c').read_text()
         self.assertIn('trace_begin("control.cp1"', debug)
         self.assertIn('trace_end()', debug)
+
+    def test_text_scanner(self):
+        shutil.copy(FIXTURES/'js-lines.cp1', self.work)
+        self.compile('js-lines.cp1')
+        for text, part, row in (
+            ("main()'cint { return 0 }\n@\n", "unexpected '@'", 2),
+            ("#foo{\n`broken\n", 'Unterminated quote in template arguments', 1),
+            ("meta #x {\n   dangling\n", 'Missing closing brace', 1),
+            ("meta #x {\n   " + 'a'*16384 + "\n}\n", 'exceeds 16383 bytes', 2),
+        ):
+            with self.subTest(reason=part):
+                (self.work/'input.cp1').write_text(text)
+                log = self.invoke(BIN/'cp1-parse', 'input.cp1', 'bad.cp1-b', status=1)
+                self.assertIn(f'input.cp1:{row}:', log)
+                self.assertIn(part, log)
+        (self.work/'nested.cp1').write_text('#nested{' + '{'*300 + '}'*301 + '\n')
+        self.invoke(BIN/'cp1-parse', 'nested.cp1', 'nested.cp1-b')
+        (self.work/'extra.c').write_text("int twice(int x) { return x; }\n@\n")
+        log = self.invoke(BIN/'cm1', 'extra.c', 'twice.cfg', 'bad.c', 'bad.cm1', status=1)
+        self.assertIn('extra.c:2:1:', log)
+        self.assertIn("unexpected '@'", log)
+
+    def test_float_range(self):
+        # Fixed decimal output used to truncate these small values to zero.
+        source = self.work/'range.cp1'
+        source.write_text("main()'cint {\n"
+                          "   x'f32 = 0.0000000000001f\n"
+                          "   y'f64 = 0.00000000000000000000000001F\n"
+                          "   z'f64 = 1" + "0"*300 + ".0F\n"
+                          "   if x == 0.0f { return 1 }\n"
+                          "   if y == 0.0F { return 2 }\n"
+                          "   if z < 1.0F { return 3 }\n"
+                          "   return 0\n}\n")
+        self.compile('range.cp1')
+        for suffix, kind in (('f', 'f32'), ('F', 'f64')):
+            source.write_text("main()'cint {\n   x' = " + "9"*400 + ".0" + suffix +
+                              "\n   return 0\n}\n")
+            log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'range.cp1', status=1)
+            self.assertIn('range.cp1:2:', log)
+            self.assertIn('exceeds the ' + kind + ' range', log)
+
+    def test_cp1_operators(self):
+        shutil.copy(FIXTURES/'operators.cp1', self.work)
+        self.compile('operators.cp1')
+        for expr in ('20 / 6 % 2', '20 % 6 / 2', '2 << 1 << 1'):
+            with self.subTest(expr=expr):
+                (self.work/'mix.cp1').write_text("main()'cint {\n   return " + expr + "\n}\n")
+                log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'mix.cp1', status=1)
+                self.assertIn('mix.cp1:2:', log)
+                self.assertIn('Use parentheses', log)
+
+    def test_cp1_resolution(self):
+        shutil.copy(FIXTURES/'overloads.cp1', self.work)
+        self.compile('overloads.cp1')
+        for code, where, reason in (
+            ("meta #dup {\n}\nmeta #dup {\n}\n", '3:1', "Duplicate template 'dup'"),
+            ("#missing{}\n", '1:', "definition for template 'missing'"),
+            ("inc()'i32 { return 1 }\ninc()'i32 { return 2 }\n", '2:', "Duplicate function 'inc'"),
+        ):
+            with self.subTest(reason=reason):
+                (self.work/'decl.cp1').write_text(code + "main()'cint { return 0 }\n")
+                log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'decl.cp1', status=1)
+                self.assertIn('decl.cp1:' + where, log)
+                self.assertIn(reason, log)
+        # Identical instantiations in one source and across files emit once.
+        (self.work/'a.cp1').write_text("meta #once {\n   once()'i32 { return 42 }\n}\n#once{}\n#once{}\n")
+        (self.work/'b.cp1').write_text("#once{}\nmain()'cint { return once() - 42 }\n")
+        self.compile('a.cp1', 'b.cp1')
+        (self.work/'b.cp1').write_text("meta #once {\n}\n")
+        log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'a.cp1', 'b.cp1', status=1)
+        self.assertIn('b.cp1:1:', log)
+        self.assertIn('a.cp1:1', log)
+
+    def test_cm1_semantics(self):
+        source = self.work/'twice.c'
+        args = (BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        source.write_text('int twice(int x);\nint twice(int y);\n'
+                          'int twice(int v) { int a[2 + 3 * 2];\n'
+                          '   int b[(5 % 3) | (1 << 2)];\n'
+                          '   if (sizeof(a) != 32 || sizeof(b) != 24) return 1;\n'
+                          '   return v * 2 + 2 * 6 - 12;\n}\n')
+        self.invoke(*args)
+        self.check_binding()
+        for text, reason in (
+            ('int twice(int x);\nint twice(int x, int y) { return x*y; }', 'expected 1'),
+            ('int twice(int x);\nfloat twice(int x) { return x; }', 'Conflicting return type'),
+            ('int twice(int x);\nint twice(float x) { return x; }', 'Conflicting type for parameter'),
+            ('int twice(int x) { return x; }\nint twice(int x) { return x; }', 'Duplicate definition'),
+            ('int twice(int x) {\n int a[1 / 0]; return x; }', 'Division by zero'),
+            ('int twice(int x) {\n int a[1 << 32]; return x; }', 'Constant shifts'),
+            ('int twice(int x) {\n int a[0]; return x; }', 'greater than zero'),
+            ('int twice(int x) {\n return f(' + ','.join(['1']*33) + '); }', 'Too many function arguments'),
+            ('int twice(int x) {\n return ' + 'f('*33 + 'x' + ')'*33 + '; }', 'nested too deeply'),
+        ):
+            with self.subTest(reason=reason):
+                source.write_text(text+'\n')
+                log = self.invoke(*args, status=1)
+                self.assertIn('twice.c:2:', log)
+                self.assertIn(reason, log)
+        self.check_binding()
+
+    def test_cm1_scopes_and_structs(self):
+        # Fill well beyond the first few thousand fields. Check both an
+        # early and a late record after copying their layouts to the VM.
+        fields = ''.join(f'int f{i};' for i in range(96))
+        records = ''.join(f'struct Row{i} {{ {fields} }};\n' for i in range(64))
+        source = self.work/'twice.c'
+        args = (BIN/'cm1', 'twice.c', 'twice.cfg', 'binding.c', 'binding.cm1')
+        source.write_text(records + """
+typedef int Number;
+enum Multiplier { factor = 2 };
+int twice(int x) {
+   struct Row0 first;
+   struct Row63 last;
+   Number result = x;
+   if (x > 0) {
+      int x = factor;
+      first.f95 = x;
+      last.f0 = first.f95;
+   }
+   if (result != x) return 0;
+   return x * last.f0;
+}
+""")
+        self.invoke(*args)
+        self.check_binding()
+        source.write_text('int twice(int x) {\n int x = 2; return x; }\n')
+        log = self.invoke(*args, status=1)
+        self.assertIn('twice.c:2:', log)
+        self.assertIn("Variable 'x' was already declared", log)
+
+    def test_import_queue(self):
+        # A diamond chain with repeated paths grows both the index and queue.
+        for i in range(70):
+            imports = ''.join(f'require "unit-{j}.cp1"\n' for j in (i+1, i+2) if j < 70)
+            (self.work/f'unit-{i}.cp1').write_text(imports + f"get-{i}()'i32 {{ return {i} }}\n")
+        (self.work/'root.cp1').write_text('require "unit-0.cp1"\n'
+                                           "main()'cint { return get-69() - 69 }\n")
+        self.compile('root.cp1', '-g', 'graph.d')
+        self.assertEqual(len((self.work/'graph.d').read_text().split()), 72)
 
     def test_large_index(self):
         # Force table growth and 2-byte identifier / declaration indices.

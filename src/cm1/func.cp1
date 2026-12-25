@@ -1,0 +1,195 @@
+'c1 = 'libcp1
+'c = 'libc
+using 'cm1 {
+#func-limit = 8 * 1024
+func-v'func.[#func-limit]
+func-c'u32
+// Interned identifiers directly index the function table. Zero means unbound.
+// Reset one slot when assigning an ID, without clearing the entire table.
+func-slot'u16[#id-limit]
+struct 'func[
+   info'line-info., name'id, type-src'type, type-final'type,
+   stars-src'stars, stars-final'stars, code'ref, code-len'u32,
+   func-idx'u16, arg-start'u32, arg-c'u8, cm1'bool, extern'bool,
+]
+lookup-func(name'id)'func {
+   slot' = .func-slot[name]
+   if slot == 0 { return null }
+   return .func-v[slot - 1]
+}
+func-decl-arg-v'func-decl-arg.[#expr-call-arg-limit * #func-limit]
+func-decl-arg-c'u32
+enum 'stars[#0, #1]'u8
+func'func
+func-c-idx'u32
+func-bc-idx'u32
+func-type'type
+func-stars'stars
+func-arg-start'u32
+func-arg-c'u8
+func-info'line-info.
+func-extern'bool
+func-decl(type'type, stars'stars, li'line-info, extern'bool) @process @real-name(cm1_act_func_begin) {
+   .func-extern = extern
+   .func-type = type
+   .func-stars = stars
+   .func-info.copy-from(li)
+   .func-arg-start = .func-decl-arg-c
+}
+check-signature(f'func, result'type, stars'stars, argc'u8) {
+   if (result != f.type-final) || (stars != f.stars-final) {
+      'c1.stdout{.func-info ": Conflicting return type for '" f.name "'. Previous declaration at " f.info ''\n}
+      'c.exit(#failure)
+   }
+   if argc != f.arg-c {
+      'c1.stdout{.func-info ": '" f.name "' has " argc " parameters, expected " f.arg-c " from " f.info ''\n}
+      'c.exit(#failure)
+   }
+   loop i' = 0; argc; i++ {
+      old' = .func-decl-arg-v[f.arg-start + i]
+      arg' = .func-decl-arg-v[.func-arg-start + i]
+      if (arg.type-final != old.type-final) || (arg.stars-final != old.stars-final) {
+         'c1.stdout{arg.info ": Conflicting type for parameter " i + 1 " of '" f.name "'. Previous declaration at " old.info ''\n}
+         'c.exit(#failure)
+      }
+   }
+}
+func-add(with-code'bool)'func {
+   argc' = .func-arg-c
+   .func-arg-c = 0
+   result' = .func-type.final-type(.func-stars, stars')
+   f' = lookup-func(.func-name)
+   if f != null {
+      check-signature(f, result, stars, argc)
+      if !with-code {
+         // Identical prototypes can share the first parameter list.
+         .func-decl-arg-c = .func-arg-start
+         return f
+      }
+      if f.code != null {
+         'c1.stdout{.func-info ": Duplicate definition of '" f.name "'. First defined at " f.info ''\n}
+         'c.exit(#failure)
+      }
+   } else {
+      if .func-c >= #func-limit {
+         'c1.stdout{.func-info ": Too many functions in this translation unit\n"}
+         'c.exit(#failure)
+      }
+      f = .func-v[.func-c++]
+      f.name = .func-name
+      .func-slot[f.name] = .func-c
+      f.cm1 = .func-is-bytecode && !.func-extern
+      if f.cm1 { f.func-idx = .func-bc-idx++ } else { f.func-idx = .func-c-idx++ }
+      f.type-final = result
+      f.stars-final = stars
+      f.arg-c = argc
+      f.extern = .func-extern
+   }
+   // Parameter names and typedef spelling come from the definition.
+   f.info.copy-from(.func-info)
+   f.type-src = .func-type
+   f.stars-src = .func-stars
+   f.arg-start = .func-arg-start
+   d' = new-decl()
+   if with-code { .decl-type-v[d] = #func } else { .decl-type-v[d] = #func-forward }
+   .decl-ptr-v[d] = f
+   return f
+}
+func-decl() @process @real-name(cm1_act_func_prototype) {
+   func-add(false)
+}
+func-code-c(str'char @const[], len'usz) @process @real-name(cm1_act_func_code_c) {
+   func' = func-add(true)
+   func.code = str
+   func.code-len = len
+}
+func-code-bc(space'space) @process @real-name(cm1_act_func_code_bc) {
+   func' = func-add(true)
+   func.code = .cm1-bytecode-wtr.ref
+   bc-n8(func.arg-c)
+   bc-n16(.lvar-c - func.arg-c)
+   // Do necessary copying of arguments passed as aggregates
+   loop i' = 0; func.arg-c; i++ {
+      lvar' = .lvar-v[i]
+      type' = lvar.type-final
+      if lvar.stars-final == #0 {
+         if type.is-aggregate() {
+            bc-n8(i)
+            bc-n32((type.size + 7) >> 3) // How many 64-bits does the aggregate's memory consume?
+         }
+      }
+   }
+   bc-n8(0xff)
+   // Initialize the stack memory of aggregates and arrays
+   loop i'u16 = func.arg-c; .lvar-c - func.arg-c; i++ {
+      lvar' = .lvar-v[i]
+      type' = lvar.type-final
+      if lvar.array-dim-c != 0 {
+         bc-n16(i)
+         bc-n32((lvar.array-size + 7) >> 3)
+      } elif lvar.stars-final == #0 {
+         if type.is-aggregate() {
+            bc-n16(i)
+            bc-n32((type.size + 7) >> 3) // How many 64-bits does the aggregate's memory consume?
+         }
+      }
+   }
+   bc-n16(0xffff) // No more structs and arrays
+   .func = func
+   // Scalars whose addresses escape use byte-addressable frame storage.
+   // Preserve incoming argument values while freshly declared locals start
+   // with the same zero value used by ordinary Cm1 local initialization.
+   loop i' = 0; .lvar-c; i++ {
+      lvar' = .lvar-v[i]
+      if lvar.address-taken {
+         if (&&, lvar.array-dim-c == 0,
+            (||, lvar.stars-final != #0, !lvar.type-final.is-aggregate())) {
+            size-mode'u8 = 'u8(type-storage-size(
+               lvar.type-final, lvar.stars-final, lvar.info))
+            if i < func.arg-c { size-mode = size-mode | 0x80 }
+            bc-op(#lvar-spill)
+            bc-n16(i)
+            bc-n8(size-mode)
+         }
+      }
+   }
+   space.output()
+   stmt-goto-resolve()
+   bc-op(#return)
+   'c.memset(.cm1-data-mem, 0, .cm1-data-pos)
+   .cm1-data-pos = 0
+   'c.memset(.space-v, 0, .space-c * 'space['usz])
+   .space-c = 0
+   'c.memset(.lvar-v, 0, .lvar-c * 'lvar['usz])
+   .lvar-c = 0
+}
+func-name'id
+func-is-bytecode'bool
+func-is-bytecode(str'char @const[], len'usz)'bool @process @real-name(cm1_act_func_is_bytecode) {
+   .func-name = id-get(str, len)
+   .func-is-bytecode = .cfg-has-cm1
+   if .func-name >= .cfg-func-list {
+      .func-is-bytecode = !.cfg-has-cm1
+      if (len >= 5) && ('c.memcmp(str, "cm1_", 4) == 0) { .func-is-bytecode = false }
+   }
+   return .func-is-bytecode
+}
+struct 'func-decl-arg[info'line-info., type-src'type, type-final'type, stars-src'stars, stars-final'stars, name'id]
+func-decl-arg(type'type, stars'stars, name'id, li'line-info) @process @real-name(cm1_act_func_decl_arg) {
+   if .func-arg-c >= #expr-call-arg-limit {
+      'c1.stdout{li ": Too many function parameters (limit " #expr-call-arg-limit ")\n"}
+      'c.exit(#failure)
+   }
+   if .func-decl-arg-c >= (#expr-call-arg-limit * #func-limit) {
+      'c1.stdout{li ": Function parameter table is full\n"}
+      'c.exit(#failure)
+   }
+   .func-arg-c++
+   da' = .func-decl-arg-v[.func-decl-arg-c++]
+   da.info.copy-from(li)
+   da.type-src = type
+   da.stars-src = stars
+   da.type-final = type.final-type(stars, da.stars-final)
+   da.name = name
+}
+}

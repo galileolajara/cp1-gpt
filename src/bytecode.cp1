@@ -1,3 +1,6 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
 // All bytecode stores go through one capacity check. Use memcpy for
 // operands, since a multibyte operand can follow a single-byte opcode.
 #code-limit = 16 * 1024 * 1024
@@ -17,3 +20,4 @@ bc-n32(val'u32) { emit(&val, 4) }
 bc-n64(val'u64) { emit(&val, 8) }
 bc-f32(val'f32) { emit(&val, 4) }
 bc-f64(val'f64) { emit(&val, 8) }
+}

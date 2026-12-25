@@ -79,3 +79,28 @@ using 'engine {
       }
    }
 }
+
+using 'engine {
+   syntax(token'char[], bad'u32, expected'char[][], count'u32) @process @real-name(gp_syntax) {
+      message'char[1024]
+      n' = 0
+      if token != null {
+         n = format(message, 1024, "syntax error, unexpected #%s", token)
+      } elif (bad >= 32) && (bad < 127) {
+         n = format(message, 1024, "syntax error, unexpected '%c'", bad)
+      } elif bad != 0 {
+         n = format(message, 1024, "syntax error, unexpected byte 0x%02x", bad)
+      } else {
+         n = format(message, 1024, "syntax error, unexpected end of input")
+      }
+      loop i' = 0; count; i++ {
+         if (n < 0) || (n >= 1024) { break }
+         if i == 0 {
+            n += format(&message[n], 1024 - n, ", expected #%s", expected[i])
+         } else {
+            n += format(&message[n], 1024 - n, " or #%s", expected[i])
+         }
+      }
+      fail(message)
+   }
+}

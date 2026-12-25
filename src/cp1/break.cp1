@@ -1,0 +1,31 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+struct 'stmt-break[
+   base'stmt.,
+   nest'u8,
+]
+using 'stmt-space {
+   wr-break(stmt'stmt, w'wtr, header'bool) @case.wr() @inline {
+      s'stmt-break = stmt
+      w.n1(s.nest)
+   }
+   rd-break(space'stmt-space, r'rdr) @case.rd() @inline {
+      s'stmt-break
+      quick-alloc-one(s)
+      s.nest = r.n1()
+      space.stmt-push(s.base, .ctx-begin-row, .ctx-begin-col, .ctx-end-row, .ctx-end-col, #break)
+   }
+}
+using 'stmt {
+   write-break(stmt'stmt) @case.write() @inline {
+      s'stmt-break = stmt
+      output{"goto break_" .nest-stack-id-v[s.nest] ";\n"}
+   }
+   process-break(stmt'stmt, ok'bool&) @case.process() @inline {
+      s'stmt-break = stmt
+      ok = true
+   }
+}
+
+}

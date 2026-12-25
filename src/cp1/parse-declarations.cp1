@@ -1,0 +1,601 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+decl-at-begin-enum(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_at_begin_enum) {
+   .decl-enum-row = row
+   .decl-enum-col = col
+   .build-at = .decl-at
+   decl-at-add(name, #struct-enum, row, col)
+   .decl-at-v[.decl-at-c++] = .decl-at
+   .decl-at = .build-at
+   .decl-enum-at = .build-at
+   .decl-enum-flags = #0
+   .decl-enum-last-cvar = #nil
+}
+
+enum-base-begin() @process @real-name(cp1_act_enum_base_begin) {
+   .decl-at = .decl-at.ptr().parent
+}
+
+enum-attr-soa-field(at'at, id'id) @process @real-name(cp1_act_enum_attr_soa_field) {
+   .decl-enum-flags |= #soa-field
+   .decl-enum-soa-field-gvar-at = at
+   .decl-enum-soa-field-gvar-id = id
+}
+
+enum-attr-no-decl() @process @real-name(cp1_act_enum_attr_no_decl) {
+   .decl-enum-flags |= #no-decl
+}
+
+enum-attr-real-name(id'id) @process @real-name(cp1_act_enum_attr_real_name) {
+   .decl-enum-flags |= #real-name
+   .decl-enum-real-name = id
+}
+
+decl-enum-end(base-type'at, row'u32, col'u32) @process @real-name(cp1_act_decl_enum_end) {
+   s-idx' = .enum-c++
+   if .enum-cap <= .enum-c {
+      old-cap' = .enum-cap
+      .enum-cap = 'enum(grow('base(.enum-c)))
+      realloc(.enum-v, 'base(.enum-cap), 'base(old-cap))
+   }
+   s'enum-data
+   quick-alloc-one(s)
+   .enum-v[s-idx] = s
+   s.begin-row = .decl-enum-row
+   s.begin-col = .decl-enum-col
+   s.end-row = row
+   s.end-col = col
+   s.include = .decl-include
+   s.at = .decl-enum-at
+   s.base-type = base-type
+   .decl-at = .decl-enum-at
+   s.flags = .decl-enum-flags
+   s.soa-field-gvar-at = .decl-enum-soa-field-gvar-at
+   s.soa-field-gvar-id = .decl-enum-soa-field-gvar-id
+   s.real-name = .decl-enum-real-name
+   .decl-enum-last-cvar = #nil
+}
+
+enum-add-cvar(name'id, row'u32, col'u32) @process @real-name(cp1_act_enum_add_cvar) {
+   c-idx' = .cvar-c++
+   .last-cvar = c-idx
+   if .cvar-cap <= .cvar-c {
+      old-cap' = .cvar-cap
+      .cvar-cap = 'cvar(grow('base(.cvar-c)))
+      realloc(.cvar-v, 'base(.cvar-cap), 'base(old-cap))
+   }
+   c' = c-idx.ptr()
+   c.row = row
+   c.col = col
+   c.include = .decl-include
+   c.at = .decl-at
+   c.decl.name = name
+   c.decl.type = .decl-enum-at
+   c.decl.type-info.init()
+   c.flags = #as-enum
+   c.last-cvar = .decl-enum-last-cvar
+   .decl-enum-last-cvar = c-idx
+}
+
+decl-add-cvar(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_add_cvar) {
+   c-idx' = .cvar-c++
+   .last-cvar = c-idx
+   if .cvar-cap <= .cvar-c {
+      old-cap' = .cvar-cap
+      .cvar-cap = 'cvar(grow('base(.cvar-c)))
+      realloc(.cvar-v, 'base(.cvar-cap), 'base(old-cap))
+   }
+   c' = c-idx.ptr()
+   c.row = row
+   c.col = col
+   c.include = .decl-include
+   c.at = .decl-at
+   .decl-var.name = name
+   c.decl.copy-from(.decl-var)
+   if (c.decl.flags & #real-name) != #0 {
+      if (c.decl.name.len() == 7) && ('c.memcmp(c.decl.name.str(), "failure", 7) == 0) {
+         'c1.stdout{"failure has a real-name at decl-add-cvar\n"}
+      }
+   }
+   c.flags = #0
+}
+
+enum-set-cvar-expr(set'expr-i) @process @real-name(cp1_act_enum_set_cvar_expr) {
+   c' = .last-cvar.ptr()
+   c.flags |= #set-expr
+   c.expr-set = set
+}
+
+cvar-attr-real-name(name'id) @process @real-name(cp1_act_cvar_attr_real_name) {
+   c' = .last-cvar.ptr()
+   c.decl.flags |= #real-name
+   c.decl.real-name = name
+}
+
+cvar-attr-no-decl() @process @real-name(cp1_act_cvar_attr_no_decl) {
+   c' = .last-cvar.ptr()
+   c.decl.flags |= #no-decl
+}
+
+cvar-attr-no-name() @process @real-name(cp1_act_cvar_attr_no_name) {
+   c' = .last-cvar.ptr()
+   c.flags |= #no-name
+}
+
+cvar-attr-dont-count() @process @real-name(cp1_act_cvar_attr_dont_count) {
+   c' = .last-cvar.ptr()
+   c.flags |= #dont-count
+}
+
+decl-func-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_func_begin) {
+   .decl-func-name = name
+   .decl-func-row = row
+   .decl-func-col = col
+   .decl-func-flags = #0
+   .decl-func-overload = #nil
+   .decl-func-flags2 = #0
+   .decl-farg-c = 0
+   .decl-farg-group-c = 1
+   .decl-farg-group-v[0] = 0
+   .decl-func-this-idx = -1
+   .decl-func-this-group = -1
+   .decl-func-real-name = #nil
+   .decl-func-case = #nil
+   .decl-func-decl-str = null
+   .decl-func-decl-len = 0
+   .decl-func-meta-method-prefix1 = #nil
+   .decl-func-meta-method-prefix2 = #nil
+   .decl-func-meta-method-end = #nil
+   quick-alloc-one(.decl-func-space)
+   .decl-func-ctx-space = .decl-func-space
+}
+
+farg-next-group() @process @real-name(cp1_act_farg_next_group) {
+   .decl-farg-group-v[.decl-farg-group-c] = 0
+   .decl-farg-group-c++
+}
+
+decl-var-as-farg(row'u32, col'u32) @process @real-name(cp1_act_decl_var_as_farg) {
+   farg-idx' = .decl-farg-c++
+   if .decl-farg-cap <= .decl-farg-c {
+      old-cap' = .decl-farg-cap
+      grow(.decl-farg-cap, .decl-farg-c)
+      realloc(.decl-farg-v, .decl-farg-cap, old-cap)
+   }
+   fa' = .decl-farg-v[farg-idx]
+   fa.row = row
+   fa.col = col
+   fa.decl.copy-from(.decl-var)
+   .decl-farg-group-v[.decl-farg-group-c - 1]++
+}
+
+decl-var-as-this() @process @real-name(cp1_act_decl_var_as_this) {
+   .decl-func-this-idx = .decl-farg-c
+   .decl-func-this-group = .decl-farg-group-c - 1
+   farg-idx' = .decl-farg-c++
+   if .decl-farg-cap <= .decl-farg-c {
+      old-cap' = .decl-farg-cap
+      grow(.decl-farg-cap, .decl-farg-c)
+      realloc(.decl-farg-v, .decl-farg-cap, old-cap)
+   }
+   .decl-farg-v[farg-idx].decl.copy-from(.decl-var)
+   .decl-farg-v[farg-idx].decl.type = .decl-at
+   .decl-farg-group-v[.decl-farg-group-c - 1]++
+}
+
+decl-func-end(row'u32, col'u32, angle'bool) @process @real-name(cp1_act_decl_func_end) {
+   f-idx' = 'func(.func-c++)
+   if .func-cap <= .func-c {
+      old-cap' = .func-cap
+      .func-cap = 'func(grow('base(.func-c)))
+      realloc(.func-v, 'base(.func-cap), 'base(old-cap))
+   }
+   f'decl-func
+   quick-alloc-plus(f, 'farg['usz] * .decl-farg-c)
+   .ctx-func = f
+   .nest-id = 0
+   .func-v[f-idx] = f
+   f.begin-row = .decl-func-row
+   f.begin-col = .decl-func-col
+   f.end-row = row
+   f.end-col = col
+   f.include = .decl-include
+   f.at = .decl-at
+   f.angle = angle
+   if (.decl-func-flags & #real-name) != #0 {
+      if .decl-func-real-name == #nil {
+         f.real-name = .decl-func-name
+      } else {
+         f.real-name = .decl-func-real-name
+      }
+   }
+   if (.decl-func-flags & #meta-method) != #0 {
+      f.meta-method-prefix1 = .decl-func-meta-method-prefix1
+      f.meta-method-prefix2 = .decl-func-meta-method-prefix2
+      f.meta-method-end = .decl-func-meta-method-end
+   }
+   if (.decl-func-flags & #case) != #0 {
+      f.cas = .decl-func-case
+   }
+   .decl-var.name = .decl-func-name
+   f.decl.copy-from(.decl-var)
+   f.farg-c = .decl-farg-c
+   loop i' = 0; .decl-farg-c; i++ {
+      fa' = f.farg-v[i]
+      fa.copy-from(.decl-farg-v[i])
+   }
+   f.this-idx = .decl-func-this-idx
+   f.this-group = .decl-func-this-group
+   f.group-c = .decl-farg-group-c
+   loop i' = 0; .decl-farg-group-c; i++ {
+      f.group-v[i] = .decl-farg-group-v[i]
+   }
+   f.flags = .decl-func-flags
+   f.overload = .decl-func-overload
+   if (.decl-func-flags2 & #main) != #0 {
+      .func-main = f-idx
+   } elif (&&, .decl-at == #root, f.decl.name.len() == 4, 'c.memcmp("main", f.decl.name.str(), 4) == 0) {
+      if .func-main != #nil {
+         main' = .func-main.ptr()
+         'c1.stdout{f.begin-row '': f.begin-col ": There's already a function with @main attribute at " main.begin-row '': main.begin-col ''\n}
+         'c.exit(#failure)
+      } else {
+         .func-main = f-idx
+      }
+   }
+   f.decl-str = .decl-func-decl-str
+   f.decl-len = .decl-func-decl-len
+   space' = .decl-func-space
+   f.stmt-space = space
+   loop i' = 0; .decl-farg-c; i++ {
+      fa' = f.farg-v[i]
+      lvar-i' = space.lvar-new(fa.decl.name, fa.row, fa.col)
+      lvar' = lvar-i.ptr()
+      lvar.decl.copy-from(fa.decl)
+   }
+}
+
+func-attr-main() @process @real-name(cp1_act_func_attr_main) {
+   if (.decl-func-flags2 & #main) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @main specified more than once\n"}
+      'c.exit(#failure)
+   }
+   if .func-main != #nil {
+      first' = .func-main.ptr()
+      'c1.stdout{"There cannot be more than one function with @main attribute, first was " .input-path '': first.begin-row '': first.begin-col " and then " .decl-func-row '': .decl-func-col ''\n}
+      'c.exit(#failure)
+   }
+   .decl-func-flags2 |= #main
+}
+
+func-attr-process() @process @real-name(cp1_act_func_attr_process) {
+   if (.decl-func-flags & #process) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @process specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #process
+}
+
+func-attr-inline() @process @real-name(cp1_act_func_attr_inline) {
+   if (.decl-func-flags & #inline) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @inline specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #inline
+}
+
+func-attr-cp1-name() @process @real-name(cp1_act_func_attr_cp1_name) {
+   if (.decl-func-flags & #cp1-name) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @cp1-name specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #cp1-name
+}
+
+func-attr-var-args() @process @real-name(cp1_act_func_attr_var_args) {
+   if (.decl-func-flags & #var-args) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @var-args specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #var-args
+}
+
+func-attr-no-decl() @process @real-name(cp1_act_func_attr_no_decl) {
+   if (.decl-func-flags & #no-decl) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @no-decl specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #no-decl
+}
+
+func-attr-no-body() @process @real-name(cp1_act_func_attr_no_body) {
+   if (.decl-func-flags & #no-body) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @no-body specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #no-body
+}
+
+func-attr-overload-get() @process @real-name(cp1_act_func_attr_overload_get) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #get
+}
+
+func-attr-overload-set() @process @real-name(cp1_act_func_attr_overload_set) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #set
+}
+
+func-attr-overload-math() @process @real-name(cp1_act_func_attr_overload_math) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #math
+}
+
+func-attr-overload-bools() @process @real-name(cp1_act_func_attr_overload_bools) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #bools
+}
+
+func-attr-overload-compare() @process @real-name(cp1_act_func_attr_overload_compare) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #compare
+}
+
+func-attr-overload-if-begin() @process @real-name(cp1_act_func_attr_overload_if_begin) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #if-begin
+}
+
+func-attr-overload-if-else() @process @real-name(cp1_act_func_attr_overload_if_else) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #if-else
+}
+
+func-attr-overload-if-end() @process @real-name(cp1_act_func_attr_overload_if_end) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #if-end
+}
+
+func-attr-overload-statement() @process @real-name(cp1_act_func_attr_overload_statement) {
+   if .decl-func-overload != #nil {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @overload specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-overload = #statement
+}
+
+func-attr-real-name(name'id) @process @real-name(cp1_act_func_attr_real_name) {
+   if (.decl-func-flags & #real-name) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @real-name specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #real-name
+   .decl-func-real-name = name
+}
+
+func-attr-meta-method(prefix1'id, prefix2'id, end'id) @process @real-name(cp1_act_func_attr_meta_method) {
+   if (.decl-func-flags & #meta-method) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @meta-method specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #meta-method
+   .decl-func-meta-method-prefix1 = prefix1
+   .decl-func-meta-method-prefix2 = prefix2
+   .decl-func-meta-method-end = end
+}
+
+func-attr-decl() @process @real-name(cp1_act_func_attr_decl) {
+   if (.decl-func-flags & #decl) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @decl specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #decl
+   .decl-func-decl-str = quick-alloc(.string-len + 1)
+   'c.memcpy(.decl-func-decl-str, .string-buf, .string-len)
+   .decl-func-decl-str[.string-len] = 0
+   .decl-func-decl-len = .string-len
+}
+
+func-attr-case(name'id) @process @real-name(cp1_act_func_attr_case) {
+   if (.decl-func-flags & #case) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error @case specified more than once\n"}
+      'c.exit(#failure)
+   }
+   name-str' = name.str()
+   name-len' = name.len()
+   func-name-str' = .decl-func-name.str()
+   func-name-len' = .decl-func-name.len()
+   if (||, name-len > func-name-len, func-name-str[name-len] != ''-, 'c.memcmp(name-str, func-name-str, name-len) != 0) {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": Error, function name must begin with words used in @case followed by '-' (dash) then followed by the name of the cof case\n"}
+      'c.exit(#failure)
+   }
+   .decl-func-flags |= #case
+   .decl-func-case = name
+}
+
+func-body-end() @process @real-name(cp1_act_func_body_end) {
+   f' = .func-v['base(.func-c) - 1]
+   f.flags |= #has-body
+   c' = 0
+   s' = f.stmt-space.stmt-first
+   loop s != null {
+      c++
+      s = s.stmt-next
+   }
+   .decl-func-ctx-space = null
+}
+
+func-header-end() @process @real-name(cp1_act_func_header_end) {
+   .decl-func-ctx-space = null
+}
+
+decl-var-as-fvar() @process @real-name(cp1_act_decl_var_as_fvar) {
+   fvar' = .decl-fvar-c++
+   if .decl-fvar-cap <= .decl-fvar-c {
+      old-cap' = .decl-fvar-cap
+      grow(.decl-fvar-cap, .decl-fvar-c)
+      realloc(.decl-fvar-v, .decl-fvar-cap, old-cap)
+   }
+   .decl-fvar-v[fvar].copy-from(.decl-var)
+}
+
+decl-at-begin-struct(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_at_begin_struct) {
+   .decl-struct-row = row
+   .decl-struct-col = col
+   .build-at = .decl-at
+   old-at-c' = .at-c
+   decl-at-add(name, #struct-enum, row, col)
+   .decl-at-v[.decl-at-c++] = .decl-at
+   .decl-at = .build-at
+   .decl-struct-at = .build-at
+   .decl-fvar-c = 0
+   .decl-struct-real-name = #nil
+   .decl-struct-flags = #0
+}
+
+decl-struct-end(row'u32, col'u32) @process @real-name(cp1_act_decl_struct_end) {
+   s-idx' = .struct-c++
+   if .struct-cap <= .struct-c {
+      old-cap' = .struct-cap
+      .struct-cap = 'struct(grow('base(.struct-c)))
+      realloc(.struct-v, 'base(.struct-cap), 'base(old-cap))
+   }
+   s'struct-data
+   quick-alloc-plus(s, 'fvar-data['usz] * .decl-fvar-c)
+   .struct-v[s-idx] = s
+   s.begin-row = .decl-struct-row
+   s.begin-col = .decl-struct-col
+   s.end-row = row
+   s.end-col = col
+   s.include = .decl-include
+   s.at = .decl-struct-at
+   s.flags = .decl-struct-flags
+   s.fvar-c = .decl-fvar-c
+   loop i' = 0; .decl-fvar-c; i++ {
+      a' = s.fvar-v[i]
+      a.decl.copy-from(.decl-fvar-v[i])
+   }
+   s.real-name = .decl-struct-real-name
+   s.aligned = .decl-struct-aligned
+}
+
+struct-attr-real-name(name'id) @process @real-name(cp1_act_struct_attr_real_name) {
+   if (.decl-struct-flags & #real-name) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @real-name specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-struct-flags |= #real-name
+   .decl-struct-real-name = name
+}
+
+struct-attr-aligned(aligned'u32) @process @real-name(cp1_act_struct_attr_aligned) {
+   if (.decl-struct-flags & #aligned) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @aligned specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-struct-flags |= #aligned
+   .decl-struct-aligned = aligned
+}
+
+struct-attr-no-decl() @process @real-name(cp1_act_struct_attr_no_decl) {
+   if (.decl-struct-flags & #no-decl) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @no-decl specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-struct-flags |= #no-decl
+}
+
+struct-attr-union() @process @real-name(cp1_act_struct_attr_union) {
+   .decl-struct-flags |= #union
+}
+
+decl-var-begin(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_var_begin) {
+   .decl-var.name = name
+   .decl-var-row = row
+   .decl-var-col = col
+   .decl-var.type-info.init()
+   .decl-var.flags = #0
+   .decl-var.real-name = #nil
+   .decl-var.size-c = 0
+}
+
+decl-var-end() @process @real-name(cp1_act_decl_var_end) {
+}
+
+decl-var-attr-real-name(name'id) @process @real-name(cp1_act_decl_var_attr_real_name) {
+   if (.decl-var.flags & #real-name) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @real-name specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-var.flags |= #real-name
+   .decl-var.real-name = name
+}
+
+decl-var-attr-extern() @process @real-name(cp1_act_decl_var_attr_extern) {
+   if (.decl-var.flags & #extern) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @extern specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-var.flags |= #extern
+}
+
+decl-var-attr-no-decl() @process @real-name(cp1_act_decl_var_attr_no_decl) {
+   if (.decl-var.flags & #no-decl) != #0 {
+      'c1.stdout{.input-path '': .last-row '': .last-col ": error @no-decl specified more than once\n"}
+      'c.exit(#failure)
+   }
+   .decl-var.flags |= #no-decl
+}
+
+decl-var-type(type'at) @process @real-name(cp1_act_decl_var_type) {
+   .decl-var.type = type
+   .decl-var.size-c = 0
+   .decl-var.type-info.init()
+   .decl-var.flags = #0
+}
+
+decl-var-this() @process @real-name(cp1_act_decl_var_this) {
+   type' = .decl-at
+   .decl-var.type = type
+}
+
+decl-var-as-gvar() @process @real-name(cp1_act_decl_var_as_gvar) {
+   gvar-idx' = .gvar-c++
+   if .gvar-cap <= .gvar-c {
+      old-cap' = .gvar-cap
+      .gvar-cap = 'gvar(grow('base(.gvar-c)))
+      realloc(.gvar-v, 'base(.gvar-cap), 'base(old-cap))
+   }
+   gvar' = .gvar-v[gvar-idx]
+   gvar.include = .decl-include
+   gvar.at = .decl-at
+   gvar.decl.copy-from(.decl-var)
+   gvar.row = .decl-var-row
+   gvar.col = .decl-var-col
+}
+}

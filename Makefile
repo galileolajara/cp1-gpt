@@ -1,45 +1,92 @@
+.SUFFIXES:
 CC ?= cc
-CFLAGS ?= -O2
-FLAGS = $(CFLAGS) -std=gnu11 -fno-strict-aliasing -fno-common -Wno-pointer-sign -Wno-incompatible-pointer-types -Wno-incompatible-pointer-types-discards-qualifiers
-INC = -Ibuild -I.. -Isrc
-CM = -Ibuild/cm -I../cm1/cm1_types/native -I../cm1 $(INC) -include src/bridge.h \
-     -Dinput_path=cm1_input_path -Dcurrent_type=cm1_current_type -Dstdout_then_print_error=cm1_print_error -D_Tlibcp1_Gstdout_buf_data=cm1_stdout_data \
-     -D_Tlibcp1_Gstdout_buf_len=cm1_stdout_len -D_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2=cm1_fmt_reserve_id
-JS = -D_GNU_SOURCE -DCP1_EMBED -DCONFIG_VERSION=\"2024-04-26\" -I../qjs
-OBJS = $(addprefix build/,runtime.o host.o compiler.o parser.o lexer.o cm.o cmparse.o vm.o js.o \
-       quickjs.o quickjs-libc.o dtoa.o libregexp.o libunicode.o cutils.o)
-GEN = prepare.py $(wildcard src/*.cp1 ../Cp1/*.cp1 ../cm1/*.cp1 ../cm1/*.c ../cm1/*.h ../*.y ../cm1/*.y ../include/*/*.cp1) \
-      ../cp1-qjs.c ../meta/cm1-embed.cp1 ../parse.c ../lex-re2c.c ../parser.awk ../export.cp1 ../token.cp1 ../lemon.c ../lempar.c
+CFLAGS ?= -O3 -flto
+BASE = -std=gnu11 -fno-strict-aliasing -fno-common -Wno-pointer-sign -Wno-incompatible-pointer-types -Wno-incompatible-pointer-types-discards-qualifiers
+FLAGS = $(CFLAGS) $(BASE)
+INC = -I. -Isrc -Isrc/syntax -Isrc/cm1 -Ibuild/runtime -DGP_ROOT='"$(CURDIR)"'
+CM1 = -Dinput_path=cm1_input_path -Dcurrent_type=cm1_current_type \
+     -D_Tlibcp1_Gstdout_buf_data=cm1_stdout_data -D_Tlibcp1_Gstdout_buf_len=cm1_stdout_len \
+     -D_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2=cm1_fmt_reserve_id
+JS = -D_GNU_SOURCE -DCP1_EMBED -DCONFIG_VERSION=\"2024-04-26\" -Ivendor/quickjs
+JSOBJ = $(addprefix build/,js.o quickjs.o quickjs-libc.o dtoa.o libregexp.o libunicode.o cutils.o)
+COMMON = $(addprefix build/,runtime.o vm.o $(notdir $(JSOBJ)))
+UNITS = host.o compiler.o parser.o lexer.o cm1.o cm1parse.o
+OBJECTS = $(COMMON) $(addprefix build/,$(UNITS))
+SEED = $(addprefix build/seed-,$(UNITS) cli.o)
+INPUTS = $(wildcard src/*.cp1 src/cp1/*.cp1 src/cm1/*.cp1 src/syntax/*.y src/syntax/*.re include/*/*.cp1)
+HEADERS = src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_types.h cp1.h
+SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
+           cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
+BOOTSTRAP ?= build/seed
 
-.PHONY: all test self-test
+.PHONY: all test self-test update-bootstrap check-bootstrap isolated-test
 all: bin/cp1-compile bin/cp1-parse bin/cm1 bin/cp1-reuse
 build lib bin:
 	mkdir -p $@
-build/stamp: $(GEN) | build
-	cd build && CC="$(CC)" python3 ../prepare.py
+
+build/lemon: vendor/lemon/lemon.c | build
+	$(CC) $(CFLAGS) $< -o $@
+build/runtime.stamp: runtime/cm1.h runtime/cm1.c prepare.py | build
+	python3 prepare.py --runtime
 	touch $@
-build/%.o: ../qjs/%.c $(wildcard ../qjs/*.h) | build
+build/%.o: vendor/quickjs/%.c $(wildcard vendor/quickjs/*.h) | build
 	$(CC) $(FLAGS) $(JS) -Wno-implicit-const-int-float-conversion -c $< -o $@
-build/js.o: build/stamp ../qjs/quickjs.h ../qjs/quickjs-libc.h
-	$(CC) $(FLAGS) $(JS) -c build/js.c -o $@
-build/cm.o: build/stamp src/bridge.h
-	$(CC) $(FLAGS) $(CM) -x c -c build/cm/frontend.inc -o $@
-build/cmparse.o: build/stamp src/bridge.h
-	$(CC) $(FLAGS) $(CM) -x c -c build/cm/parser.inc -o $@
-build/lexer.o: build/stamp src/bridge.h
-	$(CC) $(FLAGS) $(INC) -include src/bridge.h -x c -c build/cp1_lexer.inc -o $@
-build/compiler.o build/parser.o build/vm.o build/runtime.o: build/%.o: src/%.c src/bridge.h build/stamp cp1.h
-	$(CC) $(FLAGS) $(INC) -DGP_ROOT='"$(abspath ..)"' -c $< -o $@
-build/host.o build/reuse.o build/cli.o: build/%.o: build/stamp
-	$(CC) $(FLAGS) -I. -include stdlib.h -c build/$*.c -o $@
-lib/libcp1.a: $(OBJS) | lib
-	$(AR) rcs $@.new $(OBJS)
+build/js.o: src/js.c vendor/quickjs/quickjs.h vendor/quickjs/quickjs-libc.h | build
+	$(CC) $(FLAGS) $(JS) -c $< -o $@
+build/runtime.o build/vm.o: build/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c | build
+	$(CC) $(FLAGS) $(INC) -c $< -o $@
+
+# Both generations use the same glue and interpreter. The seed consumes
+# frozen C, while the final binaries use fresh output from local CP1 sources.
+define generation
+build/$(1)compiler.o build/$(1)parser.o: build/$(1)%.o: src/%.c $(HEADERS) $(3) | build
+	$$(CC) $$(FLAGS) $$(INC) -I$(2) -c $$< -o $$@
+build/$(1)lexer.o: src/syntax/cp1.c $(HEADERS) $(3) | build
+	$$(CC) $$(FLAGS) $$(INC) -I$(2) -include src/bridge.h -c $$< -o $$@
+build/$(1)cm1parse.o: src/syntax/cm1.c $(HEADERS) $(3) | build
+	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
+build/$(1)cm1.o: src/cm1/cm1_preprocess.c build/runtime.stamp $(HEADERS) $(3)
+	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -x c -c $(2)/cm1/frontend.inc -o $$@
+build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h $(3) | build
+	$$(CC) $$(FLAGS) -I. -include stdlib.h -c $(2)/$$*.c -o $$@
+endef
+$(eval $(call generation,seed-,bootstrap,$(addprefix bootstrap/,$(SNAPSHOT))))
+$(eval $(call generation,,build,build/stamp))
+
+build/seed: $(SEED) $(COMMON)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
+build/stamp: prepare.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
+	python3 prepare.py --compiler "$(BOOTSTRAP)"
+	touch $@
+build/reuse.o: build/stamp cp1.h
+	$(CC) $(FLAGS) -I. -c build/reuse.c -o $@
+lib/libcp1.a: $(OBJECTS) | lib
+	$(AR) rcs $@.new $(OBJECTS)
 	mv $@.new $@
-bin/cp1-compile bin/cp1-parse bin/cm1: build/cli.o lib/libcp1.a | bin
+# The CLI selects its entry point from argv[0]. Run the LTO link once.
+bin/cp1-parse bin/cm1: bin/cp1-compile | bin
+	cp $< $@
+bin/cp1-compile: build/cli.o lib/libcp1.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
 bin/cp1-reuse: build/reuse.o lib/libcp1.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -pthread -lm -o $@
+# Rebuild bitcode when the compiler, flags or default header location change.
+.PHONY: FORCE
+build/config: FORCE | build
+	@printf '%s\n' '$(CC)' '$(FLAGS)' '$(LDFLAGS)' '$(CURDIR)' > $@.new
+	@cmp -s $@.new $@ || mv $@.new $@
+$(OBJECTS) $(SEED) build/cli.o build/reuse.o build/lemon: build/config
+
 test: all
 	python3 tests/test.py
 self-test: all
-	$(MAKE) -B BOOTSTRAP="$(abspath bin/cp1-compile)" test
+	cp bin/cp1-compile build/self-seed
+	$(MAKE) -W build/self-seed BOOTSTRAP=build/self-seed test
+update-bootstrap: self-test
+	mkdir -p bootstrap/cm1 bootstrap/cp1
+	for file in $(SNAPSHOT); do install -m 644 "build/$$file" "bootstrap/$$file" || exit 1; done
+
+check-bootstrap: build/stamp
+	for file in $(SNAPSHOT); do cmp "build/$$file" "bootstrap/$$file" || exit 1; done
+isolated-test:
+	python3 tools/isolated.py

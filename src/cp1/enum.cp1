@@ -1,0 +1,61 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+enum 'enum[#nil = -1, #0, #1]'i32 {
+   wr(f'this, w'wtr) @inline {
+      w.n(f + #1)
+   }
+   rd(f'this&, r'rdr) @inline {
+      f = 'func(r.n() - #1)
+   }
+   ptr(f'this)'enum-data @inline {
+      return .enum-v[f]
+   }
+   output(e-i'this) {
+      num' = 'u32(e-i)
+      n3' = num >> 3
+      n17' = 1 << (num & 7)
+      if (.enum-is-outputted[n3] & n17) != 0 { return }
+      .enum-is-outputted[n3] |= n17
+      e' = e-i.ptr()
+
+      e.base-type.output(e.file, e.begin-row, e.begin-col)
+
+      if e.include != #nil {
+         e.include.output()
+      }
+
+         .enum-outputted-v[.enum-outputted-c++] = e-i
+   }
+}
+enum 'enum-flags[
+   #0,
+   #real-name = 1,
+   #no-decl = 2,
+   #soa-field = 4,
+   // #overload-get = 8,
+   // #overload-set = 16,
+   // #overload-math = 32,
+   // #overload-compare = 64,
+   ]'u8 {
+   wr(e'this, w'wtr) @inline {
+      w.n1('base(e))
+   }
+   rd(e'this&, r'rdr) @inline {
+      e = 'enum-flags(r.n1())
+   }
+}
+enum-c'enum
+enum-cap'enum
+enum-v'enum-data[]
+decl-enum-row'u32
+decl-enum-col'u32
+decl-enum-at'at
+decl-enum-real-name'id
+decl-enum-flags'enum-flags
+decl-enum-last-cvar'cvar
+decl-enum-soa-field-gvar-at'at
+decl-enum-soa-field-gvar-id'id
+last-cvar'cvar
+
+}

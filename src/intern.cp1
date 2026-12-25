@@ -1,3 +1,6 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
 // Store index + 1 so an empty bucket is zero. Only clear the slots used
 // by the preceding run. The order in which names are interned stays stable.
 #slot-count = 262144
@@ -29,10 +32,19 @@ id-get(ptr'char @const[], lensz'usz)'id {
       'c.exit(#failure)
    }
    id' = .id-c++
+   // An ID can be recycled by the next invocation, even after a failed
+   // parse inside a nested scope. Drop every binding before publishing it.
+   .func-slot[id] = 0
+   .typedef-slot[id] = 0
+   .tag-slot[id] = 0
+   .enum-slot[id] = 0
+   .global-slot[id] = 0
+   .local-slot[id] = 0
    id[]crc32c = hash
    id[]len = len
    id[]ptr = ptr
    .used-slot[id] = slot
    .slots[slot] = 'base(.id-c)
    return id
+}
 }

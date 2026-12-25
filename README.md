@@ -1,15 +1,20 @@
 # cp1-gpt
 
-This directory builds a CP1 compiler, the CP1 file parser, and CM1 as three
-standalone commands and one library. It leaves the parent tools in place.
-A compilation runs the parser, native template compiler, CM1 VM and QuickJS
-in its own process. Parsed images and template results stay in memory.
-The standalone parser still produces both CP1 image files.
+This checkout builds the CP1 compiler, CP1 parser and CM1 compiler as
+standalone commands and one embeddable library. It includes its own language
+sources, grammars, bootstrap, standard headers, Lemon and QuickJS. Building
+does not require an installed CP1 or CM1 compiler, any sibling repositories,
+network access or a Git checkout.
+
+The compiler parses CP1 files, expands native templates with CM1, and runs
+JavaScript templates with QuickJS in the calling process. Parsed images and
+template results stay in memory. The standalone parser can also write both
+CP1 image files.
 
 ## Build
 
-Run these commands in `cp1-gpt` on a POSIX system with Clang, make, awk,
-Python 3 and re2c. This version was tested on Apple silicon macOS.
+Use a POSIX system with Clang, GNU Make, Python 3 and re2c. The tested
+platform is Apple silicon macOS. From the root of this checkout run
 
 ```sh
 make -j4
@@ -17,15 +22,29 @@ make test
 make -j4 self-test
 ```
 
-Keep the parent CP1 sources, including QuickJS, and a matching CM1 source
-checkout at `../cm1`. A symlink works. The build reads that directory.
-All generated files go under `build/`, `lib/` and `bin/` here.
+The first build compiles the generated C in [bootstrap/](bootstrap/) into a
+temporary compiler. [prepare.py](prepare.py) runs the bundled Lemon generator
+and the installed re2c, then runs that compiler on the local CP1 sources. The
+resulting executables and library come from the newly generated code.
+All ordinary build products go under `build/`, `bin/` and `lib/`.
 
-The default bootstrap is `../bin/cp1-compile`. If absent, the build compiles
-the parent's checked-in C bootstrap inside `build/bootstrap/`. To select
-another seed use `make -B BOOTSTRAP=/absolute/path/to/cp1-compile`.
-`make self-test` rebuilds with this directory's compiler and runs the suite.
-Use `-B` after changing compiler flags.
+* `make self-test` recompiles the sources with the compiler just built, then
+  runs the suite against the rebuilt tools.
+* `make isolated-test` copies only the source distribution into a temporary
+  directory, builds from scratch, runs both test stages and checks the snapshot.
+* `make check-bootstrap` compares generated files against the committed C
+  snapshot byte for byte. For reproducible lexer output use the same re2c
+  version as the first line of [bootstrap/cp1/lex.c](bootstrap/cp1/lex.c).
+* `make update-bootstrap` refreshes the snapshot after a successful self-test.
+  Commit the regenerated files with the source changes. The snapshot contains
+  generated source, so no machine-specific executable goes into Git.
+
+The default release build uses `-O3 -flto` for compilation and linking.
+Use the matching compiler and linker when embedding the static library,
+which contains LTO objects. For plain object files use `make CFLAGS=-O3`.
+Changes to compiler flags or the checkout path trigger a rebuild.
+An optional `BOOTSTRAP=/absolute/path/to/cp1-compile` overrides the seed for
+development.
 
 ## Commands
 
@@ -77,8 +96,8 @@ int main(void) {
 - Zero-initialize the context. A null context reports errors to stderr.
   Otherwise inspect `diagnostic` before the next call. Diagnostics include
   a path, line and column, a source excerpt when available, and template
-  expansion notes. Generated code has a virtual filename. Some older
-  passes supply only a current position or an internal failure site.
+  expansion notes. Generated code has a virtual filename. Some failures
+  still supply only the current position or an internal failure site.
 - Calls are synchronous. Reuse them sequentially. CM1 and the generated
   lexers retain shared storage. Overlapping public calls return `CP1_BUSY`
   without changing the active job. Normal completion returns `CP1_OK`,
@@ -93,28 +112,38 @@ int main(void) {
   machine faults or undo arbitrary template side effects. Each output file
   is published by rename. Multi-file results are published individually.
 
-## What changed
+## Language implementation
 
-The CP1 code in `src/` implements the drivers, file handling, workspace,
-identifier and scope indexes, integer codec, literal escaping, diagnostics,
-template pipeline, CM1 bindings, bytecode stores and C output buffers.
-Node allocations use aligned arena offsets. Arrays can grow in place at
-the end of the arena. After parsing, the compiler keeps the serialized
-image and reclaims temporary parser storage. A nested compiler switches
-to a fresh frame and restores its parent on success.
+* [src/syntax/](src/syntax/) contains both Lemon grammars, re2c lexers and
+  their token adapters. Grammar actions are named CP1 functions marked with
+  `@process` and `@real-name`. Generation checks the callbacks against the
+  grammar. It extracts the actual token and lexer layouts from CP1 output,
+  so there is only one definition of their field types and order.
+* [src/parser.cp1](src/parser.cp1) and the `parse-*.cp1` files in
+  [src/cp1/](src/cp1/) build the CP1 syntax tree and serialized images.
+  The same directory contains type analysis, overload resolution, statement
+  and expression checking, reflection, template generation and C emission.
+* [src/compiler.cp1](src/compiler.cp1) drives semantic analysis.
+  [resolve.cp1](src/cp1/resolve.cp1) follows imports and expands templates in
+  batches. It indexes overloads by scope and name, keeping declaration order
+  for reflection. [index.cp1](src/index.cp1) compares template arguments by
+  content even when two checksums coincide.
+* [src/cm1.cp1](src/cm1.cp1) and [src/cm1/](src/cm1/) handle CM1 parsing,
+  constants, type layout, symbol binding, block scopes and bytecode generation.
+  Name slots reset when an identifier is reused. The C preprocessor and the
+  [CM1 interpreter](runtime/cm1.c) live here in the checkout. Standalone CM1
+  emits a copy of the interpreter with its C binding.
+* The language passes adapt existing CP1 and CM1 rules and emitters alongside
+  the rewritten passes. C also provides the API recovery boundary, parser
+  integration, compiler frame switching and QuickJS integration. See
+  [vendor/README.md](vendor/README.md) for third-party code.
 
-Expression IDs stay compact across table growth. The binary format uses
-integer values. Statement lists and stable arena objects use direct
-pointers. Resolving an expression ID still requires a table lookup.
-
-This is a rewrite of the execution and storage layers. It shares the
-existing grammars, lexer rules, much of semantic analysis and emission,
-the CM1 preprocessor and interpreter, and QuickJS. [prepare.py](prepare.py)
-assembles those passes in the build directory, including the CP1 sections
-marked with `// @` in the driver files. It depends on the layout of the
-parent and CM1 sources. C handles the recovery boundary, generated parser
-and compiler state, and interpreter interfaces. The old disk cache is
-bypassed, so templates execute on each compilation.
+The arena stores aligned syntax nodes. Expression IDs remain compact across
+table growth, and statement lists use direct pointers to stable nodes.
+Each expression records whether it is unseen, being processed or complete.
+After parsing, the compiler retains the serialized image and reclaims parser
+scratch space. A nested compiler switches to a fresh frame. Templates execute
+on every compilation.
 
 Current limits include 16 MiB source files, 255-byte CP1 input names,
 16 compiler frames including the root, 131,072 CM1 identifiers, 32 MiB
@@ -123,12 +152,14 @@ A large source may need a larger workspace before reaching those limits.
 
 ## Verification
 
-`make test` compiles and runs the feature fixtures. It also tests imports,
-nested templates, 64 native expansions twice in one host, mixed JS and
-native templates, malformed input, failed VM calls, workspace exhaustion
-and cross-call recovery. [tests/session.cp1](tests/session.cp1) runs all
-three APIs in one process for 24 rounds. When the original parser is
-available, the suite compares both serialized images byte for byte.
+`make test` compiles and executes the CP1 feature cases, CM1 bindings and the
+embedded host. Tests cover overloaded calls, operator chains, import graphs,
+nested and mixed templates, 64 native expansions twice in one process, CM1
+constants and scopes, large struct tables, malformed inputs and recovery after
+errors. [tests/session.cp1](tests/session.cp1) exercises all three APIs for
+24 rounds. [tests/images.sha256](tests/images.sha256) records the two reference
+parser images for each of the original 11 feature cases. The test checks the
+digest of every generated image without running a second parser.
 
 ```sh
 make -B -j4 CFLAGS='-O1 -g -fsanitize=address -fno-omit-frame-pointer' test
@@ -136,7 +167,6 @@ make -B -j4 test
 python3 tests/benchmark.py
 ```
 
-The optional benchmark requires the parent compiler binary. It measures
-CLI startup and compilation of the 64-template fixture in fresh directories,
-alternates tool order and excludes one warm-up per tool. Results depend on
-the two builds, file system and workload.
+The benchmark measures startup and compilation of the 64-template fixture in
+fresh directories. It discards one warm-up and reports the median of eight
+runs. Pass `--baseline /path/to/compiler` for an optional alternating comparison.

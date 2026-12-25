@@ -1,13 +1,19 @@
 """Measure fresh-directory compilation of 64 native templates, including CLI startup."""
+import argparse
 import statistics
 import subprocess
 import tempfile
 import time
 from pathlib import Path
-from test import BIN, PARENT, ROOT, many_templates
+from test import BIN, ROOT, many_templates
 
 source = many_templates(32)
-compilers = (PARENT/'bin/cp1-compile', BIN/'cp1-compile')
+parser = argparse.ArgumentParser()
+parser.add_argument('--baseline', type=Path, help='Optional compiler for comparison')
+args = parser.parse_args()
+compilers = [BIN/'cp1-compile']
+if args.baseline:
+    compilers.append(args.baseline.resolve())
 times = {path: [] for path in compilers}
 with tempfile.TemporaryDirectory(dir=ROOT/'build') as tmp:
     for i in range(9):
@@ -21,7 +27,7 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build') as tmp:
             if i:
                 times[tool].append(elapsed)
             else:
-                # Validate both programs during the untimed warm-up round.
+                # Validate the generated program during the untimed warm-up round.
                 subprocess.run(['cc', 'many.c', '-o', 'program'], cwd=work, check=True)
                 subprocess.run(['./program'], cwd=work, check=True, timeout=10)
 

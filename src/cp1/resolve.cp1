@@ -1,0 +1,149 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+// Paths have dense, stable IDs. The queue records discovery order, while the
+// per-path record prevents both repeated reads and contradictory imports.
+struct 'dependency[origin'file, queued'bool, required'bool]
+dependencies'dependency.[]
+pending'include[]
+pending-c'u32
+include-add(len'u8, str'char[])'include {
+   row' = .include-map.get-or-insert(str, len, .include-c)
+   if row != -1 { return 'include(row) }
+   row = .include-c++
+   if .include-cap < .include-c {
+      old' = .include-cap
+      grow(.include-cap, .include-c)
+      realloc(.include-len-v, .include-cap, old)
+      realloc(.include-str-v, .include-cap, old)
+      realloc(.dependencies, .include-cap, old)
+      realloc(.pending, .include-cap, old)
+   }
+   .include-len-v[row] = len
+   .include-str-v[row] = str
+   return 'include(row)
+}
+import(path'include, require'bool, file'file) {
+   dep' = .dependencies[path]
+   if dep.queued {
+      if require && !dep.required {
+         if file != #nil { location(file.path(), 1, 1) }
+         'c1.stdout{"Cannot require '" path "' after an import-only declaration in " dep.origin ". Use require there as well.\n"}
+         'c.exit(#failure)
+      }
+      return
+   }
+   dep.origin = file
+   dep.queued = true
+   dep.required = require
+   .pending[.pending-c++] = path
+}
+
+duplicate-template(d'template-code-data, first'template-code-data) {
+   location(d.file.path(), d.row, 1)
+   'c1.stdout{"Duplicate template '" d.name "'. First defined at " first.file '': first.row ''\n}
+}
+resolve-inputs() {
+   next' = 'u32(0)
+   inst' = 'template-inst(0)
+   loop {
+      // Load declarations before expanding each batch. Expansion can enqueue
+      // both additional files and new template instances.
+      loop next < .pending-c {
+         path' = .pending[next++]
+         read(path.str(), path.len(), false, .dependencies[path].required)
+      }
+      stop' = .template-inst-c
+      if inst == stop { break }
+      loop inst < stop {
+         ti' = .template-inst-v[inst++]
+         row' = 'u32(0)
+         if .definitions.count != 0 {
+            pos' = definition-slot(ti.at, ti.name, name-hash(ti.at, ti.name))
+            row = .definitions.slots[pos].row
+         }
+         if row == 0 {
+            location(ti.file.path(), ti.row, ti.col)
+            'c1.stdout{"Cannot find a definition for template '" ti.name "'\n"}
+            'c.exit(#failure)
+         }
+         expand(.template-code-v[row - 1], ti)
+      }
+   }
+}
+expand(tc'template-code-data, ti'template-inst-data) {
+   meta-begin(tc.file.path(), tc.name.str(), tc.row, ti.arg-crc32c)
+   .jscode-buf-len = 0
+   if .jscode-buf-cap == 0 {
+      .jscode-buf-cap = 4096
+      'c.malloc-arr(.jscode-buf-data, .jscode-buf-cap)
+   }
+   emit-lines(tc, true)
+   if tc.js { expand-js(tc, ti) } else { expand-native(tc, ti) }
+}
+
+// Keep the namespace's declaration list for reflection. Ordinary resolution
+// visits only the overloads of a single (scope, name) pair, in source order.
+functions'index.
+function-slot(scope'at, name'id, hash'u32)'u32 {
+   m' = .functions
+   pos' = hash & m.mask
+   loop m.slots[pos].row != 0 {
+      if hash == m.slots[pos].hash {
+         f' = .func-v[m.slots[pos].row - 1]
+         if (scope == f.at) && (name == f.decl.name) { break }
+      }
+      pos = (pos + 1) & m.mask
+   }
+   return pos
+}
+first-function(scope'at, name'id)'func {
+   if .functions.count == 0 { return #nil }
+   pos' = function-slot(scope, name, name-hash(scope, name))
+   return 'func(.functions.slots[pos].row - 1)
+}
+same-signature(a'decl-func, b'decl-func)'bool {
+   if (a.farg-c != b.farg-c) || (a.group-c != b.group-c) { return false }
+   if 'c.memcmp(a.group-v, b.group-v, a.group-c) != 0 { return false }
+   // Only two angle-bracket overloads can distinguish types in group one.
+   if a.angle && b.angle {
+      loop i' = 0; a.group-v[0]; i++ {
+         left' = a.farg-v[i].decl.type.ptr()
+         right' = b.farg-v[i].decl.type.ptr()
+         if (left.type != right.type) || (left.name.id != right.name.id) { return false }
+      }
+   }
+   return true
+}
+bind-function(id'func) {
+   f' = id.ptr()
+   f.overload-next = #nil
+   m' = .functions
+   m.ensure()
+   hash' = name-hash(f.at, f.decl.name)
+   pos' = function-slot(f.at, f.decl.name, hash)
+   if m.slots[pos].row == 0 {
+      m.insert(pos, hash, 'base(id) + 1)
+      m.count++
+   } else {
+      prev' = .func-v[m.slots[pos].row - 1]
+      loop {
+         if same-signature(f, prev) {
+            location(f.file.path(), f.begin-row, f.begin-col)
+            'c1.stdout{"Duplicate function '" f.decl.name "'. First declared at " prev.file '': prev.begin-row '': prev.begin-col ''\n}
+            'c.exit(#failure)
+         }
+         if prev.overload-next == #nil { break }
+         prev = prev.overload-next.ptr()
+      }
+      prev.overload-next = id
+   }
+   scope' = f.at.ptr()
+   if scope.func-c == scope.func-cap {
+      old' = scope.func-cap
+      grow(scope.func-cap, scope.func-c + 1)
+      realloc(scope.func-v, scope.func-cap, old)
+   }
+   scope.func-v[scope.func-c++] = id
+}
+}

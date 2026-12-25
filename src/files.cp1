@@ -4,7 +4,7 @@ require "Posix/unistd.cp1"
 'c = 'libc
 'x = 'posix
 using 'engine {
-   directory(cm'bool)'char[] @real-name(gp_directory)
+   directory(cm1'bool)'char[] @real-name(gp_directory)
    #path-limit = 4096
    #include-limit = 64
    includes'char[#include-limit][]

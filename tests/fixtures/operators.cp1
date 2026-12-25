@@ -1,0 +1,7 @@
+main()'cint {
+   if (20 % 6 % 2) != 0 { return 1 }
+   if (20 % 6 % 3) != 2 { return 2 }
+   if ((20 / 6) % 2) != 1 { return 3 }
+   if (20 / (6 % 4)) != 10 { return 4 }
+   return 0
+}

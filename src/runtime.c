@@ -23,9 +23,9 @@ extern void gp_reset_location(void);
 extern void gp_location(char *, uint32_t, uint32_t);
 extern void gp_explain(char *, size_t, char *);
 
-char *gp_directory(bool cm) {
-    const char *base = cm ? job->cm1_include_dir : job->include_dir;
-    return (char *)(base ? base : cm ? GP_ROOT "/cm1/include" : GP_ROOT "/include");
+char *gp_directory(bool cm1) {
+    const char *base = cm1 ? job->cm1_include_dir : job->include_dir;
+    return (char *)(base ? base : cm1 ? GP_ROOT "/include/cm1" : GP_ROOT "/include");
 }
 
 void gp_record(const void *data, size_t n) {
@@ -34,11 +34,6 @@ void gp_record(const void *data, size_t n) {
     used += n;
     detail[used] = 0;
 }
-
-void stdout_then_print_error(void *s, int n) {
-    if (n > 0) gp_record(s, (size_t)n);
-}
-void cm1_print_error(char *s, uint32_t n) { gp_record(s, n); }
 
 static int record_args(const char *format, va_list args) {
     size_t room = sizeof detail - used;
@@ -68,16 +63,18 @@ _Noreturn void gp_stop(const char *file, unsigned line) {
     char *p = strchr(detail, ':');
     unsigned row, col;
     int width = 0;
-    if (p && (size_t)(p - detail) < 4096 &&
-        sscanf(p + 1, "%u:%u%n", &row, &col, &width) == 2 && width) {
+    /* A location mentioned later in a message (for example the first
+     * declaration of a duplicate) must not replace the actual error site. */
+    bool prefix = p && p > detail && (size_t)(p - detail) < 4096 &&
+                  p == strpbrk(detail, ": \t\n");
+    if (prefix && sscanf(p + 1, "%u:%u%n", &row, &col, &width) == 2 && width) {
         *p = 0;
         gp_location(detail, row, col);
         message = p + 1 + width;
         int end = 0;
         if (sscanf(message, " - %*u:%*u:%n", &end) == 0 && end) message += end;
         message += strspn(message, ": ");
-    } else if (p && (size_t)(p - detail) < 4096 &&
-               sscanf(p + 1, "%u:%n", &row, &width) == 1 && width) {
+    } else if (prefix && sscanf(p + 1, "%u:%n", &row, &width) == 1 && width) {
         *p = 0;
         gp_location(detail, row, 1);
         message = p + 1 + width;

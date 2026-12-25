@@ -1,0 +1,37 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
+union 'rdr[
+   ref'ref,
+   pos'usz,
+   p1'u8[],
+   p2'u16[],
+   char'char[],
+   p4'u32[],
+   f4'f32[],
+   f8'f64[],
+   ] {
+   n1(r'this)'u8 @inline {
+      val' = r.p1[0]
+      r.pos++
+      return val
+   }
+   id(r'this)'id @inline {
+      return r.n()
+   }
+   tok(r'this)'token @inline {
+      return r.n1()
+   }
+   copy(r'this, data'ref, size'i32) @inline {
+      'c.memcpy(data, r.ref, size)
+      r.pos += size
+   }
+   b(r'this)'bool @inline {
+      return r.n1() != 0
+   }
+   set(r'this, ref'ref) @inline {
+      r.ref = ref
+   }
+}
+
+}

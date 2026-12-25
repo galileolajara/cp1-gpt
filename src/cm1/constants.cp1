@@ -1,0 +1,62 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cm1 {
+   // Nested declarators temporarily share this stack. A declaration copies
+   // its slice into the type table before releasing the mark.
+   #dimension-limit = 256
+   dimension-v'u32[#dimension-limit]
+   dimension-c'u32
+   mark()'u32 @process @real-name(cm1_act_dimension_mark) { return .dimension-c }
+   dimensions(start'u32)'u32[] @process @real-name(cm1_act_dimensions) {
+      return &.dimension-v[start]
+   }
+   release-dimensions(start'u32) @process @real-name(cm1_act_release_dimensions) {
+      .dimension-c = start
+   }
+   constant-error(where'line-info, message'char[]) {
+      'c1.stdout{where ": " message ''\n}
+      'c.exit(#failure)
+   }
+   push-dimension(n'i64, where'line-info) @process @real-name(cm1_act_push_dimension) {
+      if n <= 0 { constant-error(where, "Array length must be greater than zero") }
+      if 'u64(n) > 4294967295u64 { constant-error(where, "Array length exceeds 32 bits") }
+      if .dimension-c >= #dimension-limit { constant-error(where, "Too many array dimensions") }
+      .dimension-v[.dimension-c++] = n
+   }
+
+   // The arithmetic builtins detect signed overflow without first invoking
+   // C's undefined signed arithmetic. Keep operator policy in this pass.
+   include <stdint.h> {
+      add-overflow(a'i64, b'i64, out'i64&)'bool @no-decl(__builtin_add_overflow)
+      sub-overflow(a'i64, b'i64, out'i64&)'bool @no-decl(__builtin_sub_overflow)
+      mul-overflow(a'i64, b'i64, out'i64&)'bool @no-decl(__builtin_mul_overflow)
+   }
+   constant(a'i64, op'math-op, b'i64, where'line-info)'i64 @process @real-name(cm1_act_constant) {
+      value'i64
+      switch op {
+         case #add { if !add-overflow(a, b, value) { return value } }
+         case #sub { if !sub-overflow(a, b, value) { return value } }
+         case #mul { if !mul-overflow(a, b, value) { return value } }
+         case #div, #mod {
+            if b == 0 { constant-error(where, "Division by zero in constant expression") }
+            if (a != 'i64(9223372036854775808u64)) || (b != -1) {
+               if op == #mod { return a % b }
+               return a / b
+            }
+         }
+         case #shl, #shr {
+            if (||, a < 0, b < 0, b >= 32) {
+               constant-error(where, "Constant shifts need a nonnegative value and a shift from 0 to 31")
+            }
+            if op == #shr { return a >> b }
+            if 'u64(a) <= (4294967295u64 >> b) { return a << b }
+         }
+         case #and { return a & b }
+         case #or { return a | b }
+         case #xor { return a ^ b }
+         default { constant-error(where, "Unsupported constant operator") }
+      }
+      constant-error(where, "Integer overflow in constant expression")
+      return 0
+   }
+}

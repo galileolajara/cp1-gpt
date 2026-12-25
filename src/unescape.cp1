@@ -1,3 +1,6 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
 char-escape-value(c'char)'i32 {
    if c == ''a { return 7 }
    if c == ''b { return 8 }
@@ -11,4 +14,5 @@ char-escape-value(c'char)'i32 {
    'c1.stdout{.input-path '': .row '': .col ": Invalid character escape '\\" c "'\n"}
    'c.exit(#failure)
    return 0
+}
 }

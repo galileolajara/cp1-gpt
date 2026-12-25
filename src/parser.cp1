@@ -1,4 +1,771 @@
+require "LibCp1/stdout.cp1"
+require "LibCp1/sprintf.cp1"
+require "LibC/stdio.cp1"
+require "LibC/stdlib.cp1"
+require "LibC/string.cp1"
+require "Posix/fcntl.cp1"
+require "Posix/unistd.cp1"
+require "Posix/stat.cp1"
+'c = 'libc
+'c1 = 'libcp1
+'x = 'posix
+using 'cp1 {
+lex-part-1'char @const[] @extern @real-name(lex_part_1)
+ctx-begin-row'u32
+ctx-begin-col'u32
+ctx-end-row'u32
+ctx-end-col'u32
+#build-common-codes{}
+import-v'include[]
+import-require-v'u8[]
+import-cap'u32
+import-c'u32
+decl-import(path'include, row'u32, col'u32, require'bool) @process @real-name(cp1_act_decl_import) {
+   if !path.validate(err?) {
+      'c1.stdbuf{.input-path '': row '': col ": Import path "}
+      err.print(path)
+      'c.exit(#failure)
+   }
+   loop i' = 0; .import-c; i++ {
+      if .import-v[i] == path {
+         return
+      }
+   }
+   i' = .import-c++
+   if .import-cap <= .import-c {
+      old-cap' = .import-cap
+      .import-cap = grow(.import-c)
+      realloc(.import-v, .import-cap, old-cap)
+      realloc(.import-require-v, (.import-cap + 7) >> 3, (old-cap + 7) >> 3)
+   }
+   .import-v[i] = path
+   if require {
+      .import-require-v[i >> 3] |= 1 << (i & 7)
+   }
+}
+decl-template-inst(name'id, row'u32, col'u32) @process @real-name(cp1_act_decl_template_inst) {
+   at' = .decl-at
+   arg-buf' = .string-buf
+   arg-len' = .string-len
+   arg-crc32c' = crc32c(0, arg-buf, arg-len)
+   ti'template-inst-data. = ?
+   ti.name = name
+   ti.arg = arg-buf
+   ti.arg-len = arg-len
+   ti.arg-crc32c = arg-crc32c
+   ti.at = at
+   ti.row = row
+   ti.col = col
+   if template-inst(ti) {
+      // The lexer reuses its scratch buffer after every reduction.
+      arg'char[]
+      quick-alloc-arr(arg, arg-len)
+      'c.memcpy(arg, arg-buf, arg-len)
+      .template-inst-v['base(.template-inst-c) - 1].arg = arg
+   }
+}
+duplicate-template(d'template-code-data, first'template-code-data) {
+   update-position(d.row, 1)
+   'c1.stdout{"Duplicate template '" d.name "'. First defined at line " first.row ''\n}
+}
+decl-template-code(name'id, row'u32, no-cache'bool, js'bool, with-reflection'bool) @process @real-name(cp1_act_decl_template_code) {
+   at' = .decl-at
+   i' = .template-code-c++
+   if .template-code-cap <= .template-code-c {
+      old-cap' = .template-code-cap
+      .template-code-cap = 'template-code(grow('base(.template-code-c)))
+      realloc(.template-code-v, 'base(.template-code-cap), 'base(old-cap))
+   }
+   td' = .template-code-v[i]
+   td.name = name
+   code-len' = .string-len
+   code'u8[]
+   quick-alloc-arr(code, code-len)
+   'c.memcpy(code, .string-buf, code-len)
+   td.code = code
+   td.code-len = code-len
+   td.code-crc32c = crc32c(0, code, code-len)
+   td.at = at
+   td.row = row
+   td.line-c = .template-code-line-c
+   td.no-cache = no-cache
+   td.js = js
+   td.with-reflection = with-reflection
+   register-template(i)
+}
+include-add(len'u8, str'char[])'include {
+   found' = .include-map.get-or-insert(str, len, .include-c)
+   if found == -1 {
+      include' = .include-c++
+      if .include-cap <= .include-c {
+         old-cap' = .include-cap
+         grow(.include-cap, .include-c)
+         realloc(.include-str-v, .include-cap, old-cap)
+         realloc(.include-len-v, .include-cap, old-cap)
+      }
+      text'char[] = quick-alloc(len + 1)
+      'c.memcpy(text, str, len)
+      text[len] = 0
+      .include-str-v[include] = text
+      .include-len-v[include] = len
+      return include
+   } else {
+      // found
+      return found
+   }
+}
+ctx-func'decl-func
+id-in-header-v'u8[]
+id-in-header-idx-v'u32[]
+id-in-header-id-v'u32[]
+id-in-header-c'i32
+
+at-in-header-v'u8[]
+at-in-header-idx-v'u32[]
+at-in-header-at-v'u32[]
+at-in-header-c'i32
+
+decl-include'include
+decl-include-row'u32
+decl-include-col'u32
+id-add(len'u8, str'char[])'id {
+   found' = .id-map.get-or-insert(str, len, .id-c)
+   if found == -1 {
+      id' = .id-c++
+      if .id-cap <= .id-c {
+         old-cap' = .id-cap
+         grow(.id-cap, .id-c)
+         realloc(.id-str-v, .id-cap, old-cap)
+         realloc(.id-len-v, .id-cap, old-cap)
+      }
+      text'char[] = quick-alloc(len + 1)
+      'c.memcpy(text, str, len)
+      text[len] = 0
+      .id-str-v[id] = text
+      .id-len-v[id] = len
+      return id
+   } else {
+      // found
+      return found
+   }
+}
+type-info-begin(const'bool) @process @real-name(cp1_act_type_info_begin) {
+   .decl-var.size-c = 0
+   .decl-var.type-info.init()
+   .decl-var.type-info.const = const
+   .decl-var.flags = #0
+}
+type-info-finalize() @process @real-name(cp1_act_type_info_finalize) {
+   .decl-var.type-info.finalize()
+}
+type-info-arr(expr-v'expr-i[], expr-c'u8) @process @real-name(cp1_act_type_info_arr) {
+   if expr-v == null {
+      type-info-arr(#nil)
+      return
+   }
+   loop expr-c > 0 {
+      expr-c--
+      type-info-arr(expr-v[expr-c])
+   }
+}
+type-info-arr(expr'expr-i) {
+   ti' = .decl-var.type-info
+   if (ti.array-c + 1) >= #type-info-star-limit { codec-error("Too many array dimensions") }
+   ti.array-c += 1
+   ti.ref-v[ti.array-c] = 0
+   if expr != #nil {
+      vd' = .decl-var
+      if vd.size-c == 0 {
+         quick-alloc-arr(vd.size-expr-v, #decl-var-size-limit)
+      }
+      vd.size-expr-v[vd.size-c++] = expr
+   }
+}
+type-info-ref(c'i8) @process @real-name(cp1_act_type_info_ref) {
+   ti' = .decl-var.type-info
+   ti.ref-v[ti.array-c] += c
+}
+type-info-static() @process @real-name(cp1_act_type_info_static) {
+   .decl-var.type-info.built-in = true
+}
+decl-include-begin(inc'include, row'u32, col'u32) @process @real-name(cp1_act_decl_include_begin) {
+   if .decl-include != #nil {
+      'c1.stdout{.input-path '': row '': col ": Cannot include inside another include of " .decl-include-row '': .decl-include-col ''\n}
+      'c.exit(#failure)
+      return
+   }
+   .decl-include = inc
+   .decl-include-row = row
+   .decl-include-col = col
+}
+decl-include-end() @process @real-name(cp1_act_decl_include_end) {
+   .decl-include = #nil
+}
+at-basic-type(type'basic-type-id)'at @process @real-name(cp1_act_at_basic_type) {
+   loop i' = 'at(0); .at-c; i++ {
+      at' = .at-v[i]
+      if (&&, at.type == #basic, at.name.basic == type) {
+         return i
+      }
+   }
+   build-idx' = .at-c++
+   if .at-cap <= .at-c {
+      old-cap' = .at-cap
+      .at-cap = 'at(grow('base(.at-c)))
+      realloc(.at-v, 'base(.at-cap), 'base(old-cap))
+   }
+   at' = .at-v[build-idx]
+   at.parent = #root
+   at.type = #basic
+   at.name.basic = type
+   return build-idx
+}
+at-begin() @process @real-name(cp1_act_at_begin) {
+   .build-at = .decl-at
+}
+at-begin-relative-pause'bool
+at-begin-relative-pause() @process @real-name(cp1_act_at_begin_relative_pause) {
+   .at-begin-relative-pause = true
+}
+at-begin-relative-resume() @process @real-name(cp1_act_at_begin_relative_resume) {
+   .at-begin-relative-pause = false
+}
+at-begin-relative() @process @real-name(cp1_act_at_begin_relative) {
+   if .at-begin-relative-pause {
+      .build-at = .decl-at
+   } else {
+      .build-at = #relative
+   }
+}
+enum 'alias[#nil = -1, #0]'i32
+at-alias-c'alias
+at-alias-cap'alias
+at-alias-name-v'id[]
+at-alias-at-v'at[]
+at-alias-pos-v'row-col.[]
+struct 'row-col[row'u32, col'u32]
+build-at'at
+at-push(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_act_at_push) {
+   if .build-at == #relative {
+      loop i' = 0; .at-alias-c; i++ {
+         if .at-alias-name-v[i] == name {
+            .build-at = .at-alias-at-v[i]
+            return
+         }
+      }
+   }
+   decl-at-add(name, type, row, col)
+}
+decl-alias(name'id, at'at, row'u32, col'u32) @process @real-name(cp1_act_decl_alias) {
+   loop i' = 0; .at-alias-c; i++ {
+      if .at-alias-name-v[i] == name {
+            // Ok, because templates might emit duplicate aliases
+            'c1.stdout{.input-path '': row '': col ": Alias '" name " was already declared at " .at-alias-pos-v[i].row '': .at-alias-pos-v[i].col ''\n}
+            'c.exit(#failure)
+         return
+      }
+   }
+   alias-idx' = .at-alias-c++
+   if .at-alias-cap <= .at-alias-c {
+      old-cap' = .at-alias-cap
+      .at-alias-cap = 'alias(grow('base(.at-alias-c)))
+      realloc(.at-alias-name-v, 'base(.at-alias-cap), 'base(old-cap))
+      realloc(.at-alias-at-v, 'base(.at-alias-cap), 'base(old-cap))
+      realloc(.at-alias-pos-v, 'base(.at-alias-cap), 'base(old-cap))
+   }
+   .at-alias-name-v[alias-idx] = name
+   .at-alias-at-v[alias-idx] = at
+   .at-alias-pos-v[alias-idx].row = row
+   .at-alias-pos-v[alias-idx].col = col
+}
+at-done()'at @process @real-name(cp1_act_at_done) {
+   return .build-at
+}
+at-create(parent'at, type'name-type, name'id)'at {
+   found' = .at-map.get-or-insert(parent, type, name, 'base(.at-c))
+   if found != -1 { return found }
+   build-idx' = .at-c++
+   if .at-cap <= .at-c {
+      old-cap' = .at-cap
+      .at-cap = 'at(grow('base(.at-c)))
+      realloc(.at-v, 'base(.at-cap), 'base(old-cap))
+   }
+   at' = .at-v[build-idx]
+   at.parent = parent
+   at.type = type
+   at.name.id = name
+   return build-idx
+}
+at-create-basic(basic'basic-type-id)'at {
+   loop i' = 'at(0); .at-c; i++ {
+      at' = .at-v[i]
+      if (&&,
+         at.type == #basic,
+         at.name.basic == basic) {
+         return i
+      }
+   }
+   build-idx' = .at-c++
+   if .at-cap <= .at-c {
+      old-cap' = .at-cap
+      .at-cap = 'at(grow('base(.at-c)))
+      realloc(.at-v, 'base(.at-cap), 'base(old-cap))
+   }
+   at' = .at-v[build-idx]
+   at.parent = #root
+   at.type = #basic
+   at.name.basic = basic
+   return build-idx
+}
+
+decl-at'at
+#decl-at-nest-limit'i32 = 4
+decl-at-v'at[#decl-at-nest-limit]
+decl-at-c'u8
+err-msg-namespace-limit(row'u32, col'u32) {
+   'c1.stdout{.input-path '': row '': col ": Max number of names in namespace reached.\n"}
+   'c.exit(#failure)
+}
+decl-at-add(name'id, type'name-type, row'u32, col'u32) @process @real-name(cp1_act_decl_at_add) {
+   parent' = .build-at
+   .build-at = at-create(.build-at, type, name)
+   parent-c' = 0
+   loop (parent != #relative) && (parent != #root) {
+      parent-c++
+      parent = parent.ptr().parent
+   }
+   if parent-c >= #decl-at-nest-limit {
+      err-msg-namespace-limit(row, col)
+   }
+}
+decl-at-basic(type'basic-type-id) @process @real-name(cp1_act_decl_at_basic) {
+   if .decl-at != #root {
+      'c1.stdout{.input-path '': .row '': .col ": Error, you cannot use 'using' on primitive types while inside another 'using'\n"}
+      'c.exit(#failure)
+   }
+   .build-at = at-create-basic(type)
+}
+decl-at-begin(row'u32, col'u32) @process @real-name(cp1_act_decl_at_begin) {
+   if .decl-at-c == #decl-at-nest-limit {
+      err-msg-namespace-limit(row, col)
+   }
+   .decl-at-v[.decl-at-c++] = .decl-at
+   .decl-at = .build-at
+}
+decl-at-end() @process @real-name(cp1_act_decl_at_end) {
+   .decl-at-c--
+   .decl-at = .decl-at-v[.decl-at-c]
+}
+struct 'token-data-i32[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'i32 @real-name,
+   id2'i32 @real-name,
+   id3'i32 @real-name,
+]
+struct 'token-data-f32[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f32'f32 @real-name,
+]
+struct 'token-data-f64[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   f64'f64 @real-name,
+]
+struct 'token-data-u64[
+   row'u32 @real-name,
+   col'u32 @real-name,
+   id'u64 @real-name(u64),
+]
+struct 'token-data-index[
+   v'cint[15] @real-name,
+   c'cint @real-name,
+]
+union 'token-data[
+   i32'token-data-i32. @real-name(basic),
+   f32'token-data-f32. @real-name,
+   f64'token-data-f64. @real-name,
+   u64'token-data-u64. @real-name,
+   index'token-data-index. @real-name,
+   pointer'ref @real-name,
+]
+include <stdlib.h> {
+   parse-single(str'char[], end'ref)'f32 @no-decl(strtof)
+   parse-double(str'char[], end'ref)'f64 @no-decl(strtod)
+}
+include <math.h> {
+   finite(value'f64)'bool @no-decl(isfinite)
+}
+struct 'lexer[
+   start'char[] @real-name,
+   cursor'char[] @real-name,
+   source'char[] @real-name,
+   row'u32 @real-name,
+   col'u32 @real-name,
+   meta-start'char[] @real-name(meta_start),
+] {
+   init(lex'this, data'u8[]) {
+      lex.source = data
+      lex.meta-start = null
+      lex.start = data
+      lex.cursor = data
+   }
+   scan(lex'this)'token @real-name(cp1_lexer_scan)
+   get-oct(lex'this)'u32 {
+      r-start'rdr.
+      r-start.ref = lex.start + 2
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos
+      if length > 11 {
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c.exit(#failure)
+      }
+      val' = 'u64(0)
+      loop length {
+         val = (val * 'u64(8)) + (r-start.p1[0] - ''0)
+         r-start.pos++
+      }
+      if val > 4294967295u {
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+         'c.exit(#failure)
+      }
+      return 'u32(val)
+   }
+   get-hex(lex'this)'u32 {
+      r-start'rdr.
+      r-start.ref = lex.start + 2
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos
+      if length > 8 {
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c.exit(#failure)
+      }
+      val' = 'u64(0)
+      loop length {
+         c' = r-start.p1[0]
+         if c >= ''a {
+            val = (val * 'u64(16)) + ((r-start.p1[0] - ''a) + 10)
+         } elif c >= ''A {
+            val = (val * 'u64(16)) + ((r-start.p1[0] - ''A) + 10)
+         } else {
+            val = (val * 'u64(16)) + (r-start.p1[0] - ''0)
+         }
+         r-start.pos++
+      }
+      if val > 4294967295u {
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+         'c.exit(#failure)
+      }
+      return 'u32(val)
+   }
+   get-f32(lex'this)'f32 {
+      val' = parse-single(lex.start, null)
+      if !finite('f64(val)) { codec-error("Floating-point literal exceeds the f32 range") }
+      return val
+   }
+   get-f64(lex'this)'f64 {
+      val' = parse-double(lex.start, null)
+      if !finite(val) { codec-error("Floating-point literal exceeds the f64 range") }
+      return val
+   }
+   get-int(lex'this, len-minus'u8)'u32 {
+      r-start'rdr.
+      r-start.ref = lex.start
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos - len-minus
+      if length > 10 {
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c.exit(#failure)
+      }
+      val' = 'u32(0)
+      if length == 10 {
+         loop 9 {
+            val = (val * 'u32(10)) + (r-start.p1[0] - ''0)
+            r-start.pos++
+         }
+         old-val' = val
+         val = (val * 'u32(10)) + (r-start.p1[0] - ''0)
+         if (val / 10) < old-val {
+            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c.exit(#failure)
+         }
+      } else {
+         loop length {
+            old-val' = val
+            val = (val * 'u32(10)) + (r-start.p1[0] - ''0)
+            if (val / 10) < old-val {
+               'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+               'c.exit(#failure)
+            }
+            r-start.pos++
+         }
+      }
+      if len-minus == 0 { // no suffix, meaning its a signed integer
+         if val > 2147483647 {
+            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c.exit(#failure)
+         }
+      }
+      return val
+   }
+   get-u64(lex'this)'u64 {
+      r-start'rdr.
+      r-start.ref = lex.start
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos - 3 // -3 to remove u64 suffix
+      if length > 20 { // 18446744073709551615
+         'c1.stdout{.input-path '': .row '': .col ": Integer literal was too long\n"}
+         'c.exit(#failure)
+      }
+      val' = 'u64(0)
+      if length == 20 {
+         loop 19 {
+            val = (val * 'u64(10)) + (r-start.p1[0] - ''0)
+            r-start.pos++
+         }
+         old-val' = val
+         val = (val * 'u64(10)) + (r-start.p1[0] - ''0)
+         if (val / 10) < old-val {
+            'c1.stdout{.input-path '': .row '': .col ": Integer literal was out of bounds\n"}
+            'c.exit(#failure)
+         }
+      } else {
+         loop length {
+            val = (val * 'u64(10)) + (r-start.p1[0] - ''0)
+            r-start.pos++
+         }
+      }
+      return val
+   }
+   get-id(lex'this, begin'u8, end'u8)'i32 {
+      r-start'rdr.
+      r-start.ref = lex.start
+      r-start.pos += begin
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos - end
+      if length > 255 {
+         'c1.stdout{"too long id was detected\n"}
+         'c.exit(#failure)
+      }
+      len' = 'u8(length)
+      return id-add('u8(length), r-start.char)
+   }
+   get-include(lex'this)'i32 {
+      r-start'rdr.
+      r-start.ref = lex.start
+      r-start.pos += 8
+      r-cursor'rdr.
+      r-cursor.ref = lex.cursor
+      length' = r-cursor.pos - r-start.pos
+      if length > 255 {
+         'c1.stdout{"too long include was detected\n"}
+         'c.exit(#failure)
+      }
+      return include-add(length, r-start.char)
+   }
+}
+last-token'token
+struct 'parser[] {
+   alloc()'parser
+   free(psr'this)
+   parse(psr'this, t'token, tok'token-data.) @real-name(cp1Parse)
+}
+last-row'u32 @extern
+last-col'u32 @extern
+row'u32 @extern
+col'u32 @extern
+write-func(w'wtr, header'bool) @inline {
+   w.n('base(.func-c))
+   loop i' = 0; .func-c; {
+      f' = .func-v[i++]
+      w.n1(f.farg-c)
+      w.n(f.begin-row)
+      w.n(f.begin-col)
+      w.n(f.end-row)
+      w.n(f.end-col)
+      f.include.wr(w)
+      f.at.wr(w, header)
+      w.n1('u8(f.angle))
+      f.decl.wr(w, header)
+      loop j' = 0; f.farg-c; j++ {
+         f.farg-v[j].wr(w, header)
+      }
+      w.n1(f.this-idx)
+      if f.this-idx != -1 {
+         w.n1(f.this-group)
+      }
+      w.n1(f.group-c)
+      loop j' = 0; f.group-c; j++ {
+         w.n1(f.group-v[j])
+      }
+      if header {
+         if (f.flags & #inline) != #0 {
+            // proceed
+            f.flags.wr(w)
+         } else {
+            // remove #has-body flag
+            'func-flags('base(f.flags) & (-1 ^ 'base('func-flags#has-body))).wr(w)
+         }
+      } else {
+         f.flags.wr(w)
+      }
+      if (f.flags & #real-name) != #0 {
+         f.real-name.wr(w, header)
+      }
+      if (f.flags & #meta-method) != #0 {
+         f.meta-method-prefix1.wr(w, header)
+         f.meta-method-prefix2.wr(w, header)
+         f.meta-method-end.wr(w, header)
+      }
+      if (f.flags & #case) != #0 {
+         f.cas.wr(w, header)
+      }
+      if (f.flags & #decl) != #0 {
+         w.n(f.decl-len)
+         w.copy(f.decl-str, f.decl-len)
+      }
+      w.n1('base(f.overload))
+   }
+   .func-main.wr(w)
+   loop i' = 0; .func-c; {
+      f' = .func-v[i++]
+      if (f.flags & #has-body) == #0 { continue }
+      if header {
+         if (f.flags & #inline) != #0 {
+            // proceed
+         } else {
+            // remove #has-body flag
+            continue
+         }
+      }
+      pos-4'wtr.
+      pos-4.p1 = w.p1
+      w.check(4)
+      w.pos += 4
+      pos-4-next' = w.pos
+      f.lvars-wr(w, header)
+      f.stmt-space.wr(w, header)
+      pos-4.n4(w.pos - pos-4-next)
+   }
+}
+write-import(w'wtr, header'bool) @inline {
+   w.n(.import-c)
+   loop i' = 0; .import-c; i++ {
+      .import-v[i].wr(w)
+      w.b((.import-require-v[i >> 3] & (1 << (i & 7))) != 0)
+   }
+}
+write-template-code(w'wtr, header'bool) @inline {
+   w.n('base(.template-code-c))
+   loop i' = 0; .template-code-c {
+      td' = .template-code-v[i++]
+      td.name.wr(w, header)
+      w.n(td.row)
+      w.n(td.line-c)
+      w.b(td.no-cache)
+      w.b(td.js)
+      w.b(td.with-reflection)
+      w.n(td.code-len)
+      w.n4(td.code-crc32c)
+      w.copy(td.code, td.code-len)
+      td.at.wr(w, header)
+   }
+   w.n('base(.template-inst-c))
+   loop i' = 0; .template-inst-c {
+      td' = .template-inst-v[i++]
+      td.name.wr(w, header)
+      w.n(td.row)
+      w.n(td.col)
+      w.n(td.arg-len)
+      w.n4(td.arg-crc32c)
+      w.copy(td.arg, td.arg-len)
+      td.at.wr(w, header)
+   }
+}
+write-cvar(w'wtr, header'bool) {
+   w.n('base(.cvar-c))
+   loop i' = 0; .cvar-c; i++ {
+      cvar' = .cvar-v[i]
+      cvar.include.wr(w)
+      cvar.at.wr(w, header)
+      cvar.decl.wr(w, header)
+      cvar.flags.wr(w)
+      w.n(cvar.row)
+      w.n(cvar.col)
+      if (cvar.flags & #set-expr) != #0 {
+         cvar.expr-set.wr(w, header)
+      } else {
+         cvar.last-cvar.wr(w)
+      }
+   }
+}
+write-gvar(w'wtr, header'bool) {
+   w.n('base(.gvar-c))
+   loop i' = 0; .gvar-c; i++ {
+      gvar' = .gvar-v[i]
+      gvar.include.wr(w)
+      gvar.at.wr(w, header)
+      if header {
+         gvar.decl.flags |= #extern
+      }
+      gvar.decl.wr(w, header)
+      w.n(gvar.row)
+      w.n(gvar.col)
+   }
+}
+write-enum(w'wtr, header'bool) {
+   w.n('base(.enum-c))
+   loop i' = 0; .enum-c; {
+      e' = .enum-v[i++]
+      w.n(e.begin-row)
+      w.n(e.begin-col)
+      w.n(e.end-row)
+      w.n(e.end-col)
+      e.include.wr(w)
+      e.at.wr(w, header)
+      e.base-type.wr(w, header)
+      e.flags.wr(w)
+      if (e.flags & #real-name) != #0 {
+         e.real-name.wr(w, header)
+      }
+      if (e.flags & #soa-field) != #0 {
+         e.soa-field-gvar-at.wr(w, header)
+         e.soa-field-gvar-id.wr(w, header)
+      }
+   }
+}
+write-struct(w'wtr, header'bool) {
+   w.n('base(.struct-c))
+   loop i' = 0; .struct-c; {
+      s' = .struct-v[i++]
+      w.n1(s.fvar-c)
+      w.n(s.begin-row)
+      w.n(s.begin-col)
+      w.n(s.end-row)
+      w.n(s.end-col)
+      s.include.wr(w)
+      s.at.wr(w, header)
+      s.flags.wr(w)
+      loop j' = 0; s.fvar-c; j++ {
+         s.fvar-v[j].wr(w, header)
+      }
+      if (s.flags & #real-name) != #0 {
+         s.real-name.wr(w, header)
+      }
+      if (s.flags & #aligned) != #0 {
+         w.n(s.aligned)
+      }
+   }
+}
+input-path'char[] @real-name(input_path)
 update-position(row'u32, col'u32) @real-name(gp_position)
+syntax-error(token'char[], bad'u32, expected'char[][], count'u32) @real-name(gp_syntax)
 // A compiler request needs only the body or the interface. The standalone
 // parser emits both. Return the chosen image directly to the caller.
 save-image(header'bool, data'ref, size'usz) @real-name(gp_save_image)
@@ -11,20 +778,501 @@ image-buffer(size'usz)'ref {
 }
 reserve-image(size'usz)'ref @real-name(gp_image_buffer)
 parse-file(path'char[], source'u8[], in-size'usz, mode'u8)'cint @process @real-name(cp1_parse_file) {
-   if false { export() }
+
    .decl-include = #nil
    .include-map.paths = true
    .func-main = #nil
    .input-path = path
    in-data' = preprocess(path, source, in-size)
-   // @parse-tokens
-   // @serialize-body
+   r-end'rdr.
+   r-end.ref = in-data
+   r-end.pos += in-size
+   .text-limit = (in-size * 2) + 2
+
+   .id-cap = 64
+   malloc-arr(.id-str-v, .id-cap)
+   malloc-arr(.id-len-v, .id-cap)
+   .include-cap = 64
+   malloc-arr(.include-str-v, .include-cap)
+   malloc-arr(.include-len-v, .include-cap)
+   .at-cap = 'at(64)
+   malloc-arr(.at-v, 'base(.at-cap))
+   .at-c = 'at(2)
+   .at-v[0].type = #basic
+   .at-v[0].parent = #nil
+   .at-v[0].name.basic = #root
+   .at-v[1].type = #basic
+   .at-v[1].parent = #nil
+   .at-v[1].name.basic = #relative
+   .func-cap = 'func(32)
+   malloc-arr(.func-v, 'base(.func-cap))
+   .struct-cap = 'struct(32)
+   malloc-arr(.struct-v, 'base(.struct-cap))
+   .decl-fvar-cap = 32
+   malloc-arr(.decl-fvar-v, .decl-fvar-cap)
+
+   psr' = 'parser.alloc()
+   'lexer.init(lex?, in-data)
+   next-row' = 1
+   next-col' = 1
+   .row = 1
+   .col = 1
+   .id-blank = id-add(0, "")
+   tok'token-data.
+   loop {
+      tok.i32.row = next-row
+      tok.i32.col = next-col
+      lex.row = next-row
+      lex.col = next-col
+      t' = lex.scan()
+      if true { // t != #space)
+         // when reporting the row and column of tokens, skip the spaces
+         pos' = lex.start
+         loop pos < r-end.char {
+            if pos[0] == ''  {
+               tok.i32.col++
+            } elif pos[0] == ''\n {
+               tok.i32.row++
+               tok.i32.col = 1
+            } else {
+               break
+            }
+            pos++
+         }
+      }
+      .last-row = .row
+      .last-col = .col
+      .row = tok.i32.row
+      .col = tok.i32.col
+      update-position(.row, .col)
+      if (t == #end) && (lex.start[0] != 0) {
+         syntax-error(null, 'u8(lex.start[0]), null, 0)
+      }
+         switch t {
+            case #char1 {
+               r'rdr.
+               r.ref = lex.start
+               tok.i32.id = r.p1[2]
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #char2 {
+               r'rdr.
+               r.ref = lex.start
+               tok.i32.id = char-escape-value(r.p1[3])
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #space-at-no-decl-str {
+               // find the '@' character and start counting from there
+               r-start'rdr.
+               r-start.ref = lex.start
+               start' = 9
+               loop {
+                  start++
+                  r-start.pos++
+                  if r-start.p1[0] == ''@ {
+                     break
+                  }
+               }
+               tok.i32.id = lex.get-id(start, 1)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #space-at-real-name-str {
+               // find the '@' character and start counting from there
+               r-start'rdr.
+               r-start.ref = lex.start
+               start' = 11
+               loop {
+                  start++
+                  r-start.pos++
+                  if r-start.p1[0] == ''@ {
+                     break
+                  }
+               }
+               tok.i32.id = lex.get-id(start, 1)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-f32 {
+               tok.f32.f32 = lex.get-f32()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-f64 {
+               tok.f64.f64 = lex.get-f64()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-u32 {
+               tok.i32.id = lex.get-int(1)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-u64 {
+               tok.u64.id = lex.get-u64()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-i32 {
+               tok.i32.id = lex.get-int(0)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-oct {
+               tok.i32.id = lex.get-oct()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #num-hex {
+               tok.i32.id = lex.get-hex()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #import {
+               r-begin'rdr.
+               r-begin.ref = .lex-part-1
+               r-end2'rdr.
+               r-end2.ref = lex.cursor
+               r-end2.pos--
+               len' = r-end2.pos - r-begin.pos
+               if len > 255 {
+                  'c1.stdout{.input-path '': .row '': .col ": Error, import path exceeded 255 bytes\n"}
+                  'c.exit(#failure)
+               }
+               tok.i32.id = 'base(include-add(len, r-begin.char))
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #require {
+               r-begin'rdr.
+               r-begin.ref = .lex-part-1
+               r-end2'rdr.
+               r-end2.ref = lex.cursor
+               r-end2.pos--
+               len' = r-end2.pos - r-begin.pos
+               if len > 255 {
+                  'c1.stdout{.input-path '': .row '': .col ": Error, import path exceeded 255 bytes\n"}
+                  'c.exit(#failure)
+               }
+               tok.i32.id = 'base(include-add(len, r-begin.char))
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #include {
+               tok.i32.id = lex.get-include()
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #loop {
+               found-semicolon' = false
+               if (&&, lex.cursor[0] != '' , lex.cursor[0] != ''\n)  {
+                  'c1.stdout{.input-path '': .row '': .col ": There must be a space or new line after the keyword 'loop'\n"}
+                  'c.exit(#failure)
+               }
+               loop i' = 0; {
+                  // start' = i
+                  c' = lex.cursor[i]
+                  if c == ''\0 {
+                     'c1.stdout{.input-path '': .row '': .col ": Keyword 'loop' was found but was not followed by '{'\n"}
+                     'c.exit(#failure)
+                  } elif c == ''\' {
+                     c = lex.cursor[i + 1]
+                     if c == ''\' {
+                        if lex.cursor[i + 2] == ''\\ {
+                           i += 4
+                           continue
+                        } else {
+                           i += 3
+                           continue
+                        }
+                     } elif c == ''" {
+                        i += 2
+                        loop {
+                           if lex.cursor[i++] == ''" {
+                              break
+                           }
+                        }
+                        continue
+                     } elif c == ''< {
+                        i += 2
+                        loop {
+                           if lex.cursor[i++] == ''> {
+                              break
+                           }
+                        }
+                        continue
+                     } elif c == ''[ {
+                        i += 2
+                        loop {
+                           if lex.cursor[i++] == ''] {
+                              break
+                           }
+                        }
+                        continue
+                     } elif c == ''{ {
+                        i += 2
+                        loop {
+                           if lex.cursor[i++] == ''} {
+                              break
+                           }
+                        }
+                        continue
+                     } elif c == ''( {
+                        i += 2
+                        loop {
+                           if lex.cursor[i++] == '') {
+                              break
+                           }
+                        }
+                        continue
+                     } elif (&&, lex.cursor[i + 2] == '' , (||, c == ''-, c == ''=)) {
+                        i += 3
+                        loop {
+                           if lex.cursor[i++] == ''\n {
+                              break
+                           }
+                        }
+                        continue
+                     }
+                  } elif c == ''" {
+                     i += 1
+                     loop {
+                        c = lex.cursor[i++]
+                        if c == ''" {
+                           break
+                        } elif c == ''\\ {
+                           i++
+                        }
+                     }
+                     continue
+                  } elif c == ''{ {
+                     break
+                  } elif c == ''; {
+                     found-semicolon = true
+                     break
+                  }
+                  i++
+               }
+               if found-semicolon {
+                  t = #loop-with-semicolon
+               }
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #id {
+               tok.i32.id = lex.get-id(0, 0)
+               if lex.cursor[0] == ''( {
+                  t = #func-id
+               } elif lex.cursor[0] == ''< {
+                  t = #func-id-angle
+               } elif lex.cursor[0] == ''{ {
+                  t = #id-then-open-curly-brace
+               } elif .decl-func-ctx-space == null {
+                  t = #id-new
+               } elif (&&, .last-token != #dot, .decl-func-ctx-space != null) {
+                  space' = .decl-func-ctx-space
+                  found' = 'lvar#nil
+                  loop {
+                     v' = space.lvar-v
+                     loop i' = 0; space.lvar-c; i++ {
+                        lvar' = v[i]
+                        if lvar.name() == 'id(tok.i32.id) {
+                           found = lvar
+                           break
+                        }
+                     }
+                     if found != #nil {
+                        break
+                     }
+                     space = space.parent
+                     if space == null { break }
+                  }
+                  if found == #nil {
+                     t = #id-new
+                  }
+               }
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #soa-field {
+               rbracket' = ?
+               if true {
+                  r-start'rdr. = ?
+                  r-start.ref = lex.start
+                  r-bracket'rdr. = ?
+                  r-bracket.ref = .lex-part-1
+                  rbracket = r-bracket.pos - r-start.pos
+               }
+               if true {
+                  r-start'rdr. = ?
+                  r-start.ref = lex.start
+                  r-start.pos += 1
+                  r-cursor'rdr. = ?
+                  r-cursor.ref = lex.cursor
+                  length' = rbracket - 1
+                  end' = r-cursor.pos - r-start.pos - length
+                  if length == 0 {
+                     tok.i32.id = -1
+                  } else {
+                     tok.i32.id = lex.get-id(1, end)
+                  }
+               }
+               if true {
+                  rbracket++
+                  r-start'rdr. = ?
+                  r-start.ref = lex.start
+                  r-start.pos += rbracket
+                  r-cursor'rdr. = ?
+                  r-cursor.ref = lex.cursor
+                  length' = r-cursor.pos - r-start.pos
+                  tok.i32.id2 = lex.get-id(rbracket, 0)
+               }
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #hash-id {
+               tok.i32.id = lex.get-id(1, 0)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #id-type {
+               tok.i32.id = lex.get-id(1, 0)
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            case #space {
+               ch' = lex.cursor[0]
+               if ch == ''{ {
+                  t = #space-then-open-curly-brace
+               } elif (||, .last-token == #string, .last-token == #string-macro) {
+                  if ch == ''" {
+                     t = #space-then-string
+                  } elif ch == ''\' {
+                     ch = lex.cursor[1]
+                     if (||,
+                        ch == ''",
+                        ch == ''<,
+                        ch == ''[,
+                        ch == ''{,
+                        ch == ''(,
+                        (&&, lex.cursor[2] == '' ,
+                           (||, ch == ''-, ch == ''=)
+                        )) {
+                        t = #space-then-string
+                     }
+                  }
+               }
+               .last-token = t
+               psr.parse(t, tok)
+            }
+            default {
+               .last-token = t
+               psr.parse(t, tok)
+            }
+         }
+      if t == #end { break }
+      pos' = lex.start
+      loop pos < lex.cursor {
+         if (pos[0] & 128) == 0 {
+            if pos[0] == ''\n {
+               next-row++
+               next-col = 1
+            } else {
+               next-col++
+            }
+         }
+         pos++
+      }
+   }
+   .last-token = #nil
+   psr.parse(#nil, tok)
+   psr.free()
+   w-begin'wtr.
+   w-begin.ref = image-buffer(in-size)
+   w'wtr.
+   w.ref = w-begin.ref
+   w.n(.id-c)
+   loop i' = 0; .id-c; i++ {
+      w.n1(.id-len-v[i])
+      w.copy(.id-str-v[i], .id-len-v[i])
+      w.n1(0)
+   }
+   id-bit8-c' = (.id-c + 7) >> 3
+   malloc-arr(.id-in-header-v, id-bit8-c)
+   malloc-arr(.id-in-header-idx-v, .id-c)
+   malloc-arr(.id-in-header-id-v, .id-c)
+
+   w.n(.include-c)
+   loop i' = 0; .include-c; i++ {
+      w.n1(.include-len-v[i])
+      w.copy(.include-str-v[i], .include-len-v[i])
+      w.n1(0)
+   }
+
+   at-bit8-c' = ('base(.at-c) + 7) >> 3
+   malloc-arr(.at-in-header-v, at-bit8-c)
+   malloc-arr(.at-in-header-idx-v, 'base(.at-c))
+   malloc-arr(.at-in-header-at-v, 'base(.at-c))
+
+   w.n('base(.at-c))
+   loop i' = 0; .at-c; i++ {
+      at' = .at-v[i]
+      at.type.wr(w)
+      if at.type == #basic {
+         at.name.basic.wr(w)
+      } else {
+         at.parent.wr(w, false)
+         at.name.id.wr(w, false)
+      }
+   }
+
+   write-cvar(w, false)
+   write-gvar(w, false)
+   write-enum(w, false)
+   write-struct(w, false)
+   write-func(w, false)
+   write-import(w, false)
+   write-template-code(w, false)
    if mode != 2 {
       save-image(false, w-begin.ref, w.pos - w-begin.pos)
    }
    if mode == 1 { return 0 }
    if mode == 0 { w-begin.ref = image-buffer(in-size) }
-   // @serialize-header
+   w.ref = w-begin.ref
+   w.n(.id-in-header-c)
+   loop j' = 0; .id-in-header-c; j++ {
+      i' = .id-in-header-id-v[j]
+      w.n1(.id-len-v[i])
+      w.copy(.id-str-v[i], .id-len-v[i])
+      w.n1(0)
+   }
+   w.n(.include-c)
+   loop i' = 0; .include-c; i++ {
+      w.n1(.include-len-v[i])
+      w.copy(.include-str-v[i], .include-len-v[i])
+      w.n1(0)
+   }
+   w.n(.at-in-header-c)
+   loop j' = 0; .at-in-header-c; j++ {
+      i' = .at-in-header-at-v[j]
+      at' = .at-v[i]
+      at.type.wr(w)
+      if at.type == #basic {
+         at.name.basic.wr(w)
+      } else {
+         at.parent.wr-header(w)
+         at.name.id.wr-header(w)
+      }
+   }
+   write-cvar(w, true)
+   write-gvar(w, true)
+   write-enum(w, true)
+   write-struct(w, true)
+   write-func(w, true)
+   write-import(w, true)
+   write-template-code(w, true)
    save-image(true, w-begin.ref, w.pos - w-begin.pos)
    return 0
 }

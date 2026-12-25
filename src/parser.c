@@ -1,5 +1,5 @@
 #include "bridge.h"
-#include "out/parser.h"
+#include "cp1/parser.h"
 #include "parser.inc"
 
 void cp1_clear_lexer(void);

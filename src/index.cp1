@@ -1,3 +1,6 @@
+'c = 'libc
+'c1 = 'libcp1
+using 'cp1 {
 // Compact open-addressed index into the existing name and scope arrays.
 // Store row + 1 so an empty entry is zero. Resizing never moves the rows.
 struct 'entry[hash'u32, row'u32]
@@ -63,3 +66,60 @@ struct 'index[
 id-map'index.
 include-map'index.
 at-map'index.
+// The two indexes share the growing open-addressed table implementation.
+// A checksum narrows the candidates. Equality still checks the actual bytes.
+definitions'index.
+instances'index.
+name-hash(scope'at, name'id)'u32 {
+   return ('u32(scope) * 16777619) ^ ('u32(name) * 16777633)
+}
+definition-slot(scope'at, name'id, hash'u32)'u32 {
+   m' = .definitions
+   pos' = hash & m.mask
+   loop m.slots[pos].row != 0 {
+      if m.slots[pos].hash == hash {
+         d' = .template-code-v[m.slots[pos].row - 1]
+         if (d.at == scope) && (d.name == name) { break }
+      }
+      pos = (pos + 1) & m.mask
+   }
+   return pos
+}
+register-template(i'template-code) {
+   d' = .template-code-v[i]
+   m' = .definitions
+   m.ensure()
+   hash' = name-hash(d.at, d.name)
+   pos' = definition-slot(d.at, d.name, hash)
+   if m.slots[pos].row != 0 {
+      first' = .template-code-v[m.slots[pos].row - 1]
+      duplicate-template(d, first)
+      'c.exit(#failure)
+   }
+   m.insert(pos, hash, 'base(i) + 1)
+   m.count++
+}
+template-inst(ti'template-inst-data)'bool {
+   m' = .instances
+   m.ensure()
+   hash' = name-hash(ti.at, ti.name) ^ ti.arg-crc32c
+   pos' = hash & m.mask
+   loop m.slots[pos].row != 0 {
+      if m.slots[pos].hash == hash {
+         old' = .template-inst-v[m.slots[pos].row - 1]
+         if (&&, old.at == ti.at, old.name == ti.name, old.arg-len == ti.arg-len,
+                 'c.memcmp(old.arg, ti.arg, ti.arg-len) == 0) { return false }
+      }
+      pos = (pos + 1) & m.mask
+   }
+   i' = .template-inst-c++
+   if .template-inst-cap < .template-inst-c {
+      .template-inst-cap = 'template-inst(grow('base(.template-inst-c)))
+      'c.realloc-arr(.template-inst-v, 'base(.template-inst-cap))
+   }
+   'c.memcpy(.template-inst-v[i], ti, 'template-inst-data['usz])
+   m.insert(pos, hash, 'base(i) + 1)
+   m.count++
+   return true
+}
+}
