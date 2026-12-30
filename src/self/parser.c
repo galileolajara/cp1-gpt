@@ -1,26 +1,56 @@
-/* Lemon's fixed-stack driver for the standalone test. The generator copies
+/* Lemon driver for both standalone tests. The generator copies
  * the grammar's reduction actions, rule lengths and transition tables from
- * the same Lemon output used by the embedded parser. CM1 has one minor type,
- * no destructors, fallback terminals or error-recovery productions. */
+ * the same Lemon output used by the embedded parser. Both grammars have
+ * one minor type, no destructors, fallback terminals or recovery rules. */
 #include "syntax.h"
 #include "parser-tables.h"
 
-typedef union _Tcm1_Ttoken_data Token;
-struct _Tcm1_Tparser {
+struct Parser {
     int top;
+#if YYSTACKDEPTH
     int state[YYSTACKDEPTH];
     Token values[YYSTACKDEPTH];
+#else
+    int capacity;
+    int *state;
+    Token *values;
+#endif
 };
-static struct _Tcm1_Tparser parser;
+static struct Parser parser;
+#ifdef CP1_SYNTAX
+extern uint8_t meta_is_js;
+extern uint32_t _Tcp1_Grow, _Tcp1_Gcol;
+extern void *gp_resize(void *old, size_t bytes);
+#else
 extern struct _Tcm1_Ttype *current_type;
+#endif
 void gp_syntax(char *token, unsigned bad, char **expected, unsigned count);
 
-struct _Tcm1_Tparser *_Tcm1_Tparser_Falloc_0(void) {
+// CP1 grows in the current parse's arena. CM1 has a fixed Lemon stack.
+static void reserve_slot(struct Parser *p, int slot) {
+#if YYSTACKDEPTH
+    if (slot >= YYSTACKDEPTH) gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
+#else
+    if (slot < p->capacity) return;
+    p->capacity = p->capacity ? p->capacity * 2 : 128;
+    p->state = gp_resize(p->state, p->capacity * sizeof(int));
+    p->values = gp_resize(p->values, p->capacity * sizeof(Token));
+#endif
+}
+
+struct Parser *new_parser(void) {
+#if !YYSTACKDEPTH
+    // The preceding parse's arena was reclaimed with the source buffer.
+    parser.capacity = 0;
+    parser.state = NULL;
+    parser.values = NULL;
+    reserve_slot(&parser, 0);
+#endif
     parser.top = 0;
     parser.state[0] = 0;
     return &parser;
 }
-void _Tcm1_Tparser_Ffree_1(struct _Tcm1_Tparser *p) {
+void free_parser(struct Parser *p) {
     p->top = 0;
 }
 
@@ -41,7 +71,7 @@ static void syntax_error(int state, int token) {
         while (j < count && strcmp(expected[j], token_names[i])) j++;
         if (j == count) expected[count++] = token_names[i];
     }
-    gp_syntax(token && token != CM1_TOKEN_END ? token_names[token] : NULL, 0, expected, count);
+    gp_syntax(token && token != END_TOKEN ? token_names[token] : NULL, 0, expected, count);
 }
 
 static int reduce_action(int rule, Token *yymsp) {
@@ -52,7 +82,7 @@ static int reduce_action(int rule, Token *yymsp) {
     return 0;
 }
 
-void cm1Parse(struct _Tcm1_Tparser *p, int token, Token value) {
+void parse_token(struct Parser *p, int token, Token value) {
     for (;;) {
         int state = p->state[p->top];
         int action = shift_action(state, token);
@@ -62,7 +92,7 @@ void cm1Parse(struct _Tcm1_Tparser *p, int token, Token value) {
             return;
         }
         if (action < YY_MIN_REDUCE) {
-            if (p->top + 1 >= YYSTACKDEPTH) gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
+            reserve_slot(p, p->top + 1);
             // A shift/reduce state stores the pending reduction for the next token.
             if (action > YY_MAX_SHIFT) action += YY_MIN_REDUCE - YY_MIN_SHIFTREDUCE;
             p->top++;
@@ -72,7 +102,8 @@ void cm1Parse(struct _Tcm1_Tparser *p, int token, Token value) {
         }
         int rule = action - YY_MIN_REDUCE;
         int base = p->top + yyRuleInfoNRhs[rule];
-        if (base < 0 || base + 1 >= YYSTACKDEPTH) gp_fail("Parser stack limit reached");
+        if (base < 0) gp_fail("Invalid Lemon reduction length");
+        reserve_slot(p, base + 1);
         if (p->state[base] > YY_REDUCE_COUNT) gp_fail("Invalid Lemon reduction state");
         reduce_action(rule, &p->values[p->top]);
         int next = yy_reduce_ofst[p->state[base]] + yyRuleInfoLhs[rule];

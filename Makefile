@@ -32,7 +32,7 @@ CM1_SEED ?= bin/cm1
 CM1_SNAPSHOT ?= bootstrap
 CM1_LINKER ?= clang
 
-.PHONY: all cp1-meta test native-test cm1-self-test self-test update-bootstrap check-bootstrap isolated-test
+.PHONY: all cp1-meta test native-test cm1-self-test cp1-self-test self-test update-bootstrap check-bootstrap isolated-test
 all: $(TOOLS)
 cp1-meta: bin/cp1-meta
 build lib bin:
@@ -96,13 +96,17 @@ $(OBJECTS) $(SEED) build/cli.o $(DRIVERS) build/lemon: build/config
 test: all
 	python3 tests/test.py
 	$(MAKE) native-test
-	$(MAKE) cm1-self-test CM1_SNAPSHOT=build
+	$(MAKE) cp1-self-test
 native-test: all
 	python3 tests/native.py
 # This test consumes an existing seed. Only the ordinary optimized build
 # above owns bin/cm1. Test generations live in a temporary directory.
 cm1-self-test:
 	python3 tests/cm1_self.py --seed "$(CM1_SEED)" --snapshot "$(CM1_SNAPSHOT)" --linker "$(CM1_LINKER)"
+# Run both object bootstraps together. Only the runtime support objects
+# from the optimized build are allowed into the CP1 test links.
+cp1-self-test:
+	python3 tests/cp1_self.py --cm1 "$(CM1_SEED)" --linker "$(CM1_LINKER)" --runtime $(filter-out build/runtime.o,$(COMMON))
 self-test: all
 	cp bin/cp1-compile build/self-seed
 	$(MAKE) -W build/self-seed BOOTSTRAP=build/self-seed test

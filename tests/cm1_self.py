@@ -73,38 +73,45 @@ def check_outputs(compiler, sources, dest, previous):
                 raise AssertionError(f'Rewrote unchanged output: {path}')
 
 
+def generations(work, seed, snapshot, linker):
+    """Yield the compiler that just built each set of objects for further tests."""
+    compiler = seed.resolve(strict=True)
+    sources = work/'sources'
+    prepare(snapshot, sources)
+    (sources/'example.c').write_text('#include <stdint.h>\n'
+                                     'int plus(int n) { return n + 1; }\n'
+                                     'int twice(int n) { return plus(n) * 2; }\n')
+    (sources/'invalid.c').write_text('int bad(int n) { return n + ; }\n')
+    (sources/'CM1.cfg').write_text('CM1\ntwice\n')
+    (sources/'C.cfg').write_text('C\nplus\n')
+    previous = None
+    for stage in range(1, 4):
+        dest = work/f'stage{stage}'
+        dest.mkdir()
+        build(compiler, sources, dest, previous)
+        check_outputs(compiler, sources, dest, previous)
+        print(f'CM1 stage {stage}: {len(TARGETS)*len(UNITS)} objects, native and bytecode checks passed',
+              flush=True)
+        yield stage, compiler, dest, previous
+        if stage < 3:
+            # No library or prebuilt objects from the seed are linked.
+            objects = [dest/f'{host_target()}-{name}.o' for name in UNITS]
+            compiler = dest/'cm1'
+            subprocess.run([linker, *objects, '-o', compiler], check=True, timeout=60)
+        previous = dest
+    print('Identical CM1 objects in all three generations for '+', '.join(TARGETS))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--seed', type=Path, default=ROOT/'bin/cm1')
     parser.add_argument('--snapshot', type=Path, default=ROOT/'bootstrap')
     parser.add_argument('--linker', default='clang')
     args = parser.parse_args()
-    compiler = args.seed.resolve(strict=True)
     (ROOT/'build').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cm1-self-', dir=ROOT/'build') as work:
-        sources = Path(work)/'sources'
-        prepare(args.snapshot, sources)
-        (sources/'example.c').write_text('#include <stdint.h>\n'
-                                         'int plus(int n) { return n + 1; }\n'
-                                         'int twice(int n) { return plus(n) * 2; }\n')
-        (sources/'invalid.c').write_text('int bad(int n) { return n + ; }\n')
-        (sources/'CM1.cfg').write_text('CM1\ntwice\n')
-        (sources/'C.cfg').write_text('C\nplus\n')
-        previous = None
-        for stage in range(1, 4):
-            dest = Path(work)/f'stage{stage}'
-            dest.mkdir()
-            build(compiler, sources, dest, previous)
-            check_outputs(compiler, sources, dest, previous)
-            print(f'CM1 stage {stage}: {len(TARGETS)*len(UNITS)} objects, native and bytecode checks passed',
-                  flush=True)
-            if stage < 3:
-                # No library or prebuilt objects from the seed are linked.
-                objects = [dest/f'{host_target()}-{name}.o' for name in UNITS]
-                compiler = dest/'cm1'
-                subprocess.run([args.linker, *objects, '-o', compiler], check=True, timeout=60)
-            previous = dest
-        print('Identical CM1 objects in all three generations for '+', '.join(TARGETS))
+        for _ in generations(Path(work), args.seed, args.snapshot, args.linker):
+            pass
 
 
 if __name__ == '__main__':

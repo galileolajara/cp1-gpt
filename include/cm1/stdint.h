@@ -14,3 +14,10 @@
 #define INT64_MIN (-9223372036854775807LL - 1)
 #define INT64_MAX 9223372036854775807LL
 #define UINT64_MAX 0xffffffffffffffffULL
+
+#ifdef __CM1_NATIVE__
+// All supported object targets have 64-bit pointers, including Windows LLP64.
+#define INTPTR_MIN INT64_MIN
+#define INTPTR_MAX INT64_MAX
+#define UINTPTR_MAX UINT64_MAX
+#endif

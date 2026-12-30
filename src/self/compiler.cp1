@@ -1,0 +1,21 @@
+// Object output keeps CP1 globals in place. Suspend the caller's state
+// while a native template recursively compiles its own CP1 source.
+include "compiler-self.h" {
+   using 'cp1 {
+      backend(paths'char[][], count'u16, defs'char[][], dc'u16, watermark'bool,
+              all'bool, debug'char[], comment'char[], keyword'char[], native'bool)'bool @process @real-name(gp_backend) {
+         "void *saved[FIELD_COUNT];"
+         if native {
+            "COMPILER_FIELDS(SAVE)"
+         }
+         status' = compile-unit(paths, count, defs, dc, watermark, all, debug, comment, keyword, native)
+         if native {
+            "COMPILER_FIELDS(RESTORE)"
+         }
+         if status != 0 {
+            "gp_reject();"
+         }
+         return true
+      }
+   }
+}

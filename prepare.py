@@ -189,28 +189,39 @@ def build_crc32c(paths):
     return crc ^ 0xffffffff
 
 
+def compiler_sources():
+    """Keep the module order identical for the C build and direct object tests."""
+    modules = sorted(Path('src/cp1').glob('*.cp1'))
+    parser_only = [p for p in modules if p.name.startswith('parse-') or p.stem == 'preprocess']
+    compiler_only = [p for p in modules if p.name.startswith('compile-') or p.stem in ('meta', 'resolve')]
+    common = [p for p in modules if p not in parser_only and p not in compiler_only]
+    common.extend(['src/index.cp1','src/codec.cp1','src/output.cp1','src/types.cp1'])
+    return {
+        'parser': ['src/parser.cp1', *parser_only, 'src/unescape.cp1',
+                   'build/cp1/tokens.cp1', *common],
+        'compiler': ['src/compiler.cp1', 'src/escape.cp1', *compiler_only, *common],
+        'frontend': ['src/cm1.cp1', 'src/intern.cp1', 'src/bytecode.cp1',
+                     'src/sink.cp1', 'build/cm1/tokens.cp1', *sorted(Path('src/cm1').glob('*.cp1'))],
+        'host': ['src/'+n+'.cp1' for n in
+                 ('options','files','arena','pipeline','bindings','diagnostics')],
+    }
+
+
 def generate(compiler):
     def compile_cp1(output, *sources):
         subprocess.run([compiler, '-I', 'include', '-c', BUILD/output, *sources], check=True)
 
     cp1 = grammar('cp1', BUILD/'cp1')
     cm1 = grammar('cm1', BUILD/'cm1')
-    modules = sorted(Path('src/cp1').glob('*.cp1'))
-    parser_only = [p for p in modules if p.name.startswith('parse-') or p.stem == 'preprocess']
-    compiler_only = [p for p in modules if p.name.startswith('compile-') or p.stem in ('meta', 'resolve')]
-    common = [p for p in modules if p not in parser_only and p not in compiler_only]
-    common.extend(['src/index.cp1','src/codec.cp1','src/output.cp1','src/types.cp1'])
-    compile_cp1('parser.inc','src/parser.cp1', *parser_only, 'src/unescape.cp1',
-                'build/cp1/tokens.cp1', *common)
+    sources = compiler_sources()
+    compile_cp1('parser.inc', *sources['parser'])
     actions('cp1', BUILD/'cp1', BUILD/'parser.inc', cp1)
     parser_namespace()
-    compile_cp1('compiler.inc', 'src/compiler.cp1', 'src/escape.cp1', *compiler_only, *common)
+    compile_cp1('compiler.inc', *sources['compiler'])
     compiler_frame()
-    compile_cp1('cm1/frontend.inc','src/cm1.cp1', 'src/intern.cp1', 'src/bytecode.cp1',
-                'src/sink.cp1', 'build/cm1/tokens.cp1', *sorted(Path('src/cm1').glob('*.cp1')))
+    compile_cp1('cm1/frontend.inc', *sources['frontend'])
     actions('cm1', BUILD/'cm1', BUILD/'cm1/frontend.inc', cm1)
-    compile_cp1('host.c', *['src/'+n+'.cp1' for n in
-                ('options','files','arena','pipeline','bindings','diagnostics')])
+    compile_cp1('host.c', *sources['host'])
     passes = [BUILD/'host.c', BUILD/'parser.inc', BUILD/'compiler.inc', BUILD/'cm1/frontend.inc']
     checked_returns(passes)
     # Hash the generated passes before embedding their checksum in the host.

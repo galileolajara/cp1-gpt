@@ -52,7 +52,8 @@ syntax match cp1RawString /'[-=] .*$/
 
 " Bracketed includes can span multiple lines of C preprocessor directives.
 syntax match  cp1Include      /\<\%(import\|require\)\ze \+"/
-syntax match  cp1Include      /#\?include\ze \+["<[]/ nextgroup=cp1Header,cp1IncludeBlock skipwhite
+" A hyphenated identifier ending in -include is still a single name.
+syntax match  cp1Include      /\%(\<include\|#include\)\ze \+["<[]/ nextgroup=cp1Header,cp1IncludeBlock skipwhite
 syntax match  cp1Header       /<[^>]*>/ contained
 syntax region cp1IncludeBlock start=/\[/ end=/\]/ contained keepend contains=cp1Include,cp1String
 syntax match  cp1Directive    /^ *#\%(if!\?(\|endif\>\).*$/

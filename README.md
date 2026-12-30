@@ -82,6 +82,8 @@ compiler while the link runs or if it fails.
 
 * `make self-test` recompiles the sources with the compiler just built, then
   runs the suite against the rebuilt tools.
+* `make cp1-self-test` checks [CP1 self-compilation](#cp1-self-compilation)
+  through direct object output. It also runs the CM1 self-compilation checks.
 * `make cm1-self-test` checks [CM1 self-compilation](#cm1-self-compilation)
   with an existing seed. It leaves `bin/` untouched.
 * `make isolated-test` copies only the source distribution into a temporary
@@ -394,6 +396,27 @@ CP1 permits integer conversions by value. A scalar integer passed through
 `&` must have the same storage width as the parameter.
 
 ## Verification
+
+### CP1 self-compilation
+
+After a regular `make`, run `make cp1-self-test`. This check is also part of
+`make test`. It uses the existing optimized tools as seeds and keeps all
+unoptimized compilers and objects in a temporary directory under `build/`.
+It leaves `bin/` untouched.
+
+In each generation, `cp1-compile -o` builds the compiler, parser, host,
+CM1 frontend and CLI directly from the project's CP1 sources. The compiler
+passes generated C to CM1 in memory. [Test adapters](src/self/) reset
+parser state and save the caller's globals during nested template expansion.
+CM1 builds the C driver, both languages' scanners and grammar actions, the
+preprocessor and the native backend. The host link reuses the regular
+build's cache, bytecode VM and QuickJS runtime objects.
+
+[The test](tests/cp1_self.py) links and runs two successive host compilers.
+Each generation starts with a fresh `cp1-tmp` cache. The test compares all
+three generations' compiler objects byte for byte for x64 and arm64 on
+macOS, Linux and Windows. It also compares C and native output for the
+feature cases and checks syntax and semantic diagnostics.
 
 ### CM1 self-compilation
 

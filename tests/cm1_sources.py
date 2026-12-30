@@ -1,4 +1,4 @@
-"""Prepare the CM1 standalone C translation units. No host C compiler is used.
+"""Prepare the standalone CM1 units and syntax tables for both compilers.
 
 The regular build already generates C from CP1, Lemon and re2c. Read those
 artifacts (or their frozen bootstrap equivalents) so each generation sees
@@ -25,7 +25,7 @@ class Tables:
         self.init = []
 
     def add(self, name, data, ctype='uint8_t', width=1):
-        self.fields.append(f'{ctype} {name}[{len(data)//width}];')
+        self.fields.append(f'static {ctype} {name}[{len(data)//width}];')
         for i in range(0, len(data), 2048):
             chunk = data[i:i+2048]
             literal = ''.join(f'\\{byte:03o}' for byte in chunk)
@@ -66,13 +66,18 @@ def host_source(snapshot):
     return prefix + ''.join(body for name, body in bodies.items() if name in needed)
 
 
-def frontend_sources(snapshot, dest):
-    text = standalone((snapshot/'cm1/frontend.inc').read_text())
+def runtime_tables():
     tables = Tables()
     for ext in ('c', 'h'):
         data = (ROOT/f'runtime/cm1.{ext}').read_bytes()
         tables.add(f'cm1_{ext}', data, 'char')
         tables.fields.append(f'#define cm1_{ext}_len {len(data)}')
+    return tables.source('frontend')
+
+
+def frontend_sources(snapshot, dest):
+    text = standalone((snapshot/'cm1/frontend.inc').read_text())
+    for ext in ('c', 'h'):
         text = text.replace(f'#include "cm1.{ext}.h"\n', '')
     text = text.replace('#include "cm1_preprocess.c"', '#include "frontend.h"')
     # Use the actual CP1 structure definitions for the native adapter.
@@ -94,7 +99,7 @@ void gp_cm1_c(void *data, size_t size);
     prefix, bodies = functions(text)
     del bodies['cp1_cm1_compile']
     text = prefix + ''.join(bodies.values())
-    return text.replace('#include "frontend.h"', '#include "frontend.h"\n'+tables.source('frontend'))
+    return text.replace('#include "frontend.h"', '#include "frontend.h"\n'+runtime_tables())
 
 
 def local_table(match):
@@ -139,34 +144,47 @@ def numbers(tables, name, values, fmt):
     tables.add(name, struct.pack(f'<{len(values)}{fmt}', *values), ctype, width)
 
 
-def parser_sources(snapshot, dest):
-    lemon = (snapshot/'cm1/cm1.c').read_text()
-    exports, labels = (snapshot/'cm1/export.h').read_text().split('static char *const token_names[] = {')
-    tokens = re.findall(r'^#define CM1_TOKEN_.*$', lemon, re.M)
+def parser_sources(snapshot, dest, lang='cm1'):
+    lemon = (snapshot/lang/(lang+'.c')).read_text()
+    exports, labels = (snapshot/lang/'export.h').read_text().split('static char *const token_names[] = {')
+    tokens = re.findall(rf'^#define {lang.upper()}_TOKEN_.*$', lemon, re.M)
     (dest/'syntax.h').write_text('''#include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 extern bool gp_failed;
 void gp_fail(char *message);
-''' + exports + '\n'.join(tokens) + '\n')
+''' + exports + '\n'.join(tokens) + f'''
+typedef union _T{lang}_Ttoken_data Token;
+#define END_TOKEN {lang.upper()}_TOKEN_END
+#define parse_token {lang}Parse
+#define new_parser _T{lang}_Tparser_Falloc_0
+#define free_parser _T{lang}_Tparser_Ffree_1
+#define scan_token {lang}_lexer_scan
+#define Lexer _T{lang}_Tlexer
+''' + ('#define CP1_SYNTAX 1\n' if lang == 'cp1' else ''))
     constants = re.findall(r'^#define (?:YY(?:STACKDEPTH|NTOKEN|_MAX_SHIFT|_MIN_SHIFTREDUCE|_MIN_REDUCE|_ACCEPT_ACTION|_NO_ACTION|_ERROR_ACTION|_REDUCE_COUNT|_ACTTAB_COUNT)|ARRAY_DIM_\w+|PATH)\b.*$', lemon, re.M)
     tables = Tables()
-    for name, fmt in [('yy_action','H'), ('yy_lookahead','B'), ('yy_shift_ofst','H'),
-                      ('yy_reduce_ofst','h'), ('yy_default','H'), ('yyRuleInfoLhs','B'),
+    # CP1 has more than 255 grammar symbols. Use Lemon's own symbol width.
+    symbol = 'H' if '#define YYCODETYPE unsigned short' in lemon else 'B'
+    for name, fmt in [('yy_action','H'), ('yy_lookahead',symbol), ('yy_shift_ofst','H'),
+                      ('yy_reduce_ofst','h'), ('yy_default','H'), ('yyRuleInfoLhs',symbol),
                       ('yyRuleInfoNRhs','b')]:
         values = lemon.split(' '+name+'[] = {', 1)[1].split('};', 1)[0]
         values = re.sub(r'/\*.*?\*/', '', values, flags=re.S)
         numbers(tables, name, [int(x) for x in values.split(',') if x.strip()], fmt)
     labels = [line.strip().rstrip(',') for line in labels.split('};')[0].splitlines() if line.strip()]
     if len(labels) != len(tokens)+1:
-        raise ValueError('Unexpected CM1 token table')
-    tables.fields.append(f'char *token_names[{len(labels)}];')
+        raise ValueError(f'Unexpected {lang} token table')
+    tables.fields.append(f'static char *token_names[{len(labels)}];')
     tables.init.extend(f'token_names[{i}] = {s};' for i, s in enumerate(labels))
-    (dest/'parser-tables.h').write_text('\n'.join(constants)+'\n'+tables.source('parser'))
+    init = 'cp1_parser' if lang == 'cp1' else 'parser'
+    (dest/'parser-tables.h').write_text('\n'.join(constants)+'\n'+tables.source(init))
 
     actions = lemon.split('YYMINORTYPE yylhsminor;', 1)[1].split('/********** End reduce actions')[0]
     actions = re.sub(r'yytestcase\(.*?\);', '', actions)
+    actions = re.sub(r'GP_PARSER_CHECK\(YY_ERROR_ACTION, yyruleno!=(\d+)\);',
+                     r'if (rule == \1) gp_fail("Unexpected optimized Lemon rule");', actions)
     actions = actions.replace('.minor.yy0', '').replace('yylhsminor.yy0', 'lhs')
     # A token span is a pair of void pointers. CM1 has no void* subtraction.
     actions = re.sub(r'(yymsp\[0\]\.ptr\.ptr2) - (yymsp\[0\]\.ptr\.ptr)', r'(size_t)\1 - (size_t)\2', actions)
@@ -213,9 +231,9 @@ def transition_row(body):
     return [default if value is None else value for value in row]
 
 
-def lexer_sources(snapshot, dest):
-    lex = (snapshot/'cm1/lex.c').read_text()
-    prefix = lex[:lex.index('int cm1_lexer_scan(')].replace('#include "cm1_types.h"', '')
+def lexer_sources(snapshot, dest, lang='cm1'):
+    lex = (snapshot/lang/'lex.c').read_text()
+    prefix = lex[:lex.index(f'int {lang}_lexer_scan(')].replace('#include "cm1_types.h"', '')
     states = re.split(r'^yy(\d+):\n', lex[lex.index('yych = *YYCURSOR;'):], flags=re.M)
     if list(map(int, states[1::2])) != list(range(1, len(states)//2+1)):
         raise ValueError('Non-contiguous re2c states')
@@ -249,10 +267,14 @@ def lexer_sources(snapshot, dest):
             block = re.sub(r'goto yy(\d+);', r'state = \1; break;', block)
         else:
             block = block.replace('cursor - l->start', '(size_t)cursor - (size_t)l->start')
+            block = re.sub(r'(cursor|\(cursor [+-] 1\)) - \(l->start \+ (\d+)\)',
+                           r'(size_t)\1 - (size_t)l->start - \2', block)
             block = block.replace('l->cursor++;', 'l->cursor = l->cursor + 1;')
             block = re.sub(r'l->cursor \+= (\d+);', r'l->cursor = l->cursor + \1;', block)
             block = re.sub(r'^\s*\{', '\nif (1) {', block, flags=re.M)
-            if 'return ' not in block:
+            # re2c can share an action by jumping directly to its label.
+            block, jumps = re.subn(r'goto yy(\d+);', r'state = \1;', block)
+            if not jumps and 'return ' not in block:
                 block += f'state = {state+1};'
         actions.append(f'case {state}:\n{block.strip()}\nbreak;')
     # Merge byte values whose transitions agree in every state.
@@ -266,10 +288,12 @@ def lexer_sources(snapshot, dest):
     numbers(tables, 'scan_advance', advances, 'B')
     numbers(tables, 'scan_accept', accepts, 'B')
     numbers(tables, 'scan_copy', copies, 'B')
-    # The C-code scanner's enum is local in the re2c prologue.
-    enum = re.search(r'enum \{[^}]+\} state =', prefix)
-    prefix = enum[0].split(' state')[0]+';\n'+prefix.replace(enum[0], 'int state =')
-    prefix = prefix.replace('c += 2;', 'c = c + 2;')
-    (dest/'lexer-tables.h').write_text(prefix + tables.source('lexer'))
+    if lang == 'cm1':
+        # The C-code scanner's enum is local in the re2c prologue.
+        enum = re.search(r'enum \{[^}]+\} state =', prefix)
+        prefix = enum[0].split(' state')[0]+';\n'+prefix.replace(enum[0], 'int state =')
+        prefix = prefix.replace('c += 2;', 'c = c + 2;')
+    init = 'cp1_lexer' if lang == 'cp1' else 'lexer'
+    (dest/'lexer-tables.h').write_text(prefix + tables.source(init))
     (dest/'lex-actions.inc').write_text('\n'.join(actions)+'\n')
     (dest/'lexer.c').write_text((SELF/'lexer.c').read_text())

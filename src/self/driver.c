@@ -2,11 +2,27 @@
  * workspace, diagnostic and publication code. Fatal errors end the process,
  * so no callback, setjmp or compiler-wide atomic lock is needed here. */
 #include <stdlib.h>
+#ifdef CP1_SELF
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include "cp1.h"
+void gp_location(char *path, uint32_t row, uint32_t col);
+void gp_explain_expansion(char *dst, size_t cap, char *msg);
+void gp_begin(void *base, size_t size);
+void gp_reset_location(void);
+void gp_compile_command(int n, char **args);
+void gp_cache_finish(void);
+void init_cp1_parser(void);
+void init_cp1_lexer(void);
+#else
 #include "host.inc"
-
-bool gp_failed;
 const char *gp_virtual_c;
 size_t gp_virtual_len;
+#endif
+
+bool gp_failed;
 static char detail[6144];
 static size_t used;
 
@@ -15,6 +31,9 @@ void init_parser(void);
 void init_lexer(void);
 
 char *gp_directory(bool cm1) {
+#ifdef CP1_SELF
+    if (!cm1) return CP1_INCLUDE_DIR;
+#endif
     return CM1_INCLUDE_DIR;
 }
 
@@ -25,16 +44,20 @@ void gp_record(void *text, size_t n) {
     detail[used] = 0;
 }
 
-void gp_fail(char *message) {
+static void report_error(char *message) {
     char report[8192];
+#ifdef CP1_SELF
+    gp_explain_expansion(report, sizeof(report), message);
+#else
     gp_explain(report, sizeof(report), message);
+#endif
     write(2, report, strlen(report));
     exit(1);
 }
 
 void gp_reject(void) {
     // Semantic diagnostics already include the location of the expression.
-    if (!used) gp_fail("CM1 compilation failed");
+    if (!used) report_error("Compilation failed");
     while (used && detail[used-1] == '\n') detail[--used] = 0;
     char *p = strchr(detail, ':');
     if (p && p[1] >= '0' && p[1] <= '9') {
@@ -49,13 +72,41 @@ void gp_reject(void) {
                 gp_location(detail, line, column);
                 row++;
                 while (*row == ' ') row++;
-                gp_fail(row);
+                report_error(row);
             }
         }
     }
-    gp_fail(detail);
+    report_error(detail);
 }
 
+void gp_fail(char *message) {
+    // QuickJS records the exception and stack before the host reports a
+    // generic template failure. Keep the original diagnostic and location.
+    if (used) gp_reject();
+    report_error(message);
+}
+
+static void begin(void) {
+    gp_begin(NULL, 0);
+    gp_reset_location();
+    init_frontend();
+    init_parser();
+    init_lexer();
+}
+
+#ifdef CP1_SELF
+bool gp_has_detail(void) { return used != 0; }
+
+// src/cli.cp1 supplies main. This standalone process owns one default job.
+int cp1_compile(Cp1Context *ctx, int count, const char *const *args) {
+    begin();
+    init_cp1_parser();
+    init_cp1_lexer();
+    gp_compile_command(count, (char **)args);
+    gp_cache_finish();
+    return 0;
+}
+#else
 static bool matches(int fd, uint8_t *data, size_t count) {
     uint8_t buffer[16384];
     while (count) {
@@ -84,11 +135,8 @@ bool gp_same_output(char *path, void *data, size_t size, void *extra, size_t tai
 }
 
 int main(int argc, char **argv) {
-    gp_begin(NULL, 0);
-    gp_reset_location();
-    init_frontend();
-    init_parser();
-    init_lexer();
+    begin();
     gp_cm1_command(argc - 1, &argv[1]);
     return 0;
 }
+#endif

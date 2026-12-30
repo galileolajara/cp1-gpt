@@ -1,0 +1,13 @@
+// Parsing can happen more than once in a job. Discard references to
+// the previous source and its arena before starting the next file.
+include "parser-self.h" {
+   using 'cp1 {
+      parser-run(path'char[], data'u8[], len'usz, mode'u8) @process @real-name(gp_parser) {
+         "cp1_clear_lexer();"
+         "RESET_FIELDS(CLEAR)"
+         if parse-file(path, data, len, mode) != 0 {
+            "gp_reject();"
+         }
+      }
+   }
+}

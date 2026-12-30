@@ -6,6 +6,9 @@ runtime! syntax/c.vim
 " All three C alignment spellings produce CM1's ALIGNOF token.
 syntax keyword cm1Alignof alignof _Alignof __alignof__
 highlight default link cm1Alignof Operator
+" CM1 recognizes these typedef names as tokens even without a header.
+syntax keyword cm1Integer int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t size_t ssize_t
+highlight default link cm1Integer Type
 syntax keyword cm1Attribute __attribute__ aligned
 highlight default link cm1Attribute PreProc
 syntax match cm1Variadic /\.\.\./
