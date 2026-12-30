@@ -18,6 +18,12 @@ main()'cint {
    cp[0] = "-c"
    cp[1] = "session.c"
    cp[2] = "uncached.cp1"
+   direct'char[5][]
+   direct[0] = "-target"
+   direct[1] = "linux-arm64"
+   direct[2] = "-o"
+   direct[3] = "session.o"
+   direct[4] = "uncached.cp1"
    native'char[6][]
    native[0] = "-target"
    native[1] = "windows-arm64"
@@ -36,14 +42,15 @@ main()'cint {
    // Force failed allocations at different depths, including a nested template.
    // Test each pass with a deliberately misaligned, caller-owned workspace.
    cm1[0] = "twice.c"
-   loop tool' = 0; 4; tool++ {
+   loop tool' = 0; 5; tool++ {
       ctx.workspace-size = #capacity
       step' = 'usz(0)
       loop i' = 0; 18; i++ {
          status' = 0
          if tool == 0 { status = cp1-parse(ctx, "integers.cp1", "sweep.cp1-b")
          } elif tool == 1 { status = cp1-compile(ctx, 3, cp)
-         } elif tool == 2 { status = cm1-compile(ctx, 4, cm1)
+         } elif tool == 2 { status = cp1-compile(ctx, 5, direct)
+         } elif tool == 3 { status = cm1-compile(ctx, 4, cm1)
          } else { status = cm1-compile(ctx, 6, native) }
          if i == 0 {
             if status != 0 { return 22 }
@@ -59,6 +66,10 @@ main()'cint {
          }
       }
    }
+   // A rejected target must release the generated input before a file-backed call.
+   direct[1] = "unsupported-arm64"
+   if !check(ctx, cp1-compile(ctx, 5, direct), 1, "Unknown target OS") { return 30 }
+   if cm1-compile(ctx, 4, cm1) != 0 { return 31 }
    // Measure a cold expansion separately. All subsequent calls should
    // reuse the results without reserving the generator's VM workspace.
    cp[2] = "templates.cp1"

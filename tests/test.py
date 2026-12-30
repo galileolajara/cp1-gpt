@@ -370,12 +370,35 @@ chmod +x "$target"
                 self.check_error(log, file.name, row, message)
 
     def test_option_diagnostics(self):
-        for flag, reason in [('-z', 'Unknown compiler option'), ('-c', 'Missing value')]:
+        for flag, reason in [('-z', 'Unknown compiler option'), ('-c', 'Missing value'),
+                             ('-o', 'Missing value'), ('-target', 'Missing value')]:
             log = self.invoke(BIN/'cp1-compile', flag, status=1)
             self.assertIn(reason, log)
             self.assertIn(flag, log)
         log = self.invoke(BIN/'cm1', 'twice.c', 'twice.cfg', 'bad.c', 'bad.cm1', '-I', status=1)
         self.assertIn("<arguments>:1:1: error: Missing value for option '-I'", log)
+
+    def test_direct_objects(self):
+        (self.work/'app.cp1').write_text(
+            "include <answer.h> {\n   answer()'cint @no-decl(answer)\n}\n"
+            "main()'cint { return answer() - expected() }\n")
+        (self.work/'expected.cp1').write_text("expected()'cint { return 42 }\n")
+        (self.work/'subdir/answer.h').write_text('#define answer() ANSWER\n')
+        command = (BIN/'cp1-compile', '-c', 'app.c', 'app.cp1', 'expected.cp1', '-o', 'app.o')
+        self.invoke(*command, '-Isubdir', '-DANSWER=42')
+        self.execute('app.o')
+        paths = [self.work/name for name in ('app.c', 'app.o')]
+        for path in paths:
+            path.write_bytes(b'previous')
+        for flags, error in [((), 'answer.h'), (('-target', 'linux-x86'), 'Unknown target architecture'),
+                             (('-target', 'linux-arm64', '-target', 'linux-x64'), 'Repeated option'),
+                             (('-o', 'other.o'), 'Repeated option')]:
+            self.assertIn(error, self.invoke(*command, *flags, status=1))
+            for path in paths:
+                self.assertEqual(path.read_bytes(), b'previous')
+        self.assertIn('distinct output paths', self.invoke(BIN/'cp1-compile', 'app.cp1',
+                      '-c', 'app.o', '-o', 'app.o', status=1))
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
     def test_cm1(self):
         (self.work/'include').mkdir()

@@ -56,41 +56,28 @@ static char *identifier(unsigned id) {
 #include "abi.h"
 #include "lower.h"
 
-extern char *gp_directory(bool);
 extern void gp_location(char *, uint32_t, uint32_t);
 
-static char *compile_object(int argc, char **argv) {
-    char *source = NULL, *output = NULL, *target = NULL;
-    char *inc[64], *defs[120];
-    unsigned ni = 0, nd = 0;
-    gp_location("<arguments>", 1, 1);
-    for (int i = 0; i < argc; i++) {
-        char *arg = argv[i];
-        if (!strcmp(arg, "-c")) continue;
-        if (!strcmp(arg, "-target") || !strcmp(arg, "-o")) {
-            char **dest = arg[1] == 'o' ? &output : &target;
-            if (*dest || ++i == argc) native_error("Missing or repeated native option");
-            *dest = argv[i];
-        } else if (arg[0] == '-' && (arg[1] == 'I' || arg[1] == 'D')) {
-            char *value = arg + 2;
-            if (!*value) {
-                if (++i == argc) native_error("Expected a value for -I or -D");
-                value = argv[i];
-            }
-            if (arg[1] == 'I') {
-                if (ni >= 63) native_error("Too many native include directories");
-                inc[ni++] = value;
-            } else {
-                if (nd >= 112) native_error("Too many native definitions");
-                defs[nd++] = value;
-            }
-        } else if (arg[0] == '-' || source) {
-            native_error("Expected a single C source and native CM1 options");
-        } else source = arg;
+static void select_target(const char *target) {
+    if (!target) {
+#if defined(__APPLE__) && defined(__MACH__)
+        platform = DARWIN;
+#elif defined(__linux__)
+        platform = LINUX;
+#elif defined(_WIN32)
+        platform = WINDOWS;
+#else
+        native_error("Unsupported host OS. Specify -target explicitly");
+#endif
+#if defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64)
+        arm = true;
+#elif defined(__x86_64__) || defined(_M_X64)
+        arm = false;
+#else
+        native_error("Unsupported host architecture. Specify -target explicitly");
+#endif
+        return;
     }
-    if (!source || !output || !target)
-        native_error("Usage: cm1 -target <macos|linux|windows>-<x64|arm64> -c input.c -o output.o [-I dir] [-Dname=value]");
-    if (!strcmp(source, output)) native_error("Input and output paths must differ");
     const char *arch = strchr(target, '-');
     if (!arch || (strcmp(arch, "-arm64") && strcmp(arch, "-x64")))
         native_error("Unknown target architecture. Expected x64 or arm64");
@@ -99,8 +86,17 @@ static char *compile_object(int argc, char **argv) {
     else if (!strncmp(target, "linux-", 6)) platform = LINUX;
     else if (!strncmp(target, "windows-", 8)) platform = WINDOWS;
     else native_error("Unknown target OS. Expected macos, linux or windows");
+}
 
-    inc[ni++] = gp_directory(true);
+static void compile_object(char *source, char *target, char **includes, uint8_t include_count,
+                           char **defines, uint16_t define_count) {
+    gp_location("<arguments>", 1, 1);
+    select_target(target);
+    // Reserve room for the target macros after the caller's definitions.
+    char *defs[120];
+    if (define_count > 112) native_error("Too many native definitions");
+    unsigned nd = define_count;
+    if (nd) memcpy(defs, defines, nd * sizeof *defs);
     defs[nd++] = "__CM1_NATIVE__=1";
     defs[nd++] = arm ? "__aarch64__=1" : "__x86_64__=1";
     if (platform == WINDOWS) {
@@ -112,17 +108,23 @@ static char *compile_object(int argc, char **argv) {
         defs[nd++] = platform == LINUX ? "__linux__=1" : "__APPLE__=1";
     }
     gp_location(source, 1, 1);
-    gp_cm1_build(source, false, NULL, 0, inc, ni, defs, nd);
-    if (gp_failed) return NULL;
+    gp_cm1_build(source, false, NULL, 0, includes, include_count, defs, nd);
+    if (gp_failed) return;
     Buffer result = lower_program();
     gp_cm1_c(result.data, result.len);
-    return output;
 }
 
-char *gp_native_command(int argc, char **argv) {
-    char *path = NULL;
-    if (!setjmp(emission_failed)) path = compile_object(argc, argv);
+/* Standalone CM1 supplies a file path and CP1 supplies its generated buffer.
+ * Clear both the borrowed input and the target on every exit, including a
+ * failed lowering, before another embedded call can use the preprocessor. */
+void gp_native_build(char *source, char *target, void *data, size_t len,
+                     char **includes, uint8_t include_count, char **defines, uint16_t define_count) {
+    gp_virtual_c = data;
+    gp_virtual_len = len;
+    if (!setjmp(emission_failed))
+        compile_object(source, target, includes, include_count, defines, define_count);
+    gp_virtual_c = NULL;
+    gp_virtual_len = 0;
     platform = NONE;
     arm = false;
-    return path;
 }

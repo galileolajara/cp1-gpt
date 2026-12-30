@@ -2,9 +2,10 @@
 
 ## CP1 and CM1
 
-**CP1** is a statically typed language that compiles to C. You can build the
-generated C with your usual C compiler or **CM1**. CM1 compiles a subset
-of C to native object files or to bytecode for its embeddable interpreter.
+**CP1** is a statically typed language that can produce C source, native
+object files, or both. For native objects, CP1 passes the generated C
+directly to **CM1** in memory. CM1 compiles a subset of C to native
+object files or to bytecode for its embeddable interpreter.
 
 The two work together at compile time. To expand a native `meta` template,
 CP1 translates the generator to C and uses CM1 to run it. The resulting
@@ -17,6 +18,8 @@ one [embeddable library](#embedding).
 
 ## CP1 top features
 
+* **Native builds.** Use `-o` to compile a CP1 program to a
+  [native object](#cm1-native-objects). Add `-c` to keep a copy of the C source.
 * **Methods and overloads.** Define [methods on structs](tests/cases/methods.cp1)
   and [overload functions](tests/cases/functions.cp1) by argument count.
 * **Structure-of-arrays access.** Use an enum as a row index into separate
@@ -97,16 +100,34 @@ development.
 
 ## Commands
 
+Choose the output files with `-o` and `-c`. Both object modes use the
+same in-memory C text. CP1 writes the program's C source only with `-c`.
+
+```sh
+bin/cp1-compile -o build/example.o tests/cases/templates.cp1
+bin/cp1-compile -o build/example.o -c build/example.c tests/cases/templates.cp1
+```
+
+To build the C source with your usual C compiler, use `-c` alone.
+
 ```sh
 bin/cp1-compile -c build/example.c tests/cases/templates.cp1
 cc build/example.c -o build/example
 build/example
+```
+
+You can also parse a file separately or compile multiple programs in one process.
+
+```sh
 bin/cp1-parse tests/cases/methods.cp1 build/methods.cp1-b
 bin/cp1-reuse tests/cases/templates.cp1 build/first.c tests/cases/reflection.cp1 build/second.c
 ```
 
 The compiler accepts multiple source paths, `-I dir`, `-Dkey=value`,
 `-g deps.d`, `-P`, `-w`, `-d prefix`, `-F comment` and `-G keyword`.
+With `-o`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
+definitions and `-I` for headers outside the working directory.
+The dependency file lists the requested outputs and their CP1 sources.
 `cp1-reuse` takes input/output pairs, runs them in order, continues after
 errors, and returns the failure count capped at 255.
 
@@ -200,14 +221,21 @@ be deleted. If the directory is unwritable, the original error is still reported
 
 ### CM1 native objects
 
-Use `-target` to select the platform and CPU. For example, on an Apple
-silicon Mac, the following builds and runs a CP1 program.
+Both `cp1-compile` and `cm1` default to the host operating system and CPU
+architecture. To build and run a CP1 program on the host, use
 
 ```sh
-bin/cp1-compile -c build/methods.c tests/cases/methods.cp1
-bin/cm1 -target macos-arm64 -c build/methods.c -o build/methods.o
+bin/cp1-compile -o build/methods.o tests/cases/methods.cp1
 clang build/methods.o -o build/methods
 build/methods
+```
+
+For an existing C file, use `bin/cm1 -c build/example.c -o build/example.o`.
+To cross-compile, pass `-target` with one of the following names.
+
+```sh
+bin/cp1-compile -target linux-x64 -o build/methods-linux.o tests/cases/methods.cp1
+bin/cm1 -target windows-arm64 -c build/example.c -o build/example.obj
 ```
 
 | Platform | x86-64 | ARM64 | Object format |
@@ -295,9 +323,10 @@ int main(void) {
   `cm1_include_dir` when moving the library away from the checkout.
 - Inputs are trusted programs. Templates can run code with host privileges.
   The error boundary handles reported failures. It cannot recover arbitrary
-  machine faults or undo arbitrary template side effects. Unchanged outputs
-  retain their timestamps. Each changed file is published by atomic rename.
-  Multi-file results are published individually.
+  machine faults or undo arbitrary template side effects. Each output file is
+  published separately by atomic rename. Unchanged outputs retain their
+  timestamps except for the optional C copy with `-c` and `-o` together.
+  CP1 always replaces that copy without reading the destination.
 
 ## Language implementation
 
@@ -364,8 +393,9 @@ CP1 permits integer conversions by value. A scalar integer passed through
 
 ## Verification
 
-`make native-test` builds all six object formats and CPU combinations
-and runs the host-compatible tests. [The native suite](tests/native.py)
+`make native-test` compares both CP1 object modes byte for byte with
+standalone CM1 on all six targets and runs the host-compatible tests.
+[The native suite](tests/native.py)
 includes calls between CM1 and Clang in both directions. For additional
 Linux and Windows execution tests, run `python3 tests/native.py --emulate`
 with the Python Unicorn package and LLD (`ld.lld` and `lld-link`) available.

@@ -39,6 +39,31 @@ def cm1(target, source, output):
         assert struct.unpack_from('<I', data, 12)[0] == 1
 
 
+def test_host_objects():
+    system = {'Darwin': 'macos', 'Linux': 'linux', 'Windows': 'windows'}[platform.system()]
+    arch = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}[platform.machine().lower()]
+    shutil.copy(HERE/'cases/templates.cp1', 'host.cp1')
+    run(BIN/'cp1-compile', '-o', 'host.o', '-g', 'host.d', 'host.cp1')
+    assert not list(Path('.').rglob('*.c'))
+    assert Path('host.d').read_text() == 'host.o: host.cp1\n'
+
+    # A write-only C destination catches attempts to reopen it as CM1 input.
+    saved = Path('saved.c')
+    saved.write_text('stale, invalid C')
+    saved.chmod(0o200)
+    subprocess.run([BIN/'cp1-compile', '-c', saved, '-o', 'both.o', 'host.cp1',
+                    '-g', 'both.d'], check=True, timeout=40, umask=0o444)
+    for path in (saved, Path('both.o'), Path('both.d')):
+        path.chmod(0o600)
+    assert Path('both.d').read_text() == 'both.o saved.c: host.cp1\n'
+    run(BIN/'cp1-compile', 'host.cp1', '-c', 'host.c')
+    assert saved.read_bytes() == Path('host.c').read_bytes()
+    run(BIN/'cm1', '-c', 'host.c', '-o', 'cm1.o')
+    cm1(system+'-'+arch, 'host.c', 'explicit.o')
+    for output in ('host.o', 'both.o', 'cm1.o'):
+        assert Path(output).read_bytes() == Path('explicit.o').read_bytes(), output
+
+
 def emulate(image, arm):
     """Load freestanding LLD output and call main with an ABI-aligned stack."""
     import unicorn as uc
@@ -113,6 +138,16 @@ def test_target(target, cases, cross):
         source = {'interop': FIXTURES/'cm1.c', 'semantics': FIXTURES/'semantics.c'}.get(name, name+'.c')
         output = name+'-'+target+'.o'
         cm1(target, source, output)
+        if name in cases:
+            # Compare both in-memory paths with the independent two-step build.
+            expected = Path(output).read_bytes()
+            for suffix, extra in [('direct', []), ('both', ['-c', 'copy.c'])]:
+                direct = Path(f'{name}-{target}-{suffix}.o')
+                run(BIN/'cp1-compile', name+'.cp1', '-target', target,
+                    '-o', direct, *extra)
+                assert direct.read_bytes() == expected, (name, target, extra)
+                if extra:
+                    assert Path('copy.c').read_bytes() == Path(source).read_bytes()
         inputs = [output] + (['clang.o'] if name == 'interop' else [])
         if local:
             run(*clang, *inputs, '-o', 'test')
@@ -138,6 +173,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT/'build') as work:
         os.chdir(work)
         try:
+            test_host_objects()
             cases = []
             for source in sorted((HERE/'cases').glob('*.cp1')):
                 shutil.copy(source, '.')
