@@ -91,7 +91,7 @@ write-declarations(writer'c1'sprintf) {
          }
          case #enum {
             type'type = .declaration-data[i]
-            output-type-name(writer, type)
+            if type.name == #nil { writer.add{"enum"} } else { output-type-name(writer, type) }
             writer.add{" {\n"}
             output-enum-members(writer, type)
             writer.add{"};\n"}

@@ -30,31 +30,16 @@
 #error "CM1 does not support this short width"
 #endif
 
-#if LONG_MAX == INT8_MAX
-#define CM1_C_TOKEN_LONG CM1_TOKEN_INT8
-#define CM1_C_TOKEN_ULONG CM1_TOKEN_UINT8
-#elif LONG_MAX == INT16_MAX
-#define CM1_C_TOKEN_LONG CM1_TOKEN_INT16
-#define CM1_C_TOKEN_ULONG CM1_TOKEN_UINT16
-#elif LONG_MAX == INT32_MAX
-#define CM1_C_TOKEN_LONG CM1_TOKEN_INT32
-#define CM1_C_TOKEN_ULONG CM1_TOKEN_UINT32
-#elif LONG_MAX == INT64_MAX
-#define CM1_C_TOKEN_LONG CM1_TOKEN_INT64
-#define CM1_C_TOKEN_ULONG CM1_TOKEN_UINT64
-#else
-#error "CM1 does not support this long width"
-#endif
-
-#if LONG_MAX == INT32_MAX
-#define CM1_C_TOKEN_LONG_LITERAL CM1_TOKEN_I32
-#define CM1_C_TOKEN_ULONG_LITERAL CM1_TOKEN_U32
-#elif LONG_MAX == INT64_MAX
-#define CM1_C_TOKEN_LONG_LITERAL CM1_TOKEN_I64
-#define CM1_C_TOKEN_ULONG_LITERAL CM1_TOKEN_U64
-#else
-#error "CM1 only supports 32-bit and 64-bit long integer literals"
-#endif
+/* Native targets use LLP64 on Windows and LP64 on Linux and macOS.
+ * Bytecode continues to use the embedding host's C model. */
+bool gp_native_mode(void);
+bool gp_native_windows(void);
+bool gp_native_unsigned_char(void);
+#define CM1_LONG32 (gp_native_mode() ? gp_native_windows() : sizeof(long) == 4)
+#define CM1_C_TOKEN_LONG (CM1_LONG32 ? CM1_TOKEN_INT32 : CM1_TOKEN_INT64)
+#define CM1_C_TOKEN_ULONG (CM1_LONG32 ? CM1_TOKEN_UINT32 : CM1_TOKEN_UINT64)
+#define CM1_C_TOKEN_LONG_LITERAL (CM1_LONG32 ? CM1_TOKEN_I32 : CM1_TOKEN_I64)
+#define CM1_C_TOKEN_ULONG_LITERAL (CM1_LONG32 ? CM1_TOKEN_U32 : CM1_TOKEN_U64)
 
 #if LLONG_MAX == INT8_MAX
 #define CM1_C_TOKEN_LLONG CM1_TOKEN_INT8

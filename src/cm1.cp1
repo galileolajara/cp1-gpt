@@ -22,6 +22,8 @@ struct 'id-soa[
    len'u8[#id-limit],
 ]
 using 'cm1 {
+native-mode()'bool @real-name(gp_native_mode)
+native'bool
 identifier-count'id
 enum 'id[#nil = -1]'u32 @soa-field(.id-soa.)
 select-bytecode'bool
@@ -29,6 +31,8 @@ configured-name-count'id
 clear-memory-lexer()
 
 clear-memory() {
+   .native = native-mode()
+   .pending-static = false
    .pending-dimension-count = 0
    clear-memory-lexer()
 
@@ -174,6 +178,9 @@ build(in-path'char[], bytecode'bool, names'char[][], count'u32, includes'char[][
    }
    setup-types()
    parse(in-path)
+   // The native writer consumes the typed instructions before serialization
+   // or relocation of the string pool. No interpreter is linked into an object.
+   if .native { return }
    write-binding()
    write-bytecode()
 }

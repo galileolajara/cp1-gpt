@@ -22,9 +22,15 @@ using 'engine {
       location("<arguments>", 1, 1)
       fail(message)
    }
+   native-command(n'cint, args'char[][])'char[] @real-name(gp_native_command)
    // Configuration names are views into the workspace until bytecode emission.
    cm1-command(n'cint, args'char[][]) @process @real-name(gp_cm1_command) {
       .include-path-count = 0
+      if (n > 0) && (args[0][0] == ''-) {
+         path' = native-command(n, args)
+         if path != null { save(path, .c-code.data, .c-code.len) }
+         return
+      }
       if n < 4 { fail("Usage: cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
       if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
       cfg'char[] = load(args[1], len?)

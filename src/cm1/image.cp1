@@ -47,6 +47,8 @@ enum 'op[
 #push-string,
 #lvar-spill,
 #mem-inc-dec-ptr,
+// Native-only call site. The extra operands describe the promoted arguments.
+#call-variadic,
 ]'u8 {
    cp1-name(e'this)'char @const[] @cp1-name
 }

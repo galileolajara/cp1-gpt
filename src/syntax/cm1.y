@@ -14,7 +14,7 @@
 %token F32_NUM F64_NUM INC DEC ALIGNOF TILDE BANG PERCENT LT LE GT GE EQ NE CARET PIPE.
 %token LAND LOR QUESTION ADD_ASSIGN SUB_ASSIGN MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN.
 %token SHL_ASSIGN SHR_ASSIGN AND_ASSIGN XOR_ASSIGN OR_ASSIGN SPACES LINE_INFO CONST.
-%token STATIC INLINE CHAR.
+%token STATIC INLINE CHAR ELLIPSIS ALIGNED.
 %include {
 #include "diagnostic.h"
 #define PATH(t) ((void *)&(t).ptr.path)
@@ -23,6 +23,9 @@
 #define ARRAY_DIM_POP(a) cm1_act_release_dimensions((a).basic.id)
 }
 // C operators are listed in increasing order of binding strength.
+// In a parameter list, prefer (void) over an unnamed void parameter.
+%nonassoc VOID.
+%nonassoc RPAREN RPAREN_THEN_CURLY.
 %left LOR.
 %left LAND.
 %left PIPE.
@@ -84,6 +87,8 @@ aggregate_body ::= CLOSE_CURLY_BRACE.
 aggregate_body ::= fields CLOSE_CURLY_BRACE.
 aggregate_body_end ::= aggregate_body.
 { cm1_act_aggregate_end(); }
+aggregate_body_end ::= aggregate_body ALIGNED(a).
+{ cm1_act_aggregate_align(a.basic.id, PATH(a)); if (!gp_failed) cm1_act_aggregate_end(); }
 
 aggregate_space_id ::= STRUCT_SPACE_ID.
 aggregate_space_id ::= UNION_SPACE_ID.
@@ -174,6 +179,8 @@ enum_body ::= enum_members COMMA CLOSE_CURLY_BRACE.
 enum_body_end ::= enum_body.
 { cm1_act_enum_end(); }
 
+decl_enum_begin ::= ENUM(e).
+{ cm1_act_enum_begin(NULL, 0, PATH(e)); }
 decl_enum_begin ::= enum_space_id(e).
 { cm1_act_enum_begin(e.ptr.ptr, 0, PATH(e)); }
 decl_enum ::= decl_enum_begin OPEN_CURLY_BRACE enum_body_end aggregate_gvars_or_none SEMICOLON.
@@ -287,12 +294,16 @@ initializer ::= initializer_begin initializer_contents CLOSE_CURLY_BRACE.
 decl_func_args_list ::= rparen_or_curly.
 decl_func_args_list ::= VOID rparen_or_curly.
 decl_func_args_list ::= decl_func_args rparen_or_curly.
+decl_func_args_list ::= decl_func_args COMMA ELLIPSIS rparen_or_curly.
+{ cm1_act_variadic(); }
 
 rparen_or_curly ::= RPAREN.
 rparen_or_curly ::= RPAREN_THEN_CURLY.
 
 decl_func_arg ::= type(t) ID(i) func_arg_brackets(a).
 { cm1_act_func_decl_arg(t.ptr.ptr, (size_t)t.ptr.ptr2 + a.basic.id, i.basic.id, PATH(t)); }
+decl_func_arg ::= type(t).
+{ cm1_act_func_decl_arg(t.ptr.ptr, (size_t)t.ptr.ptr2, UINT32_MAX, PATH(t)); }
 decl_func_args ::= decl_func_arg.
 decl_func_args ::= decl_func_args COMMA decl_func_arg.
 

@@ -29,7 +29,7 @@ SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
            cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
 BOOTSTRAP ?= build/seed
 
-.PHONY: all cp1-meta test self-test update-bootstrap check-bootstrap isolated-test
+.PHONY: all cp1-meta test native-test self-test update-bootstrap check-bootstrap isolated-test
 all: $(TOOLS)
 cp1-meta: bin/cp1-meta
 build lib bin:
@@ -56,8 +56,8 @@ build/$(1)lexer.o: src/syntax/cp1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) -include src/bridge.h -c $$< -o $$@
 build/$(1)cm1parse.o: src/syntax/cm1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
-build/$(1)cm1.o: src/cm1/cm1_preprocess.c src/cm1/conditions.h build/runtime.stamp $(HEADERS) $(3)
-	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -x c -c $(2)/cm1/frontend.inc -o $$@
+build/$(1)cm1.o: src/native/frontend.c $(wildcard src/native/*.h) src/cm1/cm1_preprocess.c src/cm1/conditions.h build/runtime.stamp $(HEADERS) $(3)
+	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
 build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h src/returns.h $(3) | build
 	$$(CC) $$(FLAGS) -I. -include stdlib.h -c $(2)/$$*.c -o $$@
 endef
@@ -92,6 +92,9 @@ $(OBJECTS) $(SEED) build/cli.o $(DRIVERS) build/lemon: build/config
 
 test: all
 	python3 tests/test.py
+	$(MAKE) native-test
+native-test: all
+	python3 tests/native.py
 self-test: all
 	cp bin/cp1-compile build/self-seed
 	$(MAKE) -W build/self-seed BOOTSTRAP=build/self-seed test

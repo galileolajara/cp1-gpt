@@ -72,7 +72,7 @@ expr-call-fixed(func-name'id, arguments'expr[], argument-count'u8, location'line
       'c1.stdout{location ": Unknown function '" func-name "'. Declare it before calling it or include its header.\n"}
       reject()
    }
-   if target.argument-count != argument-count {
+   if (target.argument-count > argument-count) || (&&, !target.variadic, target.argument-count != argument-count) {
       'c1.stdout{location ": '" func-name "' expects " target.argument-count " arguments, got " argument-count ". Declared at " target.info ''\n}
       reject()
    }
@@ -86,7 +86,7 @@ expr-call-fixed(func-name'id, arguments'expr[], argument-count'u8, location'line
 expr-call(func-name'id, location'line-info)'expr @process @real-name(cm1_act_expr_call) {
    depth' = .expr-call-stack-depth -= 1
    argument-count' = .call-argument-counts[depth]
-   if func-name == .id-printf {
+   if (func-name == .id-printf) && !.native {
       return expr-printf(.call-arguments[depth], argument-count, location)
    }
    return expr-call-fixed(func-name, .call-arguments[depth], argument-count, location)

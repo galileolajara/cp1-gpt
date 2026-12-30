@@ -398,8 +398,18 @@ space-begin()'space @process @real-name(cm1_act_space_begin) {
    space.mark = .binding-count
    .space-stack[.space-depth++] = space
    if .block-count == 1 {
+      // A native definition declares its own signature before its body.
+      if .native && (lookup-func(.func-name) == null) {
+         count' = .parameter-count-pending
+         func-add(false)
+         .parameter-count-pending = count
+      }
       loop i' = 0; .parameter-count-pending; i++ {
          arg' = .parameters[.first-parameter + i]
+         if arg.name == #nil {
+            'c1.stdout{arg.info ": Name the parameter in a function definition\n"}
+            reject()
+         }
          index' = bind-local(arg.name, arg.info)
          local' = .locals[index]
          local.info.copy-from(arg.info)

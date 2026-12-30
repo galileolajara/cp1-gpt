@@ -69,6 +69,7 @@ struct _Tcm1_Ttoken_data_u64 u64;
 struct _Tcm1_Ttoken_data_ptr ptr;
 struct _Tcm1_Ttoken_data_id id;
 };
+void cm1_act_aggregate_align(uint32_t _Lalignment_0, struct _Tcm1_Tline_info* _Llocation_1);
 void cm1_act_aggregate_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Lis_union_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Ltypedef_3);
 void cm1_act_aggregate_end();
 void cm1_act_aggregate_forward(struct _Tcm1_Ttype* _Ltype_0);
@@ -143,6 +144,7 @@ void cm1_act_stmt_switch(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lsp
 void cm1_act_stmt_while(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lspace_1);
 void cm1_act_typedef_begin(struct _Tcm1_Ttype* _Ltype_0);
 void cm1_act_typedef_name(_Tcm1_Tid _Lid_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
+void cm1_act_variadic();
 static char *const token_names[] = {
     "'nil'",
     "end of input",
@@ -246,4 +248,6 @@ static char *const token_names[] = {
     "'static'",
     "'inline'",
     "'char'",
+    "'...'",
+    "'__attribute__((aligned('",
 };

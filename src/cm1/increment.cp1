@@ -133,6 +133,24 @@ emit-inc-dec(node'expr, result-depth'stars&, stack-depth'stars&)'type {
          }
          unknown-member(destination.info, obj-type, field-name)
       }
+      case #unary {
+         pointer'expr-unary = destination
+         if (||, !.native, pointer.op != #star) {
+            'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+            reject()
+         }
+         type' = pointer.expr.output(depth?, representation?)
+         if (depth != #1) || !type.is-arithmetic() {
+            'c1.stdout{node ": Increment and decrement require a modifiable arithmetic lvalue\n"}
+            reject()
+         }
+         bc-zero()
+         if type.is-integer() { bc-op(#mem-inc-dec-int) } else { bc-op(#mem-inc-dec-float) }
+         bc-inc-dec-arg(mode, type)
+         result-depth = #0
+         stack-depth = #0
+         return type
+      }
       case #index {
          destination-value'expr-index = destination
          type' = expr-index-address(destination-value, pointer-depth?)

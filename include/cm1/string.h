@@ -10,3 +10,9 @@ extern char *strdup(const char *str);
 extern size_t strlen(const char *str);
 extern char *strrchr(const char *str, int ch);
 extern char *strtok(char *str, const char *delimiters);
+
+#ifdef __CM1_NATIVE__
+extern char *strerror(int code);
+extern char *strchr(const char *str, int ch);
+extern int strncmp(const char *a, const char *b, size_t len);
+#endif

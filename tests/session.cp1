@@ -18,6 +18,13 @@ main()'cint {
    cp[0] = "-c"
    cp[1] = "session.c"
    cp[2] = "uncached.cp1"
+   native'char[6][]
+   native[0] = "-target"
+   native[1] = "windows-arm64"
+   native[2] = "-c"
+   native[3] = "twice.c"
+   native[4] = "-o"
+   native[5] = "twice.obj"
    cm1'char[4][]
    cm1[1] = "twice.cfg"
    cm1[2] = "binding.c"
@@ -29,14 +36,15 @@ main()'cint {
    // Force failed allocations at different depths, including a nested template.
    // Test each pass with a deliberately misaligned, caller-owned workspace.
    cm1[0] = "twice.c"
-   loop tool' = 0; 3; tool++ {
+   loop tool' = 0; 4; tool++ {
       ctx.workspace-size = #capacity
       step' = 'usz(0)
       loop i' = 0; 18; i++ {
          status' = 0
          if tool == 0 { status = cp1-parse(ctx, "integers.cp1", "sweep.cp1-b")
          } elif tool == 1 { status = cp1-compile(ctx, 3, cp)
-         } else { status = cm1-compile(ctx, 4, cm1) }
+         } elif tool == 2 { status = cm1-compile(ctx, 4, cm1)
+         } else { status = cm1-compile(ctx, 6, native) }
          if i == 0 {
             if status != 0 { return 22 }
             step = ctx.peak-bytes / 16
@@ -81,6 +89,9 @@ main()'cint {
       if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "directive.c:2:1: error: Unterminated conditional") { return 14 }
       cm1[0] = "pointer.c"
       if !check(ctx, cm1-compile(ctx, 4, cm1), 1, "CM1 does not support '+=' on int32_t*") { return 15 }
+      // Switch object ABIs and then return to the legacy bytecode backend.
+      if (i % 2) == 0 { native[1] = "windows-arm64" } else { native[1] = "linux-x64" }
+      if cm1-compile(ctx, 6, native) != 0 { return 29 }
       cm1[0] = "twice.c"
       if cm1-compile(ctx, 4, cm1) != 0 { return 7 }
       cp[2] = "js-error.cp1"

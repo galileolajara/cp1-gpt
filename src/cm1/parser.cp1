@@ -228,7 +228,21 @@ parse(in-path'char @const[]) {
       }
       forward' = true
       switch kind {
-         case #spaces, #const, #static, #inline { forward = false }
+         case #spaces, #const, #inline { forward = false }
+         case #static {
+            .pending-static = .native
+            forward = false
+         }
+         case #aligned {
+            alignment' = 0
+            loop i' = 0; lex.length(); i++ {
+               c' = lex.start[i]
+               if (&&, c >= ''0, c <= ''9, alignment <= 16) {
+                  alignment = (alignment * 10) + (c - ''0)
+               }
+            }
+            payload.i32.id = alignment
+         }
          case #preprocessor {
             payload.ptr.ptr = lex.start
             payload.u64.id2 = lex.length()

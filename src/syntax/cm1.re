@@ -17,7 +17,7 @@ double cm1_parse_f64(const uint8_t* text) {
 }
 
 bool cm1_char_is_signed(void) {
-   return CM1_C_CHAR_IS_SIGNED;
+   return gp_native_mode() ? !gp_native_unsigned_char() : CM1_C_CHAR_IS_SIGNED;
 }
 
 uint32_t cm1_target_pointer_size(void) {
@@ -368,6 +368,8 @@ int cm1_lexer_scan(struct _Tcm1_Tlexer* l) {
    ","                              { l->cursor = cursor; return CM1_TOKEN_COMMA; }
    "?"                              { l->cursor = cursor; return CM1_TOKEN_QUESTION; }
    ":"                              { l->cursor = cursor; return CM1_TOKEN_COLON; }
+   "__attribute__((aligned(" [0-9]+ ")))" { l->cursor = cursor; return CM1_TOKEN_ALIGNED; }
+   "..."                            { l->cursor = cursor; return CM1_TOKEN_ELLIPSIS; }
    "."                              { l->cursor = cursor; return CM1_TOKEN_DOT; }
    "->"                             { l->cursor = cursor; return CM1_TOKEN_ARROW; }
    "++"                             { l->cursor = cursor; return CM1_TOKEN_INC; }

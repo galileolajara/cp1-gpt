@@ -11,7 +11,18 @@ struct 'func[
    info'line-info., name'id, declared-type'type, resolved-type'type,
    declared-depth'stars, resolved-depth'stars, code'ref, code-len'u32,
    function-index'u16, argument-start'u32, argument-count'u8, cm1'bool, extern'bool,
+   variadic'bool, internal'bool,
 ]
+pending-static'bool
+func-static'bool
+variadic'bool
+func-variadic() @process @real-name(cm1_act_variadic) {
+   if !.native {
+      'c1.stdout{.func-info ": Variadic declarations require native object mode\n"}
+      reject()
+   }
+   .variadic = true
+}
 lookup-func(name'id)'func {
    slot' = .func-slot[name]
    if slot == 0 { return null }
@@ -31,6 +42,9 @@ func-info'line-info.
 func-extern'bool
 func-decl(type'type, stars'stars, location'line-info, extern'bool) @process @real-name(cm1_act_func_begin) {
    .func-extern = extern
+   .func-static = .pending-static
+   .pending-static = false
+   .variadic = false
    .func-type = type
    .func-stars = stars
    .func-info.copy-from(location)
@@ -60,6 +74,10 @@ func-add(with-code'bool)'func {
    result' = .func-type.final-type(.func-stars, stars')
    function' = lookup-func(.func-name)
    if function != null {
+      if function.variadic != .variadic {
+         'c1.stdout{.func-info ": Conflicting variadic declaration\n"}
+         reject()
+      }
       check-signature(function, result, stars, argc)
       if !with-code {
          // Identical prototypes can share the first parameter list.
@@ -78,7 +96,9 @@ func-add(with-code'bool)'func {
       function = .function-list[.function-count++]
       function.name = .func-name
       .func-slot[function.name] = .function-count
-      function.cm1 = .func-is-bytecode && !.func-extern
+      function.cm1 = (||, .native, (&&, .func-is-bytecode, !.func-extern))
+      function.variadic = .variadic
+      function.internal = .func-static
       if function.cm1 { function.function-index = .bytecode-function-count++ } else { function.function-index = .native-function-count++ }
       function.resolved-type = result
       function.resolved-depth = stars
@@ -105,6 +125,10 @@ func-code-c(str'char @const[], len'usz) @process @real-name(cm1_act_func_code_c)
 }
 func-code-bc(space'space) @process @real-name(cm1_act_func_code_bc) {
    func' = func-add(true)
+   if func.variadic {
+      'c1.stdout{func.info ": Only calls to variadic functions are supported\n"}
+      reject()
+   }
    func.code = .code-cursor.ref
    bc-n8(func.argument-count)
    bc-n16(.local-count - func.argument-count)
@@ -156,6 +180,9 @@ func-code-bc(space'space) @process @real-name(cm1_act_func_code_bc) {
    space.output()
    stmt-goto-resolve()
    bc-op(#return)
+   start'rdr.
+   start.ref = func.code
+   func.code-len = .code-cursor.pos - start.pos
    'c.memset(.tree-memory, 0, .tree-used)
    .tree-used = 0
    'c.memset(.blocks, 0, .block-count * 'space['usz])
@@ -167,6 +194,10 @@ func-name'id
 func-is-bytecode'bool
 func-is-bytecode(str'char @const[], len'usz)'bool @process @real-name(cm1_act_func_is_bytecode) {
    .func-name = id-get(str, len)
+   if .native {
+      .func-is-bytecode = true
+      return true
+   }
    .func-is-bytecode = .select-bytecode
    if .func-name >= .configured-name-count {
       .func-is-bytecode = !.select-bytecode
@@ -182,6 +213,10 @@ func-decl-arg(type'type, stars'stars, name'id, location'line-info) @process @rea
    }
    if .parameter-count >= (#expr-call-arg-limit * #func-limit) {
       'c1.stdout{location ": Function parameter table is full\n"}
+      reject()
+   }
+   if (name == #nil) && !.native {
+      'c1.stdout{location ": Name the parameter for the CM1 binding\n"}
       reject()
    }
    .parameter-count-pending++

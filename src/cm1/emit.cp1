@@ -18,18 +18,37 @@ struct 'expr[info'line-info., type'expr-type] {
             expr'expr-call = node
             func' = expr.func
             first-parameter' = func.argument-start
+            promoted'u8[#expr-call-arg-limit]
             loop i' = 0; expr.argument-count; i++ {
-               parameter' = .parameters[first-parameter + i]
                type' = expr.arguments[i].output(pointer-depth?, value-depth?)
+               if i >= func.argument-count {
+                  if pointer-depth != #0 {
+                     promoted[i] = 'u8('type-kind#u64)
+                  } else {
+                     if !type.is-arithmetic() {
+                        'c1.stdout{node.info ": Expected a scalar variadic argument\n"}
+                        reject()
+                     }
+                     dest' = type.integer-promote()
+                     if type.kind == #f32 { dest = .builtin-by-kind['type-kind#f64] }
+                     bc-number-convert(type, dest)
+                     promoted[i] = 'u8(dest.kind)
+                  }
+                  continue
+               }
+               parameter' = .parameters[first-parameter + i]
                convert-value(type, pointer-depth, expr-is-zero(expr.arguments[i]),
                   parameter.resolved-type, parameter.resolved-depth, expr.arguments[i].info, func, i)
             }
-            if func.cm1 {
-               bc-op(#call-cm1)
+            if func.variadic {
+               bc-op(#call-variadic)
+               bc-n16(func.function-index)
+               bc-n8(expr.argument-count)
+               loop i' = func.argument-count; i < expr.argument-count; i++ { bc-n8(promoted[i]) }
             } else {
-               bc-op(#call-c)
+               if func.cm1 { bc-op(#call-cm1) } else { bc-op(#call-c) }
+               bc-n16(func.function-index)
             }
-            bc-n16(func.function-index)
             type' = func.resolved-type
             if (&&, type.is-aggregate(), func.resolved-depth == #0) {
                result-depth = #0

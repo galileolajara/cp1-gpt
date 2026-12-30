@@ -1,0 +1,13 @@
+##include <errno.h>
+#ifdef __CM1_NATIVE__
+#ifdef __APPLE__
+extern int *__error(void);
+#define errno (*__error())
+#elif defined(_WIN32)
+extern int *_errno(void);
+#define errno (*_errno())
+#else
+extern int *__errno_location(void);
+#define errno (*__errno_location())
+#endif
+#endif

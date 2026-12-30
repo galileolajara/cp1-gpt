@@ -27,7 +27,7 @@ new-type()'type {
    }
    return .types[.type-count++]
 }
-struct 'gvar[name'id, info'line-info., declared-type'type, resolved-type'type, declared-depth'stars, resolved-depth'stars, array-dim-start'u32, dimension-count'u32, array-size'u32, extern'bool]
+struct 'gvar[name'id, info'line-info., declared-type'type, resolved-type'type, declared-depth'stars, resolved-depth'stars, array-dim-start'u32, dimension-count'u32, array-size'u32, extern'bool, internal'bool]
 #gvar-limit = 1024 * 64
 #array-dim-limit = 1024 * 1024
 dimensions'u32[#array-dim-limit]
@@ -55,15 +55,19 @@ gvar-decl(type'type, stars'stars, extern'bool, name'id, array-dims'u32[], dimens
       array-decl(gvar.resolved-type, gvar.resolved-depth, array-dims, dimension-count, location, gvar.array-dim-start, gvar.array-size)
    }
    gvar.extern = extern
+   gvar.internal = .declarator-static
    d' = new-decl()
    .declaration-kinds[d] = #gvar
    .declaration-data[d] = gvar
 }
 declarator-type'type
 declarator-extern'bool
+declarator-static'bool
 declarator-begin(type'type, extern'bool) @process @real-name(cm1_act_declarator_begin) {
    .declarator-type = type
    .declarator-extern = extern
+   .declarator-static = .pending-static
+   .pending-static = false
 }
 declarator-gvar(stars'stars, name'id, array-dims'u32[], dimension-count'u32, location'line-info) @process @real-name(cm1_act_declarator_gvar) {
    gvar-decl(.declarator-type, stars, .declarator-extern, name, array-dims, dimension-count, location)
@@ -156,6 +160,13 @@ aggregate-forward(type'type) @process @real-name(cm1_act_aggregate_forward) {
 #field-mem-limit = 1024 * 128
 stored-fields'field.[#field-mem-limit]
 stored-field-count'u32
+aggregate-align(alignment'u32, location'line-info) @process @real-name(cm1_act_aggregate_align) {
+   if (||, !.native, alignment == 0, alignment > 16, (alignment & (alignment - 1)) != 0) {
+      'c1.stdout{location ": Native record alignment must be a power of two from 1 to 16\n"}
+      reject()
+   }
+   if alignment > .field-max-align { .field-max-align = alignment }
+}
 aggregate-end() @process @real-name(cm1_act_aggregate_end) {
    field-count' = .field-count
    .field-count = 0
@@ -206,7 +217,11 @@ enum-begin(type'type, typedef'bool, location'line-info) @process @real-name(cm1_
       type.name = #nil
       type.kind = #enum
       d' = new-decl()
-      .declaration-kinds[d] = #typedef-enum
+      if typedef {
+         .declaration-kinds[d] = #typedef-enum
+      } else {
+         .declaration-kinds[d] = #enum
+      }
       .declaration-data[d] = type
    } else {
       if type.kind != #enum {

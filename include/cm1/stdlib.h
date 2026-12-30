@@ -5,3 +5,8 @@ extern void free(void *ptr);
 extern void exit(int status);
 extern char *getenv(const char *name);
 extern char *realpath(const char *path, char *resolved_path);
+#ifdef __CM1_NATIVE__
+extern float strtof(const char *s, char **end);
+extern double strtod(const char *s, char **end);
+extern void *calloc(size_t n, size_t size);
+#endif

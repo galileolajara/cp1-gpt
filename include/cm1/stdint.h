@@ -1,4 +1,6 @@
 ##include <stdint.h>
+#define UINT64_C(x) x##ULL
+#define INT64_C(x) x##LL
 
 #define INT8_MIN (-127 - 1)
 #define INT8_MAX 127

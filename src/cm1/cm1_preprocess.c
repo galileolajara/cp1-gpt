@@ -586,6 +586,12 @@ static bool pp_substitute_macro_parameters(
             if (!pp_sink_write(sink, argument->text, argument->length)) {
                return false;
             }
+            /* Join literal suffixes used by the fixed-width integer macros.
+             * The resulting number is lexed again during the rescan. */
+            if (pos + 2 < length && text[pos] == '#' && text[pos + 1] == '#'
+                && (text[pos + 2] == 'U' || text[pos + 2] == 'L')) {
+               pos += 2;
+            }
          } else if (!pp_sink_write(sink, text + begin, pos - begin)) {
             return false;
          }

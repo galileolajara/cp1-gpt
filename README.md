@@ -3,8 +3,8 @@
 ## CP1 and CM1
 
 **CP1** is a statically typed language that compiles to C. You can build the
-generated C with your usual C compiler. **CM1** compiles a subset of C to
-bytecode and runs it in an embeddable interpreter.
+generated C with your usual C compiler or **CM1**. CM1 compiles a subset
+of C to native object files or to bytecode for its embeddable interpreter.
 
 The two work together at compile time. To expand a native `meta` template,
 CP1 translates the generator to C and uses CM1 to run it. The resulting
@@ -33,6 +33,9 @@ one [embeddable library](#embedding).
 
 ## CM1 top features
 
+* **Native object files.** Generate unoptimized x86-64 and ARM64 code
+  directly for macOS, Linux and Windows. Link the result with objects
+  produced by Clang for the same target.
 * **Built-in C preprocessor.** Include headers, expand macros and pass
   include paths and definitions with `-I` and `-D`.
 * **C types and expressions.** Use structs, enums, pointers and arrays.
@@ -195,6 +198,41 @@ print the output again. JavaScript generators use `.js` and CM1 diagnostics
 use a stable `.cp1.c` suffix. These files are for inspection only and can
 be deleted. If the directory is unwritable, the original error is still reported.
 
+### CM1 native objects
+
+Use `-target` to select the platform and CPU. For example, on an Apple
+silicon Mac, the following builds and runs a CP1 program.
+
+```sh
+bin/cp1-compile -c build/methods.c tests/cases/methods.cp1
+bin/cm1 -target macos-arm64 -c build/methods.c -o build/methods.o
+clang build/methods.o -o build/methods
+build/methods
+```
+
+| Platform | x86-64 | ARM64 | Object format |
+| --- | --- | --- | --- |
+| macOS | `macos-x64` | `macos-arm64` | Mach-O |
+| Linux | `linux-x64` | `linux-arm64` | ELF64 |
+| Windows | `windows-x64` | `windows-arm64` | COFF |
+
+The compiler writes relocatable machine code directly. It uses no assembler,
+LLVM backend, optimizer or VM runtime for these objects. Use a linker and
+libraries for the selected target. For Windows, use the Microsoft C ABI.
+Native objects contain no LTO bitcode or source-level debug information.
+
+The same command arguments work with `cm1_compile()`. Native mode accepts
+one C input and optional `-I` and `-D` arguments. The headers in
+[`include/cm1`](include/cm1) provide a limited set of declarations. Supply
+additional declarations for external libraries and compile their implementations
+separately. Full SDK headers and arbitrary C extensions are outside the
+supported subset. CM1 accepts calls to declared variadic functions with
+scalar trailing arguments. Variadic function definitions are unsupported.
+The maximum native frame size is just under 16 MiB. Windows ARM64 functions
+must be smaller than 1 MiB of machine code.
+
+### CM1 bytecode
+
 To generate a C binding and CM1 bytecode, supply the target mode on the
 first configuration line and one function name per following line.
 
@@ -288,6 +326,12 @@ int main(void) {
   evaluates a compound assignment's destination once. Standalone CM1
   includes the [interpreter](runtime/cm1.c) in each generated
   [C binding](src/cm1/binding.cp1).
+* The [native backend](src/native/frontend.c) consumes the typed stack
+  instructions before serialization. [lower.h](src/native/lower.h) computes
+  frame slots and branch destinations. [abi.h](src/native/abi.h) assigns
+  arguments and results to registers or stack locations. [machine.h](src/native/machine.h)
+  encodes CPU instructions and [object.h](src/native/object.h) writes the
+  sections, symbols and relocations.
 * [src/returns.py](src/returns.py) follows direct calls across the generated
   compiler modules. It inserts ordinary returns after `fail` and `reject`,
   and checks the job's failure flag before using a fallible call's result.
@@ -319,6 +363,14 @@ CP1 permits integer conversions by value. A scalar integer passed through
 `&` must have the same storage width as the parameter.
 
 ## Verification
+
+`make native-test` builds all six object formats and CPU combinations
+and runs the host-compatible tests. [The native suite](tests/native.py)
+includes calls between CM1 and Clang in both directions. For additional
+Linux and Windows execution tests, run `python3 tests/native.py --emulate`
+with the Python Unicorn package and LLD (`ld.lld` and `lld-link`) available.
+Alternatively set `ZIG` to an absolute Zig executable path for its LLD tools.
+The emulator runs freestanding test images with small C runtime helpers.
 
 `make test` compiles and executes the CP1 feature cases, CM1 bindings and the
 embedded host. Tests cover overloaded calls, operator chains, import graphs,

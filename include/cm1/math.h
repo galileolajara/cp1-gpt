@@ -11,3 +11,10 @@ extern float floorf(float value);
 extern float roundf(float value);
 extern float sinf(float value);
 extern float sqrtf(float value);
+
+#ifdef __CM1_NATIVE__
+static inline int cm1_isfinite(double x) {
+    return x >= -1.7976931348623157e308 && x <= 1.7976931348623157e308;
+}
+#define isfinite(x) cm1_isfinite(x)
+#endif
