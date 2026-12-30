@@ -57,11 +57,18 @@ static void classify_fields(Type *type, unsigned offset, int *hfa, int classes[2
 }
 static Value classify(Type *type, int kind, bool vararg) {
     if (!record_kind(kind)) {
-        Value v = {.size=width(kind),.align=width(kind),.kind=kind,.count=kind != 0};
+        Value v = {0};
+        v.size = width(kind);
+        v.align = v.size;
+        v.kind = kind;
+        v.count = kind != 0;
         if (floating(kind) && !(arm && platform == WINDOWS && vararg)) v.chunks[0] = kind;
         return v;
     }
-    Value v = {.size=type->_Msize,.align=type->_Malign,.aggregate=true};
+    Value v = {0};
+    v.size = type->_Msize;
+    v.align = type->_Malign;
+    v.aggregate = true;
     if (!v.size || v.align > 16) native_error("Unsupported native aggregate alignment or size");
     int hfa = 0, classes[2] = {0};
     if (v.size <= (arm ? 32 : 16)) classify_fields(type,0,&hfa,classes);
@@ -77,8 +84,11 @@ static Value classify(Type *type, int kind, bool vararg) {
         v.count = 1;
     } else {
         v.count = (v.size + 7) / 8;
-        if (!arm) for (int i = 0; i < v.count; i++)
-            if (classes[i] > 0) v.chunks[i] = classes[i];
+        if (!arm) {
+            for (int i = 0; i < v.count; i++) {
+                if (classes[i] > 0) v.chunks[i] = classes[i];
+            }
+        }
     }
     return v;
 }
@@ -88,8 +98,11 @@ static Signature signature(Function *f, unsigned count, const uint8_t *extra) {
     static const int win[] = {CX,DX,R8,R9};
     bool microsoft = platform == WINDOWS && !arm;
     bool arm_varargs = arm && platform == WINDOWS && f->_Mvariadic;
-    Signature sig = {.count=count,.outgoing=microsoft ? 32 : 0,
-                     .hidden=-1,.variadic=f->_Mvariadic};
+    Signature sig = {0};
+    sig.count = count;
+    sig.outgoing = microsoft ? 32 : 0;
+    sig.hidden = -1;
+    sig.variadic = f->_Mvariadic;
     if (count > _Tcm1_Cexpr_call_arg_limit) native_error("Too many native arguments");
     Type *type = f->_Mresolved_type;
     Value ret = classify(type,scalar_kind(type,f->_Mresolved_depth),false);

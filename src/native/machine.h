@@ -8,7 +8,7 @@ static bool signed_kind(int k) {
 }
 static unsigned width(int kind) {
     static const uint8_t sizes[] = {0,1,1,1,2,2,4,4,8,8,4,8};
-    if ((unsigned)kind >= sizeof sizes) native_error("Invalid native scalar type");
+    if ((unsigned)kind >= sizeof(sizes)) native_error("Invalid native scalar type");
     return sizes[kind];
 }
 static void a64(uint32_t bits) { dword(code, bits); }

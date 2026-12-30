@@ -28,8 +28,11 @@ HEADERS = src/returns.h src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_type
 SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
            cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
 BOOTSTRAP ?= build/seed
+CM1_SEED ?= bin/cm1
+CM1_SNAPSHOT ?= bootstrap
+CM1_LINKER ?= clang
 
-.PHONY: all cp1-meta test native-test self-test update-bootstrap check-bootstrap isolated-test
+.PHONY: all cp1-meta test native-test cm1-self-test self-test update-bootstrap check-bootstrap isolated-test
 all: $(TOOLS)
 cp1-meta: bin/cp1-meta
 build lib bin:
@@ -93,8 +96,13 @@ $(OBJECTS) $(SEED) build/cli.o $(DRIVERS) build/lemon: build/config
 test: all
 	python3 tests/test.py
 	$(MAKE) native-test
+	$(MAKE) cm1-self-test CM1_SNAPSHOT=build
 native-test: all
 	python3 tests/native.py
+# This test consumes an existing seed. Only the ordinary optimized build
+# above owns bin/cm1. Test generations live in a temporary directory.
+cm1-self-test:
+	python3 tests/cm1_self.py --seed "$(CM1_SEED)" --snapshot "$(CM1_SNAPSHOT)" --linker "$(CM1_LINKER)"
 self-test: all
 	cp bin/cp1-compile build/self-seed
 	$(MAKE) -W build/self-seed BOOTSTRAP=build/self-seed test

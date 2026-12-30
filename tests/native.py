@@ -27,7 +27,10 @@ def cm1(target, source, output):
     run(BIN/'cm1', '-target', target, '-c', source, '-o', output,
         '-DEXPECT_LONG=' + ('4' if target.startswith('windows') else '8'),
         '-DEXPECT_SIGNED=' + ('0' if target == 'linux-arm64' else '1'))
-    data = Path(output).read_bytes()
+    check_object(target, Path(output).read_bytes())
+
+
+def check_object(target, data):
     arm = target.endswith('arm64')
     if target.startswith('linux'):
         assert data[:6] == b'\x7fELF\x02\x01'
@@ -39,9 +42,13 @@ def cm1(target, source, output):
         assert struct.unpack_from('<I', data, 12)[0] == 1
 
 
-def test_host_objects():
+def host_target():
     system = {'Darwin': 'macos', 'Linux': 'linux', 'Windows': 'windows'}[platform.system()]
     arch = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}[platform.machine().lower()]
+    return system+'-'+arch
+
+
+def test_host_objects():
     shutil.copy(HERE/'cases/templates.cp1', 'host.cp1')
     run(BIN/'cp1-compile', '-o', 'host.o', '-g', 'host.d', 'host.cp1')
     assert not list(Path('.').rglob('*.c'))
@@ -59,9 +66,28 @@ def test_host_objects():
     run(BIN/'cp1-compile', 'host.cp1', '-c', 'host.c')
     assert saved.read_bytes() == Path('host.c').read_bytes()
     run(BIN/'cm1', '-c', 'host.c', '-o', 'cm1.o')
-    cm1(system+'-'+arch, 'host.c', 'explicit.o')
+    cm1(host_target(), 'host.c', 'explicit.o')
     for output in ('host.o', 'both.o', 'cm1.o'):
         assert Path(output).read_bytes() == Path('explicit.o').read_bytes(), output
+
+
+def check_emulator_host():
+    if sys.platform != 'darwin' or platform.machine().lower() not in ('arm64', 'aarch64'):
+        return
+
+    # Unicorn 2.1.4 falls back to reading CTR_EL0 if this query fails.
+    # That instruction can kill Python with SIGILL on Apple Silicon before
+    # the guest executes. Check in this process, under the same permissions.
+    import ctypes
+    line = ctypes.c_long()
+    length = ctypes.c_size_t(ctypes.sizeof(line))
+    sysctl = ctypes.CDLL(None, use_errno=True).sysctlbyname
+    status = sysctl(b'hw.cachelinesize', ctypes.byref(line), ctypes.byref(length),
+                    None, ctypes.c_size_t(0))
+    if status or line.value <= 0:
+        reason = os.strerror(ctypes.get_errno()) if status else 'invalid cache line size'
+        raise SystemExit(f'Unicorn cannot query hw.cachelinesize ({reason}). '
+                         'Rerun --emulate in a macOS session that permits this sysctl.')
 
 
 def emulate(image, arm):
@@ -169,6 +195,9 @@ def main():
     parser.add_argument('--emulate', action='store_true')
     parser.add_argument('--target', choices=TARGETS)
     args = parser.parse_args()
+    targets = [args.target] if args.target else TARGETS
+    if args.emulate and any(not target.startswith('macos-') for target in targets):
+        check_emulator_host()
     previous = Path.cwd()
     with tempfile.TemporaryDirectory(dir=ROOT/'build') as work:
         os.chdir(work)
@@ -179,7 +208,7 @@ def main():
                 shutil.copy(source, '.')
                 run(BIN/'cp1-compile', '-c', source.stem+'.c', source.name)
                 cases.append(source.stem)
-            for target in [args.target] if args.target else TARGETS:
+            for target in targets:
                 test_target(target, cases, args.emulate)
             Path('keep.o').write_bytes(b'original')
             for name in ['unknown-x64', 'linux-x86', 'macos-arm64']:

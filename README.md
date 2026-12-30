@@ -82,6 +82,8 @@ compiler while the link runs or if it fails.
 
 * `make self-test` recompiles the sources with the compiler just built, then
   runs the suite against the rebuilt tools.
+* `make cm1-self-test` checks [CM1 self-compilation](#cm1-self-compilation)
+  with an existing seed. It leaves `bin/` untouched.
 * `make isolated-test` copies only the source distribution into a temporary
   directory, builds from scratch, runs both test stages and checks the snapshot.
 * `make check-bootstrap` compares generated files against the committed C
@@ -393,6 +395,29 @@ CP1 permits integer conversions by value. A scalar integer passed through
 
 ## Verification
 
+### CM1 self-compilation
+
+Run `make cm1-self-test` with an existing `bin/cm1`, or set
+`CM1_SEED=/absolute/path/to/cm1` to use another seed. The standalone test
+uses the generated C sources in `bootstrap/`. The full `make test` suite
+runs the same check with freshly generated sources in `build/`.
+
+[The source preparation step](tests/cm1_sources.py) adapts the CP1, Lemon
+and re2c output for the C subset that CM1 accepts. It reuses the grammar
+actions and scanner tables with [standalone drivers](src/self/). Each
+generation of CM1 compiles the command driver, frontend, preprocessor,
+lexer, parser and native backend. Clang only links the six host objects
+after each of the first two generations.
+
+[The test](tests/cm1_self.py) compares corresponding objects byte for byte
+across three generations for x64 and arm64 on macOS, Linux and Windows.
+Only the host compilers run. The test also checks native diagnostics, C
+bindings and CM1 bytecode. It removes the temporary objects and executables
+under `build/` when it finishes. The normal build continues to install
+the optimized tools in `bin/`.
+
+### Native and integration tests
+
 `make native-test` compares both CP1 object modes byte for byte with
 standalone CM1 on all six targets and runs the host-compatible tests.
 [The native suite](tests/native.py)
@@ -401,6 +426,9 @@ Linux and Windows execution tests, run `python3 tests/native.py --emulate`
 with the Python Unicorn package and LLD (`ld.lld` and `lld-link`) available.
 Alternatively set `ZIG` to an absolute Zig executable path for its LLD tools.
 The emulator runs freestanding test images with small C runtime helpers.
+On Apple Silicon, run `--emulate` in a session that permits
+`sysctl -n hw.cachelinesize`. The suite checks this before starting Unicorn
+because its fallback register read can trigger an illegal instruction.
 
 `make test` compiles and executes the CP1 feature cases, CM1 bindings and the
 embedded host. Tests cover overloaded calls, operator chains, import graphs,

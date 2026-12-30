@@ -112,16 +112,30 @@ extern void gp_location(char *, uint32_t, uint32_t);
 
 // Record the first error while the include path is still in scope. Let
 // pp_process_fd close every open file before the caller unwinds the pass.
-static void pp_fail(const char *format, ...) {
-   if (pp_failed) return;
+static void pp_mark_error(void) {
    pp_failed = true;
    gp_location((char *)(pp_expansion_path ? pp_expansion_path : "<arguments>"),
                (uint32_t)pp_expansion_line, 1);
+}
+
+#ifdef CM1_SELF
+// CM1 supports variadic calls. Let libc format at the call site.
+#define pp_fail(...) do { \
+   if (!pp_failed) { \
+      pp_mark_error(); \
+      snprintf(pp_error_mem, PP_ERROR_LIMIT, __VA_ARGS__); \
+   } \
+} while (0)
+#else
+static void pp_fail(const char *format, ...) {
+   if (pp_failed) return;
+   pp_mark_error();
    va_list args;
    va_start(args, format);
    vsnprintf(pp_error_mem, sizeof pp_error_mem, format, args);
    va_end(args);
 }
+#endif
 
 const char* preprocess_error_message(void) {
    return pp_error_mem;
@@ -325,13 +339,12 @@ static bool pp_macro_signature(
             && text[pos] == '.'
             && text[pos + 1u] == '.'
             && text[pos + 2u] == '.') {
-            static const char va_args[] = "__VA_ARGS__";
             if (count == PP_MACRO_ARGUMENT_LIMIT) {
                pp_fail("Too many macro parameters (limit %u)", PP_MACRO_ARGUMENT_LIMIT);
                return false;
             }
-            parameters[count].text = va_args;
-            parameters[count].length = sizeof(va_args) - 1u;
+            parameters[count].text = "__VA_ARGS__";
+            parameters[count].length = strlen(parameters[count].text);
             parameters[count].parameters = NULL;
             parameters[count].arguments = NULL;
             parameters[count].parameter_count = 0;
@@ -775,8 +788,8 @@ static bool pp_expand_text(
                   if (macro_variadic) {
                      size_t fixed_count = macro_parameter_count - 1u;
                      if (macro_argument_count < fixed_count) {
-                        pp_fail("Macro '%.*s' expects at least %zu argument%s, got %zu",
-                                (int)(pos - begin), text + begin, fixed_count,
+                        pp_fail("Macro '%.*s' expects at least %zu argument%s, got %zu", \
+                                (int)(pos - begin), text + begin, fixed_count, \
                                 fixed_count == 1 ? "" : "s", macro_argument_count);
                         return false;
                      }
@@ -792,66 +805,60 @@ static bool pp_expand_text(
                            &macro_arguments[fixed_count];
                         struct pp_macro_text* last_variadic =
                            &macro_arguments[macro_argument_count - 1u];
-                        first_variadic->length = (size_t)(
-                           last_variadic->text + last_variadic->length
-                           - first_variadic->text
-                        );
+                        first_variadic->length = (size_t)last_variadic->text
+                           + last_variadic->length - (size_t)first_variadic->text;
                      }
                      macro_argument_count = macro_parameter_count;
                   } else if (macro_argument_count != macro_parameter_count) {
-                     pp_fail("Macro '%.*s' expects %zu argument%s, got %zu",
-                             (int)(pos - begin), text + begin, macro_parameter_count,
+                     pp_fail("Macro '%.*s' expects %zu argument%s, got %zu", \
+                             (int)(pos - begin), text + begin, macro_parameter_count, \
                              macro_parameter_count == 1 ? "" : "s", macro_argument_count);
                      return false;
                   }
-                  {
-                     struct pp_sink argument_sink = {
-                        pp_macro_expansion_mem[stack_length],
-                        0,
-                        PP_LINE_LIMIT - 1u
-                     };
-                     /* Function arguments are expanded before the invoked
-                      * macro itself is disabled. Reserve this depth with a
-                      * sentinel so nested calls use the next scratch level. */
-                     expansion_stack[stack_length] = (size_t)-1;
-                     for (size_t i = 0; i < macro_argument_count; i++) {
-                        struct pp_macro_text raw_argument = macro_arguments[i];
-                        size_t argument_begin = argument_sink.length;
-                        if (!pp_expand_text(
-                           raw_argument.text,
-                           raw_argument.length,
-                           &argument_sink,
-                           expansion_stack,
-                           stack_length + 1u,
-                           preserve_defined,
-                           raw_argument.parameters,
-                           raw_argument.arguments,
-                           raw_argument.parameter_count
-                        )) return false;
-                        macro_arguments[i].text = argument_sink.data
-                           + argument_begin;
-                        macro_arguments[i].length = argument_sink.length
-                           - argument_begin;
-                        macro_arguments[i].parameters = NULL;
-                        macro_arguments[i].arguments = NULL;
-                        macro_arguments[i].parameter_count = 0;
-                     }
-                     {
-                        size_t replacement_begin = argument_sink.length;
-                        if (!pp_substitute_macro_parameters(
-                           replacement,
-                           replacement_length,
-                           &argument_sink,
-                           macro_parameters,
-                           macro_arguments,
-                           macro_parameter_count
-                        )) return false;
-                        substituted_replacement = argument_sink.data
-                           + replacement_begin;
-                        substituted_replacement_length =
-                           argument_sink.length - replacement_begin;
-                     }
+                  struct pp_sink argument_sink = {
+                     pp_macro_expansion_mem[stack_length],
+                     0,
+                     PP_LINE_LIMIT - 1u
+                  };
+                  /* Function arguments are expanded before the invoked
+                   * macro itself is disabled. Reserve this depth with a
+                   * sentinel so nested calls use the next scratch level. */
+                  expansion_stack[stack_length] = (size_t)-1;
+                  for (size_t i = 0; i < macro_argument_count; i++) {
+                     struct pp_macro_text raw_argument = macro_arguments[i];
+                     size_t argument_begin = argument_sink.length;
+                     if (!pp_expand_text(
+                        raw_argument.text,
+                        raw_argument.length,
+                        &argument_sink,
+                        expansion_stack,
+                        stack_length + 1u,
+                        preserve_defined,
+                        raw_argument.parameters,
+                        raw_argument.arguments,
+                        raw_argument.parameter_count
+                     )) return false;
+                     macro_arguments[i].text = argument_sink.data
+                        + argument_begin;
+                     macro_arguments[i].length = argument_sink.length
+                        - argument_begin;
+                     macro_arguments[i].parameters = NULL;
+                     macro_arguments[i].arguments = NULL;
+                     macro_arguments[i].parameter_count = 0;
                   }
+                  size_t replacement_begin = argument_sink.length;
+                  if (!pp_substitute_macro_parameters(
+                     replacement,
+                     replacement_length,
+                     &argument_sink,
+                     macro_parameters,
+                     macro_arguments,
+                     macro_parameter_count
+                  )) return false;
+                  substituted_replacement = argument_sink.data
+                     + replacement_begin;
+                  substituted_replacement_length =
+                     argument_sink.length - replacement_begin;
                   expansion_stack[stack_length] = (size_t)macro_index;
                   pos = call_end;
                   if (!pp_expand_text(
@@ -978,7 +985,7 @@ static int pp_open_include(
          if (*p == '/' || *p == '\\') last_separator = p;
       }
       if (last_separator != NULL) {
-         size_t directory_length = (size_t)(last_separator - current_path);
+         size_t directory_length = (size_t)last_separator - (size_t)current_path;
          if (directory_length == 0) directory_length = 1;
          if (directory_length + 1u < sizeof(candidate)) {
             memcpy(candidate, current_path, directory_length);
@@ -1590,7 +1597,7 @@ size_t preprocess(
 ) {
    int fd;
 
-   memset(pp_macro_slots, 0, sizeof pp_macro_slots);
+   memset(pp_macro_slots, 0, sizeof(pp_macro_slots));
    pp_macro_count = 0;
    pp_macro_mem_pos = 0;
    pp_file_mem_pos = PP_MACRO_STORAGE_LIMIT;

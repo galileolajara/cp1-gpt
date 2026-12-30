@@ -1,10 +1,14 @@
 /* The generated frontend owns the type, symbol and instruction tables.
  * Compile this adapter beside it so no second copy of its layouts is needed. */
+#ifdef CM1_SELF
+#include "native-types.h"
+#else
 #include "cm1/frontend.inc"
 #undef malloc
 #undef realloc
 #undef free
 #include <setjmp.h>
+#endif
 #include <limits.h>
 
 enum Platform { NONE, DARWIN, LINUX, WINDOWS };
@@ -31,11 +35,15 @@ typedef struct _Tcm1_Tgvar Global;
 
 /* Only compiler-owned arena memory is live across this boundary. Do not
  * publish a partial file on an unsupported layout or exhausted workspace. */
+#ifdef CM1_SELF
+static void native_error(char *message) { gp_fail(message); }
+#else
 static jmp_buf emission_failed;
 static _Noreturn void native_error(char *message) {
     if (!gp_failed) gp_fail(message);
     longjmp(emission_failed, 1);
 }
+#endif
 
 static void *grow(void *old, size_t bytes) {
     void *result = gp_resize(old, bytes);
@@ -60,7 +68,7 @@ extern void gp_location(char *, uint32_t, uint32_t);
 
 static void select_target(const char *target) {
     if (!target) {
-#if defined(__APPLE__) && defined(__MACH__)
+#if defined(__APPLE__)
         platform = DARWIN;
 #elif defined(__linux__)
         platform = LINUX;
@@ -121,7 +129,9 @@ void gp_native_build(char *source, char *target, void *data, size_t len,
                      char **includes, uint8_t include_count, char **defines, uint16_t define_count) {
     gp_virtual_c = data;
     gp_virtual_len = len;
+#ifndef CM1_SELF
     if (!setjmp(emission_failed))
+#endif
         compile_object(source, target, includes, include_count, defines, define_count);
     gp_virtual_c = NULL;
     gp_virtual_len = 0;

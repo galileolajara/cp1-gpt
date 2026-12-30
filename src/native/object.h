@@ -41,7 +41,8 @@ static void fixed_name(Buffer *b, const char *s, unsigned width) {
     memcpy(b->data + pos, s, strlen(s) < width ? strlen(s) : width);
 }
 
-enum { UNDEF, TEXT, DATA, BSS, PDATA, XDATA, SECTION_COUNT };
+enum { UNDEF, TEXT, DATA, BSS, PDATA, XDATA };
+#define SECTION_COUNT 6
 enum Fixup { CALL, ADDRESS, PAGE, LOW12, GOT, GOT_PAGE, GOT_LOAD, RVA };
 typedef struct {
     const char *name;
@@ -60,23 +61,30 @@ static unsigned symbol_count;
 
 static Symbol *symbol(const char *name, unsigned section, unsigned value, bool local) {
     Symbol *s = &symbols[symbol_count++];
-    *s = (Symbol){.name=name, .section=section, .value=value, .local=local,
-                   .used=section != UNDEF, .function=section == TEXT};
+    s->name = name;
+    s->section = section;
+    s->value = value;
+    s->size = 0;
+    s->index = 0;
+    s->local = local;
+    s->used = section != UNDEF;
+    s->function = section == TEXT;
     return s;
 }
 static void relocate(unsigned section, unsigned at, enum Fixup type, Symbol *s) {
     if (!s->section && s->local) native_error("Missing static function definition");
     s->used = true;
     Relocation r = {at, type, s};
-    append(&sections[section].relocs, &r, sizeof r);
+    append(&sections[section].relocs, &r, sizeof(r));
 }
 static unsigned reloc_count(unsigned i) { return sections[i].relocs.len / sizeof(Relocation); }
 static Relocation *relocs(unsigned i) { return (Relocation *)sections[i].relocs.data; }
 
 /* ELF64 uses explicit addends. A RIP-relative displacement is relative to
  * the byte following its four-byte field, hence the -4 addend. */
+enum { RELA = 4, SYMS, STRS, NAMES, ELF_STACK };
+#define ELF_COUNT 9
 static Buffer write_elf(void) {
-    enum { RELA = 4, SYMS, STRS, NAMES, STACK, COUNT };
     const char *names[] = {"", ".text", ".data", ".bss", ".rela.text", ".symtab",
                            ".strtab", ".shstrtab", ".note.GNU-stack"};
     Buffer out = {0}, strings = {0}, shstr = {0}, sym = {0}, reloc = {0};
@@ -107,17 +115,23 @@ static Buffer write_elf(void) {
         dword(&reloc, r.symbol->index);
         qword(&reloc, arm ? 0 : -4);
     }
-    unsigned offsets[COUNT] = {0}, names_at[COUNT];
-    for (int i = 0; i < COUNT; i++) names_at[i] = string(&shstr, names[i]);
-    Buffer content[COUNT] = {{0}, *code, sections[DATA].bytes, {0}, reloc, sym, strings, shstr, {0}};
+    unsigned offsets[ELF_COUNT] = {0}, names_at[ELF_COUNT];
+    for (int i = 0; i < ELF_COUNT; i++) names_at[i] = string(&shstr, names[i]);
+    Buffer content[ELF_COUNT] = {0};
+    content[TEXT] = *code;
+    content[DATA] = sections[DATA].bytes;
+    content[RELA] = reloc;
+    content[SYMS] = sym;
+    content[STRS] = strings;
+    content[NAMES] = shstr;
     const unsigned alignment[] = {0,16,8,16,8,8,1,1,1};
     append(&out, "\177ELF\2\1\1", 7);
     space_for(&out, 9);
     word(&out, 1); word(&out, arm ? 183 : 62); dword(&out, 1);
     space_for(&out, 28);
     word(&out, 64); word(&out, 0); word(&out, 0);
-    word(&out, 64); word(&out, COUNT); word(&out, NAMES);
-    for (int i = 1; i < COUNT; i++) {
+    word(&out, 64); word(&out, ELF_COUNT); word(&out, NAMES);
+    for (int i = 1; i < ELF_COUNT; i++) {
         offsets[i] = pad_to(&out, alignment[i]);
         append(&out, content[i].data, content[i].len);
     }
@@ -125,7 +139,7 @@ static Buffer write_elf(void) {
     patch(&out, 40, shoff);
     space_for(&out, 64);
     const unsigned kinds[] = {0,1,1,8,4,2,3,3,1};
-    for (int i = 1; i < COUNT; i++) {
+    for (int i = 1; i < ELF_COUNT; i++) {
         dword(&out, names_at[i]); dword(&out, kinds[i]);
         qword(&out, i == TEXT ? 6 : i <= BSS ? 3 : i == RELA ? 64 : 0);
         qword(&out, 0); qword(&out, offsets[i]);

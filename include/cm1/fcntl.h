@@ -4,6 +4,12 @@
 #if defined(__linux__)
 #define O_CREAT 64
 #define O_TRUNC 512
+#define O_NONBLOCK 0x800
+#ifdef __aarch64__
+#define O_NOFOLLOW 0x8000
+#else
+#define O_NOFOLLOW 0x20000
+#endif
 #elif defined(_WIN32)
 #define O_CREAT 256
 #define O_TRUNC 512
@@ -11,6 +17,8 @@
 #else
 #define O_CREAT  0x0200
 #define O_TRUNC  0x0400
+#define O_NONBLOCK 0x0004
+#define O_NOFOLLOW 0x0100
 #endif
 
 #ifdef __CM1_NATIVE__

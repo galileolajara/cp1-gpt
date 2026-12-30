@@ -46,7 +46,9 @@ static Frame decode(Function *fn) {
     const uint8_t *bytes = fn->_Mcode;
 #define READ(n) operand(bytes,&pos,end,n)
     unsigned argc = READ(1);
-    Frame frame = {.end=end,.count=argc + READ(2)};
+    Frame frame = {0};
+    frame.end = end;
+    frame.count = argc + READ(2);
     if (argc != fn->_Margument_count) native_error("CM1 parameter count mismatch");
     /* Reuse scratch storage across functions, including the byte-offset map. */
     scratch = grow(scratch,sizeof(*scratch) * end);
@@ -72,11 +74,12 @@ static Frame decode(Function *fn) {
         ins->op = READ(1);
         ins->depth = -1;
         ins->pushes = 1;
+        int32_t delta;
         switch (ins->op) {
         case OP(return): ins->pushes = 0; break;
         case OP(pop_return): case OP(pop):
             ins->pops = 1; ins->pushes = 0; break;
-        case OP(call_cm1): case OP(call_variadic): {
+        case OP(call_cm1): case OP(call_variadic):
             ins->arg = READ(2);
             if (ins->arg >= function_count) native_error("Invalid CM1 function index");
             Function *callee = &functions[ins->arg];
@@ -93,7 +96,6 @@ static Frame decode(Function *fn) {
             if (sig.result.value.aggregate) ins->temp = reserve_frame(&frame,sig.result.value.size);
             ins->pops = ins->count;
             break;
-        }
         case OP(push_zero): break;
         case OP(push_u8): ins->arg = READ(1); break;
         case OP(push_u16): ins->arg = READ(2); break;
@@ -112,13 +114,12 @@ static Frame decode(Function *fn) {
                 ins->temp = reserve_frame(&frame,8);
             }
             break;
-        case OP(jump_if_zero): case OP(jump): {
-            int32_t delta = READ(4);
+        case OP(jump_if_zero): case OP(jump):
+            delta = READ(4);
             ins->dest = pos + delta;
             ins->pops = ins->op == OP(jump_if_zero);
             ins->pushes = 0;
             break;
-        }
         case OP(dup_pair): ins->pops = 2; ins->pushes = 4; break;
         case OP(ineg): case OP(bit_not): case OP(logical_not): ins->pops = 1; break;
         case OP(num_convert): case OP(int_convert): case OP(fneg): case OP(float_to_bool):
@@ -153,8 +154,9 @@ static Frame decode(Function *fn) {
     }
     frame.locals = frame.outgoing;
     frame.result += frame.locals;
-    for (unsigned i = 0; i < frame.count; i++)
+    for (unsigned i = 0; i < frame.count; i++) {
         if (frame.storage[i]) frame.storage[i] += frame.locals;
+    }
     frame.stack = add_size(frame.locals,frame.cursor);
     frame.frame = align_up(add_size(frame.stack,peak * 8),16) + (arm ? 0 : 8);
     return frame;
@@ -192,6 +194,7 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
     unsigned slot = frame->stack + 8 * (ins->depth - ins->pops);
     unsigned local = frame->locals + 8 * (unsigned)ins->arg;
     int kind = ins->mode & 15;
+    unsigned spill;
     if (is_call(ins->op)) {
         Signature callee = signature(&functions[ins->arg],ins->count,ins->extra);
         outgoing(&callee,symbols + ins->arg,slot,frame->locals + ins->temp);
@@ -214,12 +217,11 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
         address_symbol(symbols + function_count + ins->arg); break;
     case OP(lvar_push): load(AX,local); break;
     case OP(lvar_set): load(AX,slot); store(AX,local); return;
-    case OP(lvar_spill): {
-        unsigned spill = frame->locals + ins->temp;
+    case OP(lvar_spill):
+        spill = frame->locals + ins->temp;
         if (ins->mode & 128) load(AX,local); else immediate(AX,0);
         store(AX,spill); frame_ptr(AX,spill); store(AX,local);
         return;
-    }
     case OP(zero_mem): case OP(copy_mem):
         load(AX,slot);
         if (ins->op == OP(copy_mem)) load(CX,slot+8);
@@ -292,7 +294,7 @@ static void lower_function(Function *fn, Symbol *s) {
 }
 
 static Buffer lower_program(void) {
-    memset(sections,0,sizeof sections);
+    memset(sections,0,sizeof(sections));
     scratch = NULL;
     local_offsets = NULL;
     symbol_count = 0;
@@ -322,8 +324,9 @@ static Buffer lower_program(void) {
         probe_stack->function = true;
         unwind_table = symbol("$cm1.unwind",XDATA,0,true);
     }
-    for (unsigned i = 0; i < function_count; i++)
+    for (unsigned i = 0; i < function_count; i++) {
         if (functions[i]._Mcode) lower_function(&functions[i],symbols + i);
+    }
     if (platform == DARWIN) return write_macho();
     if (platform == WINDOWS) return write_coff();
     return write_elf();
