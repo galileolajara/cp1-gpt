@@ -13,6 +13,9 @@ extern float sinf(float value);
 extern float sqrtf(float value);
 
 #ifdef __CM1_NATIVE__
+#ifndef _WIN32
+extern int64_t lroundf(float value);
+#endif
 static inline int cm1_isfinite(double x) {
     return x >= -1.7976931348623157e308 && x <= 1.7976931348623157e308;
 }

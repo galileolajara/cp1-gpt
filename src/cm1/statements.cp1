@@ -80,8 +80,11 @@ stmt-for(expr'expr, post'expr, body'space, for-space'space, location'line-info) 
    stmt.space = body
    space-add(stmt.base)
    space-end()
+   stmt-block-add(for-space, location)
+}
+stmt-block-add(body'space, location'line-info) @process @real-name(cm1_act_stmt_block) {
    block'stmt-block = stmt-alloc('stmt-block['usz], #block, location)
-   block.space = for-space
+   block.space = body
    space-add(block.base)
 }
 stmt-switch(expr'expr, space'space, location'line-info) @process @real-name(cm1_act_stmt_switch) {

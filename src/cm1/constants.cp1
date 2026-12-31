@@ -24,6 +24,22 @@ using 'cm1 {
       .pending-dimensions[.pending-dimension-count++] = length
    }
 
+   // CP1 emits explicit casts when combining counts from distinct enums.
+   // Narrow each operand before evaluating the enclosing array bound.
+   constant-cast(type'type, depth'stars, value'i64, where'line-info)'i64 @process @real-name(cm1_act_constant_cast) {
+      resolved' = type.final-type(depth, stars?)
+      if (stars != #0) || !resolved.is-integer() {
+         constant-error(where, "Constant cast requires an integer type")
+      }
+      signed' = resolved.is-signed-integer()
+      switch type-storage-size(resolved, #0, where) {
+         case 1 { if signed { return 'i8(value) } return 'u8(value) }
+         case 2 { if signed { return 'i16(value) } return 'u16(value) }
+         case 4 { if signed { return 'i32(value) } return 'u32(value) }
+      }
+      return value
+   }
+
    // The arithmetic builtins detect signed overflow without first invoking
    // C's undefined signed arithmetic. Keep operator policy in this pass.
    include <stdint.h> {

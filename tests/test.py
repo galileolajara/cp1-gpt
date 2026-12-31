@@ -460,6 +460,42 @@ chmod +x "$target"
         self.assertEqual((self.work/'methods.c').read_bytes(), (self.work/'reference.c').read_bytes())
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
+    def test_host_generator(self):
+        # CP1 emits scoped blocks after overloaded branches and casts enum
+        # counts to their storage types in resource table dimensions.
+        (self.work/'generator.c').write_text("""#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <math.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+char data[(uint8_t)(258) + (uint16_t)3 * 2];
+int main(void) {
+    int result = 1;
+    FILE *file = fopen("generated", "wb");
+    if (!file) return EXIT_FAILURE;
+    result = 2; {
+        struct sockaddr_in local = {0};
+        local.sin_family = AF_INET;
+        local.sin_port = htons(1234);
+        if (ntohs(local.sin_port) != 1234 || sizeof(struct sockaddr_in) != 16) return 3;
+        fprintf(file, "%d", (int)lroundf(7.6f));
+    }
+    if (fclose(file)) return 4;
+    file = fopen("generated", "rb");
+    if (!file || fread(data, 1, sizeof(data), file) != 1 || !feof(file) || ferror(file)) return 5;
+    if (fclose(file) || sizeof(data) != 8 || result != 2 || data[0] != '8') return 6;
+    return EXIT_SUCCESS;
+}
+""")
+        self.invoke(BIN/'cm1', '-x', 'generator', 'generator.c')
+        self.invoke('./generator')
+        self.assertEqual((self.work/'generated').read_bytes(), b'8')
+        for target in ('macos-x64', 'macos-arm64', 'linux-x64', 'linux-arm64'):
+            self.invoke(BIN/'cm1', '-target', target, '-x', target, 'generator.c')
+
     def test_execute_arguments(self):
         (self.work/'hello.c').write_text(
             '#include <stdio.h>\nint main(int argc, char **argv) {\n'

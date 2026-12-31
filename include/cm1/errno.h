@@ -1,5 +1,6 @@
 ##include <errno.h>
 #ifdef __CM1_NATIVE__
+#define ENOENT 2
 #define EINTR 4
 #ifdef __APPLE__
 extern int *__error(void);

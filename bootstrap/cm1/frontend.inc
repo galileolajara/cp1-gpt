@@ -18,6 +18,7 @@
 #endif
 #define _Tcm1_Cinclude_limit (64)
 #define _Tcm1_Cdimension_limit (256)
+#define _Tcm1_Tstars_C0 0
 #define _Tcm1_Tmath_op_Cadd 0
 #define _Tcm1_Tmath_op_Csub (_Tcm1_Tmath_op_Cadd + 1)
 #define _Tcm1_Tmath_op_Cmul (_Tcm1_Tmath_op_Cadd + 2)
@@ -57,7 +58,6 @@
 #define _Tcm1_Ttype_kind_Cstruct (_Tcm1_Ttype_kind_Cvoid + 12)
 #define _Tcm1_Ttype_kind_Ctypedef (_Tcm1_Ttype_kind_Cvoid + 13)
 #define _Tcm1_Ttype_kind_Cunion (_Tcm1_Ttype_kind_Cvoid + 14)
-#define _Tcm1_Tstars_C0 0
 #define _Tcm1_Cfield_mem_limit (1024 * 128)
 #define _Tcm1_Cfield_limit (1024)
 #define _Tcm1_Clinear_field_limit (12)
@@ -302,10 +302,10 @@
 #define _Tcm1_Tassign_op_Cand (_Tcm1_Tassign_op_Cset + 8)
 #define _Tcm1_Tassign_op_Cxor (_Tcm1_Tassign_op_Cset + 9)
 #define _Tcm1_Tassign_op_Cor (_Tcm1_Tassign_op_Cset + 10)
-typedef uint8_t _Tcm1_Tmath_op;
 typedef uint32_t _Tcm1_Tid;
 typedef uint8_t _Tcm1_Ttype_kind;
 typedef uint8_t _Tcm1_Tstars;
+typedef uint8_t _Tcm1_Tmath_op;
 typedef uint8_t _Tcm1_Texpr_type;
 typedef uint8_t _Tcm1_Tunary_op;
 typedef uint8_t _Tcm1_Tassign_op;
@@ -879,8 +879,8 @@ uint32_t _Tcm1_Gcol;
 uint32_t _Tcm1_Glast_row;
 uint32_t _Tcm1_Glast_col;
 _Tcm1_Ttoken _Tcm1_Glast_token;
-char _Tlibcp1_Gstdout_buf_data[_Tlibcp1_Cstdout_buf_size];
 struct _Tcm1_Ttype* _Tcm1_Gbuiltin_by_kind[_Tcm1_Ttype_kind_Cstruct];
+char _Tlibcp1_Gstdout_buf_data[_Tlibcp1_Cstdout_buf_size];
 uint32_t _Tcm1_Gstring_head[_Tcm1_Cstring_bucket_count];
 uint32_t _Tcm1_Gstring_offsets[_Tcm1_Cstring_limit];
 uint32_t _Tcm1_Gstring_lengths[_Tcm1_Cstring_limit];
@@ -896,6 +896,7 @@ uint32_t cm1_act_dimension_mark();
 uint32_t* cm1_act_dimensions(uint32_t _Lstart_0);
 void cm1_act_release_dimensions(uint32_t _Lstart_0);
 void cm1_act_push_dimension(int64_t _Llength_0, struct _Tcm1_Tline_info* _Lwhere_1);
+int64_t cm1_act_constant_cast(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Ldepth_1, int64_t _Lvalue_2, struct _Tcm1_Tline_info* _Lwhere_3);
 int64_t cm1_act_constant(int64_t _La_0, _Tcm1_Tmath_op _Lop_1, int64_t _Lb_2, struct _Tcm1_Tline_info* _Lwhere_3);
 void cm1_act_gvar_decl(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, bool _Lextern_2, _Tcm1_Tid _Lname_3, uint32_t* _Larray_dims_4, uint32_t _Ldimension_count_5, struct _Tcm1_Tline_info* _Llocation_6);
 void cm1_act_declarator_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Lextern_1);
@@ -960,6 +961,7 @@ void cm1_act_stmt_else(struct _Tcm1_Tspace* _Lspace_0, struct _Tcm1_Tline_info* 
 void cm1_act_stmt_while(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lspace_1);
 void cm1_act_stmt_do_while(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lspace_1, struct _Tcm1_Tline_info* _Llocation_2);
 void cm1_act_stmt_for(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Texpr* _Lpost_1, struct _Tcm1_Tspace* _Lbody_2, struct _Tcm1_Tspace* _Lfor_space_3, struct _Tcm1_Tline_info* _Llocation_4);
+void cm1_act_stmt_block(struct _Tcm1_Tspace* _Lbody_0, struct _Tcm1_Tline_info* _Llocation_1);
 void cm1_act_stmt_switch(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lspace_1, struct _Tcm1_Tline_info* _Llocation_2);
 void cm1_act_stmt_case(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tline_info* _Llocation_1);
 void cm1_act_stmt_default(struct _Tcm1_Tline_info* _Llocation_0);
@@ -977,6 +979,10 @@ void _Tcm1_Fparse_1(const char* _Lin_path_0);
 void _Tcm1_Fwrite_binding_0();
 void _Tcm1_Fwrite_bytecode_0();
 void _Tcm1_Fconstant_error_2(struct _Tcm1_Tline_info* _Lwhere_0, char* _Lmessage_1);
+struct _Tcm1_Ttype* _Tcm1_Ttype_Ffinal_type_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, _Tcm1_Tstars* _Lout_stars_2);
+bool _Tcm1_Ttype_Fis_integer_1(struct _Tcm1_Ttype* _Ltype_0);
+bool _Tcm1_Ttype_Fis_signed_integer_1(struct _Tcm1_Ttype* _Ltype_0);
+uint32_t _Tcm1_Ftype_storage_size_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
 static inline void _Tlibcp1_Fstdout_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
 void _Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(struct _Tcm1_Tline_info* _Llocation_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cm1_line_info* _Lf_2);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_cstr_4(struct _Tlibcp1_Tfmt* _Lfmt_0, const char* _Lstr_1, int32_t _Llen_2, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_3);
@@ -988,7 +994,6 @@ void gp_reject();
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Ti32_1_2(int32_t _Li_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_i32* _Lf_2);
 static inline void _Tlibcp1_Tfmt_Tf_i32_Ff_2(struct _Tlibcp1_Tfmt_Tf_i32* _Lf_0, struct _Tlibcp1_Tfmt* _Lfmt_1);
 void _Tcm1_Tline_info_Fcopy_from_2(struct _Tcm1_Tline_info* _Llocation_0, struct _Tcm1_Tline_info* _Lsource_value_1);
-struct _Tcm1_Ttype* _Tcm1_Ttype_Ffinal_type_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, _Tcm1_Tstars* _Lout_stars_2);
 void _Tcm1_Farray_decl_7(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, uint32_t* _Larray_dims_2, uint32_t _Ldimension_count_3, struct _Tcm1_Tline_info* _Llocation_4, uint32_t* _Lout_start_5, uint32_t* _Lout_size_6);
 uint32_t _Tcm1_Fnew_decl_0();
 void _Tcm1_Ffield_6(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, _Tcm1_Tid _Lname_2, uint32_t* _Larray_dims_3, uint32_t _Ldimension_count_4, struct _Tcm1_Tline_info* _Llocation_5);
@@ -1010,7 +1015,6 @@ struct _Tcm1_Tfunc* _Tcm1_Ffunc_add_1(bool _Lwith_code_0);
 void _Tcm1_Fbc_n8_1(uint8_t _Lval_0);
 void _Tcm1_Fbc_n16_1(uint16_t _Lval_0);
 void _Tcm1_Fbc_n32_1(uint32_t _Lval_0);
-uint32_t _Tcm1_Ftype_storage_size_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
 void _Tcm1_Fbc_op_1(_Tcm1_Top _Lop_0);
 void _Tcm1_Tspace_Foutput_1(struct _Tcm1_Tspace* _Lspace_0);
 void _Tcm1_Fstmt_goto_resolve_0();
@@ -1064,6 +1068,8 @@ void gp_cm1_c(void* _Ldata_0, size_t _Llen_1);
 void gp_cm1_bytecode(void* _Ldata_0, size_t _Llen_1, void* _Lstrings_2, size_t _Lsize_3);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(char _Lc_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_char* _Lf_2);
 static inline void _Tlibcp1_Tfmt_Tf_char_Ff_2(struct _Tlibcp1_Tfmt_Tf_char* _Lf_0, struct _Tlibcp1_Tfmt* _Lfmt_1);
+bool cm1_char_is_signed();
+uint32_t _Tcm1_Fstorage_layout_4(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Lalignment_3);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2(uint32_t _Lu_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_u32* _Lf_2);
 static inline void _Tlibcp1_Tfmt_Tf_u32_Ff_2(struct _Tlibcp1_Tfmt_Tf_u32* _Lf_0, struct _Tlibcp1_Tfmt* _Lfmt_1);
 uint32_t _Tcm1_Ftype_storage_align_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
@@ -1076,7 +1082,6 @@ static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu8_1_2(uint8_t _Lu_0, struct _Tlibc
 uint16_t _Tcm1_Fnew_local_1(struct _Tcm1_Tline_info* _Llocation_0);
 void _Tcm1_Fcheck_signature_4(struct _Tcm1_Tfunc* _Lfunction_0, struct _Tcm1_Ttype* _Lresult_1, _Tcm1_Tstars _Lstars_2, uint8_t _Largc_3);
 static inline void _Tcm1_Femit_2(void* _Ldata_0, size_t _Lsize_1);
-uint32_t _Tcm1_Fstorage_layout_4(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Lalignment_3);
 struct _Tcm1_Ttype* _Tcm1_Texpr_Foutput_3(struct _Tcm1_Texpr* _Lnode_0, _Tcm1_Tstars* _Lresult_depth_1, _Tcm1_Tstars* _Lstack_depth_2);
 static inline void _Tlibcp1_Fstdbuf_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_stdbuf_1(struct _Tlibcp1_Tfmt* _Lfmt_0);
@@ -1209,7 +1214,6 @@ return "(ERROR)";
 }
 struct _Tcm1_Ttype* _Tcm1_Ftag_type_get_2(_Tcm1_Tid _Lid_0, _Tcm1_Ttype_kind _Lkind_1);
 void _Tcm1_Fcm1_char_literal_error_2(struct _Tcm1_Tline_info* _Llocation_0, const char* _Lmessage_1);
-bool cm1_char_is_signed();
 uint64_t _Tcm1_Fcm1_integer_literal_value_6(const char* _Lraw_0, uint32_t _Lraw_len_1, uint64_t _Llimit_2, const char* _Lsignedness_3, const char* _Ltype_name_4, struct _Tcm1_Tline_info* _Llocation_5);
 void* gp_resize(void* _Lptr_0, size_t _Lsize_1);
 void _Tcm1_Foutput_type_name_2(struct _Tlibcp1_Tsprintf* _Lwriter_0, struct _Tcm1_Ttype* _Ltype_1);
@@ -1217,15 +1221,13 @@ void _Tcm1_Foutput_fields_2(struct _Tlibcp1_Tsprintf* _Lwriter_0, struct _Tcm1_T
 void _Tcm1_Foutput_enum_members_2(struct _Tlibcp1_Tsprintf* _Lwriter_0, struct _Tcm1_Ttype* _Ltype_1);
 void _Tlibcp1_Tfmt_Ff_reserve_Tstars_1_2(_Tcm1_Tstars _Lid_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_2);
 void _Tcm1_Foutput_array_dims_3(struct _Tlibcp1_Tsprintf* _Lwriter_0, uint32_t _Larray_dim_start_1, uint32_t _Ldimension_count_2);
-bool _Tcm1_Ttype_Fis_integer_1(struct _Tcm1_Ttype* _Ltype_0);
-bool _Tcm1_Ttype_Fis_signed_integer_1(struct _Tcm1_Ttype* _Ltype_0);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu16_1_2(uint16_t _Lu_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_u32* _Lf_2);
 bool _Tcm1_Ttype_Fis_arithmetic_1(struct _Tcm1_Ttype* _Ltype_0);
+uint32_t cm1_target_pointer_size();
+void _Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2(_Tcm1_Ttype_kind _Lkind_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_2);
 uint32_t _Tcm1_Fcm1_string_intern_decoded_4(const char* _Ldecoded_0, uint32_t _Llen_1, struct _Tcm1_Tline_info* _Llocation_2, uint32_t* _Lout_len_3);
 uint32_t _Tcm1_Fcm1_string_intern_printf_text_4(const char* _Ldecoded_0, uint32_t _Llen_1, struct _Tcm1_Tline_info* _Llocation_2, uint32_t* _Lout_len_3);
 void _Tcm1_Fexpected_type_4(struct _Tcm1_Ttype* _Lexpected_0, _Tcm1_Tstars _Ldepth_1, struct _Tcm1_Ttype* _Lactual_2, _Tcm1_Tstars _Lgot_3);
-uint32_t cm1_target_pointer_size();
-void _Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2(_Tcm1_Ttype_kind _Lkind_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_2);
 struct _Tcm1_Ttype* _Tcm1_Ttype_Finteger_promote_1(struct _Tcm1_Ttype* _Ltype_0);
 void _Tcm1_Fbc_number_convert_2(struct _Tcm1_Ttype* _Lsrc_type_0, struct _Tcm1_Ttype* _Ldes_type_1);
 void _Tcm1_Fbc_push_u32_1(uint32_t _Lval_0);
@@ -1423,25 +1425,63 @@ GP_TRY((void)0, _Tcm1_Fconstant_error_2,_Lwhere_1, "Too many array dimensions");
 }
 _Tcm1_Gpending_dimensions[_Tcm1_Gpending_dimension_count++] = _Llength_0;
 }
+int64_t cm1_act_constant_cast(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Ldepth_1, int64_t _Lvalue_2, struct _Tcm1_Tline_info* _Lwhere_3) {
+_Tcm1_Tstars _Lstars_4;
+struct _Tcm1_Ttype* _Lresolved_5;
+bool _Lsigned_6;
+_Lresolved_5 = ((struct _Tcm1_Ttype*)(_Tcm1_Ttype_Ffinal_type_3(_Ltype_0, _Ldepth_1, &_Lstars_4)));
+if(((_Lstars_4 != _Tcm1_Tstars_C0) || !_Tcm1_Ttype_Fis_integer_1(_Lresolved_5))) {
+GP_TRY(0, _Tcm1_Fconstant_error_2,_Lwhere_3, "Constant cast requires an integer type");
+}
+_Lsigned_6 = ((bool)(_Tcm1_Ttype_Fis_signed_integer_1(_Lresolved_5)));
+switch(GP_VALUE(0, _Tcm1_Ftype_storage_size_3,_Lresolved_5, _Tcm1_Tstars_C0, _Lwhere_3)) {
+case 1:;
+if(_Lsigned_6) {
+int8_t ret_36_31 = ((int8_t)(_Lvalue_2));
+return ret_36_31;
+}
+uint8_t ret_36_51 = ((uint8_t)(_Lvalue_2));
+return ret_36_51;
+break;
+case 2:;
+if(_Lsigned_6) {
+int16_t ret_37_31 = ((int16_t)(_Lvalue_2));
+return ret_37_31;
+}
+uint16_t ret_37_52 = ((uint16_t)(_Lvalue_2));
+return ret_37_52;
+break;
+case 4:;
+if(_Lsigned_6) {
+int32_t ret_38_31 = ((int32_t)(_Lvalue_2));
+return ret_38_31;
+}
+uint32_t ret_38_52 = ((uint32_t)(_Lvalue_2));
+return ret_38_52;
+break;
+}
+int64_t ret_40_7 = _Lvalue_2;
+return ret_40_7;
+}
 int64_t cm1_act_constant(int64_t _La_0, _Tcm1_Tmath_op _Lop_1, int64_t _Lb_2, struct _Tcm1_Tline_info* _Lwhere_3) {
 int64_t _Lvalue_4 = {0};
 switch(_Lop_1) {
 case _Tcm1_Tmath_op_Cadd:;
 if(!__builtin_add_overflow(_La_0, _Lb_2, &_Lvalue_4)) {
-int64_t ret_37_54 = _Lvalue_4;
-return ret_37_54;
+int64_t ret_53_54 = _Lvalue_4;
+return ret_53_54;
 }
 break;
 case _Tcm1_Tmath_op_Csub:;
 if(!__builtin_sub_overflow(_La_0, _Lb_2, &_Lvalue_4)) {
-int64_t ret_38_54 = _Lvalue_4;
-return ret_38_54;
+int64_t ret_54_54 = _Lvalue_4;
+return ret_54_54;
 }
 break;
 case _Tcm1_Tmath_op_Cmul:;
 if(!__builtin_mul_overflow(_La_0, _Lb_2, &_Lvalue_4)) {
-int64_t ret_39_54 = _Lvalue_4;
-return ret_39_54;
+int64_t ret_55_54 = _Lvalue_4;
+return ret_55_54;
 }
 break;
 case _Tcm1_Tmath_op_Cdiv:;
@@ -1451,11 +1491,11 @@ GP_TRY(0, _Tcm1_Fconstant_error_2,_Lwhere_3, "Division by zero in constant expre
 }
 if(((_La_0 != ((int64_t)(UINT64_C(9223372036854775808)))) || (_Lb_2 != -1))) {
 if(_Lop_1 == _Tcm1_Tmath_op_Cmod) {
-int64_t ret_43_32 = _La_0 % _Lb_2;
-return ret_43_32;
+int64_t ret_59_32 = _La_0 % _Lb_2;
+return ret_59_32;
 }
-int64_t ret_44_16 = _La_0 / _Lb_2;
-return ret_44_16;
+int64_t ret_60_16 = _La_0 / _Lb_2;
+return ret_60_16;
 }
 break;
 case _Tcm1_Tmath_op_Cshl:;
@@ -1464,33 +1504,33 @@ if(((_La_0 < 0) || (_Lb_2 < 0) || (_Lb_2 >= 32))) {
 GP_TRY(0, _Tcm1_Fconstant_error_2,_Lwhere_3, "Constant shifts need a nonnegative value and a shift from 0 to 31");
 }
 if(_Lop_1 == _Tcm1_Tmath_op_Cshr) {
-int64_t ret_51_29 = _La_0 >> _Lb_2;
-return ret_51_29;
+int64_t ret_67_29 = _La_0 >> _Lb_2;
+return ret_67_29;
 }
 if(((uint64_t)(_La_0)) <= (UINT64_C(4294967295) >> _Lb_2)) {
-int64_t ret_52_50 = _La_0 << _Lb_2;
-return ret_52_50;
+int64_t ret_68_50 = _La_0 << _Lb_2;
+return ret_68_50;
 }
 break;
 case _Tcm1_Tmath_op_Cand:;
-int64_t ret_54_22 = _La_0 & _Lb_2;
-return ret_54_22;
+int64_t ret_70_22 = _La_0 & _Lb_2;
+return ret_70_22;
 break;
 case _Tcm1_Tmath_op_Cor:;
-int64_t ret_55_21 = _La_0 | _Lb_2;
-return ret_55_21;
+int64_t ret_71_21 = _La_0 | _Lb_2;
+return ret_71_21;
 break;
 case _Tcm1_Tmath_op_Cxor:;
-int64_t ret_56_22 = _La_0 ^ _Lb_2;
-return ret_56_22;
+int64_t ret_72_22 = _La_0 ^ _Lb_2;
+return ret_72_22;
 break;
 default:;
 GP_TRY(0, _Tcm1_Fconstant_error_2,_Lwhere_3, "Unsupported constant operator");
 break;
 }
 GP_TRY(0, _Tcm1_Fconstant_error_2,_Lwhere_3, "Integer overflow in constant expression");
-int32_t ret_60_7 = 0;
-return ret_60_7;
+int32_t ret_76_7 = 0;
+return ret_76_7;
 }
 void cm1_act_gvar_decl(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, bool _Lextern_2, _Tcm1_Tid _Lname_3, uint32_t* _Larray_dims_4, uint32_t _Ldimension_count_5, struct _Tcm1_Tline_info* _Llocation_6) {
 struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_7 = {0};
@@ -2738,16 +2778,19 @@ _Tcm1_Fspace_add_1(&(*_Lstmt_3)._Mbase);
 }
 void cm1_act_stmt_for(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Texpr* _Lpost_1, struct _Tcm1_Tspace* _Lbody_2, struct _Tcm1_Tspace* _Lfor_space_3, struct _Tcm1_Tline_info* _Llocation_4) {
 struct _Tcm1_Tstmt_loop* _Lstmt_5;
-struct _Tcm1_Tstmt_block* _Lblock_6;
 _Lstmt_5 = ((struct _Tcm1_Tstmt_loop*)(GP_VALUE((void)0, _Tcm1_Fstmt_alloc_3,sizeof(struct _Tcm1_Tstmt_loop), _Tcm1_Tstmt_type_Cfor, _Llocation_4)));
 (*_Lstmt_5)._Mexpr = _Lexpr_0;
 (*_Lstmt_5)._Mpost = _Lpost_1;
 (*_Lstmt_5)._Mspace = _Lbody_2;
 _Tcm1_Fspace_add_1(&(*_Lstmt_5)._Mbase);
 cm1_act_space_end();
-_Lblock_6 = ((struct _Tcm1_Tstmt_block*)(GP_VALUE((void)0, _Tcm1_Fstmt_alloc_3,sizeof(struct _Tcm1_Tstmt_block), _Tcm1_Tstmt_type_Cblock, _Llocation_4)));
-(*_Lblock_6)._Mspace = _Lfor_space_3;
-_Tcm1_Fspace_add_1(&(*_Lblock_6)._Mbase);
+GP_TRY((void)0, cm1_act_stmt_block,_Lfor_space_3, _Llocation_4);
+}
+void cm1_act_stmt_block(struct _Tcm1_Tspace* _Lbody_0, struct _Tcm1_Tline_info* _Llocation_1) {
+struct _Tcm1_Tstmt_block* _Lblock_2;
+_Lblock_2 = ((struct _Tcm1_Tstmt_block*)(GP_VALUE((void)0, _Tcm1_Fstmt_alloc_3,sizeof(struct _Tcm1_Tstmt_block), _Tcm1_Tstmt_type_Cblock, _Llocation_1)));
+(*_Lblock_2)._Mspace = _Lbody_0;
+_Tcm1_Fspace_add_1(&(*_Lblock_2)._Mbase);
 }
 void cm1_act_stmt_switch(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tspace* _Lspace_1, struct _Tcm1_Tline_info* _Llocation_2) {
 struct _Tcm1_Tstmt_switch* _Lstmt_3;
@@ -3536,6 +3579,43 @@ _Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_5, &_L_6);
 _Tlibcp1_Tfmt_Ff_stdout_1(&_L_6);
 GP_RETURN((void)0, gp_reject,);
 }
+struct _Tcm1_Ttype* _Tcm1_Ttype_Ffinal_type_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, _Tcm1_Tstars* _Lout_stars_2) {
+if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Ctypedef) {
+struct _Tcm1_Ttype* _Ltype2_3;
+(*_Lout_stars_2) = (_Lstars_1 + ((_Tcm1_Tstars)((*_Ltype_0)._Mfield_count)));
+_Ltype2_3 = ((struct _Tcm1_Ttype*)(_Tcm1_Ttype_Ffinal_type_fast_1(_Ltype_0)));
+if((*_Ltype2_3)._Mkind == _Tcm1_Ttype_kind_Cenum) {
+struct _Tcm1_Ttype* ret_77_13 = _Tcm1_Gbuiltin_by_kind[_Tcm1_Ttype_kind_Ci32];
+return ret_77_13;
+}
+struct _Tcm1_Ttype* ret_79_10 = _Ltype2_3;
+return ret_79_10;
+} else if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Cenum) {
+(*_Lout_stars_2) = _Lstars_1;
+struct _Tcm1_Ttype* ret_82_10 = _Tcm1_Gbuiltin_by_kind[_Tcm1_Ttype_kind_Ci32];
+return ret_82_10;
+} else {
+(*_Lout_stars_2) = _Lstars_1;
+struct _Tcm1_Ttype* ret_85_10 = _Ltype_0;
+return ret_85_10;
+}
+}
+bool _Tcm1_Ttype_Fis_integer_1(struct _Tcm1_Ttype* _Ltype_0) {
+bool ret_45_7 = (((*_Ltype_0)._Mkind >= _Tcm1_Ttype_kind_Cchar) && ((*_Ltype_0)._Mkind <= _Tcm1_Ttype_kind_Cu64));
+return ret_45_7;
+}
+bool _Tcm1_Ttype_Fis_signed_integer_1(struct _Tcm1_Ttype* _Ltype_0) {
+if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Cchar) {
+bool ret_54_31 = cm1_char_is_signed();
+return ret_54_31;
+}
+bool ret_55_7 = (((*_Ltype_0)._Mkind >= _Tcm1_Ttype_kind_Ci8) && ((*_Ltype_0)._Mkind <= _Tcm1_Ttype_kind_Cu64) && ((((uint8_t)((*_Ltype_0)._Mkind)) & 1) == 0));
+return ret_55_7;
+}
+uint32_t _Tcm1_Ftype_storage_size_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2) {
+uint32_t ret_137_4 = GP_VALUE(0, _Tcm1_Fstorage_layout_4,_Ltype_0, _Lstars_1, _Llocation_2, false);
+return ret_137_4;
+}
 static inline void _Tlibcp1_Fstdout_1(struct _Tlibcp1_Tfmt* _Lfmt_0) {
 }
 void _Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(struct _Tcm1_Tline_info* _Llocation_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cm1_line_info* _Lf_2) {
@@ -3655,27 +3735,6 @@ void _Tcm1_Tline_info_Fcopy_from_2(struct _Tcm1_Tline_info* _Llocation_0, struct
 (*_Llocation_0)._Mpath = (*_Lsource_value_1)._Mpath;
 (*_Llocation_0)._Mrow = (*_Lsource_value_1)._Mrow;
 (*_Llocation_0)._Mcol = (*_Lsource_value_1)._Mcol;
-}
-struct _Tcm1_Ttype* _Tcm1_Ttype_Ffinal_type_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, _Tcm1_Tstars* _Lout_stars_2) {
-if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Ctypedef) {
-struct _Tcm1_Ttype* _Ltype2_3;
-(*_Lout_stars_2) = (_Lstars_1 + ((_Tcm1_Tstars)((*_Ltype_0)._Mfield_count)));
-_Ltype2_3 = ((struct _Tcm1_Ttype*)(_Tcm1_Ttype_Ffinal_type_fast_1(_Ltype_0)));
-if((*_Ltype2_3)._Mkind == _Tcm1_Ttype_kind_Cenum) {
-struct _Tcm1_Ttype* ret_77_13 = _Tcm1_Gbuiltin_by_kind[_Tcm1_Ttype_kind_Ci32];
-return ret_77_13;
-}
-struct _Tcm1_Ttype* ret_79_10 = _Ltype2_3;
-return ret_79_10;
-} else if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Cenum) {
-(*_Lout_stars_2) = _Lstars_1;
-struct _Tcm1_Ttype* ret_82_10 = _Tcm1_Gbuiltin_by_kind[_Tcm1_Ttype_kind_Ci32];
-return ret_82_10;
-} else {
-(*_Lout_stars_2) = _Lstars_1;
-struct _Tcm1_Ttype* ret_85_10 = _Ltype_0;
-return ret_85_10;
-}
 }
 void _Tcm1_Farray_decl_7(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, uint32_t* _Larray_dims_2, uint32_t _Ldimension_count_3, struct _Tcm1_Tline_info* _Llocation_4, uint32_t* _Lout_start_5, uint32_t* _Lout_size_6) {
 if(_Ldimension_count_3 > ((_Tcm1_Carray_dim_limit) - _Tcm1_Garray_dim_count)) {
@@ -4353,10 +4412,6 @@ GP_TRY((void)0, _Tcm1_Femit_2,&_Lval_0, 2);
 }
 void _Tcm1_Fbc_n32_1(uint32_t _Lval_0) {
 GP_TRY((void)0, _Tcm1_Femit_2,&_Lval_0, 4);
-}
-uint32_t _Tcm1_Ftype_storage_size_3(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2) {
-uint32_t ret_137_4 = GP_VALUE(0, _Tcm1_Fstorage_layout_4,_Ltype_0, _Lstars_1, _Llocation_2, false);
-return ret_137_4;
 }
 void _Tcm1_Fbc_op_1(_Tcm1_Top _Lop_0) {
 GP_TRY((void)0, _Tcm1_Femit_2,&_Lop_0, 1);
@@ -6791,6 +6846,97 @@ static inline void _Tlibcp1_Tfmt_Ff_reserve_Tchar_1_2(char _Lc_0, struct _Tlibcp
 static inline void _Tlibcp1_Tfmt_Tf_char_Ff_2(struct _Tlibcp1_Tfmt_Tf_char* _Lf_0, struct _Tlibcp1_Tfmt* _Lfmt_1) {
 (*_Lfmt_1)._Mptr[(*_Lfmt_1)._Mlen++] = (*_Lf_0)._Mchar;
 }
+uint32_t _Tcm1_Fstorage_layout_4(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Lalignment_3) {
+if(_Lstars_1 != _Tcm1_Tstars_C0) {
+uint32_t ret_113_21 = cm1_target_pointer_size();
+return ret_113_21;
+}
+switch((*_Ltype_0)._Mkind) {
+case _Tcm1_Ttype_kind_Cchar:;
+case _Tcm1_Ttype_kind_Ci8:;
+case _Tcm1_Ttype_kind_Cu8:;
+int32_t ret_115_30 = 1;
+return ret_115_30;
+break;
+case _Tcm1_Ttype_kind_Ci16:;
+case _Tcm1_Ttype_kind_Cu16:;
+int32_t ret_116_25 = 2;
+return ret_116_25;
+break;
+case _Tcm1_Ttype_kind_Ci32:;
+case _Tcm1_Ttype_kind_Cu32:;
+case _Tcm1_Ttype_kind_Cf32:;
+case _Tcm1_Ttype_kind_Cenum:;
+int32_t ret_117_38 = 4;
+return ret_117_38;
+break;
+case _Tcm1_Ttype_kind_Ci64:;
+case _Tcm1_Ttype_kind_Cu64:;
+case _Tcm1_Ttype_kind_Cf64:;
+int32_t ret_118_31 = 8;
+return ret_118_31;
+break;
+}
+if(_Tcm1_Ttype_Fis_aggregate_1(_Ltype_0)) {
+if((*_Ltype_0)._Mfields == NULL) {
+struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_4 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_5 = {0};
+struct _Tlibcp1_Tfmt _L_6 = {0};
+_Tlibcp1_Fstdout_1(&_L_6);
+_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_6, &_L_4);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_6, ": Struct or union type is incomplete\012", 37u, &_L_5);
+GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_6);
+_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_4, &_L_6);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_5, &_L_6);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_6);
+GP_RETURN(0, gp_reject,);
+}
+if(_Lalignment_3) {
+uint8_t ret_125_22 = (*_Ltype_0)._Malign;
+return ret_125_22;
+}
+uint32_t ret_126_7 = (*_Ltype_0)._Msize;
+return ret_126_7;
+}
+if(_Lalignment_3) {
+struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_7 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_8 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_9 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_10 = {0};
+struct _Tlibcp1_Tfmt _L_11 = {0};
+_Tlibcp1_Fstdout_1(&_L_11);
+_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_11, &_L_7);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_11, ": Type '", 8u, &_L_8);
+_Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2((*_Ltype_0)._Mkind, &_L_11, &_L_9);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_11, "' does not have an alignment\012", 29u, &_L_10);
+GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_11);
+_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_7, &_L_11);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_8, &_L_11);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_9, &_L_11);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_10, &_L_11);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_11);
+} else {
+struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_12 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_13 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_14 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_15 = {0};
+struct _Tlibcp1_Tfmt _L_16 = {0};
+_Tlibcp1_Fstdout_1(&_L_16);
+_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_16, &_L_12);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_16, ": Type '", 8u, &_L_13);
+_Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2((*_Ltype_0)._Mkind, &_L_16, &_L_14);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_16, "' does not have a size\012", 23u, &_L_15);
+GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_16);
+_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_12, &_L_16);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_13, &_L_16);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_14, &_L_16);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_15, &_L_16);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_16);
+}
+GP_RETURN(0, gp_reject,);
+int32_t ret_134_4 = 0;
+return ret_134_4;
+}
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu32_1_2(uint32_t _Lu_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_u32* _Lf_2) {
 (*_Lfmt_1)._Mcap += 10;
 (*_Lf_2)._Mu32 = _Lu_0;
@@ -7081,97 +7227,6 @@ GP_RETURN((void)0, gp_reject,);
 }
 memcpy(_Tcm1_Gcode_cursor._Mref, _Ldata_0, _Lsize_1);
 _Tcm1_Gcode_cursor._Mpos += _Lsize_1;
-}
-uint32_t _Tcm1_Fstorage_layout_4(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Lalignment_3) {
-if(_Lstars_1 != _Tcm1_Tstars_C0) {
-uint32_t ret_113_21 = cm1_target_pointer_size();
-return ret_113_21;
-}
-switch((*_Ltype_0)._Mkind) {
-case _Tcm1_Ttype_kind_Cchar:;
-case _Tcm1_Ttype_kind_Ci8:;
-case _Tcm1_Ttype_kind_Cu8:;
-int32_t ret_115_30 = 1;
-return ret_115_30;
-break;
-case _Tcm1_Ttype_kind_Ci16:;
-case _Tcm1_Ttype_kind_Cu16:;
-int32_t ret_116_25 = 2;
-return ret_116_25;
-break;
-case _Tcm1_Ttype_kind_Ci32:;
-case _Tcm1_Ttype_kind_Cu32:;
-case _Tcm1_Ttype_kind_Cf32:;
-case _Tcm1_Ttype_kind_Cenum:;
-int32_t ret_117_38 = 4;
-return ret_117_38;
-break;
-case _Tcm1_Ttype_kind_Ci64:;
-case _Tcm1_Ttype_kind_Cu64:;
-case _Tcm1_Ttype_kind_Cf64:;
-int32_t ret_118_31 = 8;
-return ret_118_31;
-break;
-}
-if(_Tcm1_Ttype_Fis_aggregate_1(_Ltype_0)) {
-if((*_Ltype_0)._Mfields == NULL) {
-struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_4 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_5 = {0};
-struct _Tlibcp1_Tfmt _L_6 = {0};
-_Tlibcp1_Fstdout_1(&_L_6);
-_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_6, &_L_4);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_6, ": Struct or union type is incomplete\012", 37u, &_L_5);
-GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_6);
-_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_4, &_L_6);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_5, &_L_6);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_6);
-GP_RETURN(0, gp_reject,);
-}
-if(_Lalignment_3) {
-uint8_t ret_125_22 = (*_Ltype_0)._Malign;
-return ret_125_22;
-}
-uint32_t ret_126_7 = (*_Ltype_0)._Msize;
-return ret_126_7;
-}
-if(_Lalignment_3) {
-struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_7 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_8 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_9 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_10 = {0};
-struct _Tlibcp1_Tfmt _L_11 = {0};
-_Tlibcp1_Fstdout_1(&_L_11);
-_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_11, &_L_7);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_11, ": Type '", 8u, &_L_8);
-_Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2((*_Ltype_0)._Mkind, &_L_11, &_L_9);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_11, "' does not have an alignment\012", 29u, &_L_10);
-GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_11);
-_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_7, &_L_11);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_8, &_L_11);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_9, &_L_11);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_10, &_L_11);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_11);
-} else {
-struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_12 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_13 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_14 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_15 = {0};
-struct _Tlibcp1_Tfmt _L_16 = {0};
-_Tlibcp1_Fstdout_1(&_L_16);
-_Tlibcp1_Tfmt_Ff_reserve_Tline_info_1_2(_Llocation_2, &_L_16, &_L_12);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_16, ": Type '", 8u, &_L_13);
-_Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2((*_Ltype_0)._Mkind, &_L_16, &_L_14);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_16, "' does not have a size\012", 23u, &_L_15);
-GP_TRY(0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_16);
-_Tlibcp1_Tfmt_Tf_cm1_line_info_Ff_2(&_L_12, &_L_16);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_13, &_L_16);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_14, &_L_16);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_15, &_L_16);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_16);
-}
-GP_RETURN(0, gp_reject,);
-int32_t ret_134_4 = 0;
-return ret_134_4;
 }
 struct _Tcm1_Ttype* _Tcm1_Texpr_Foutput_3(struct _Tcm1_Texpr* _Lnode_0, _Tcm1_Tstars* _Lresult_depth_1, _Tcm1_Tstars* _Lstack_depth_2) {
 struct _Tlibcp1_Tfmt_Tf_cm1_line_info _L_36 = {0};
@@ -8339,18 +8394,6 @@ _Li_3++;
 }
 break_0:;
 }
-bool _Tcm1_Ttype_Fis_integer_1(struct _Tcm1_Ttype* _Ltype_0) {
-bool ret_45_7 = (((*_Ltype_0)._Mkind >= _Tcm1_Ttype_kind_Cchar) && ((*_Ltype_0)._Mkind <= _Tcm1_Ttype_kind_Cu64));
-return ret_45_7;
-}
-bool _Tcm1_Ttype_Fis_signed_integer_1(struct _Tcm1_Ttype* _Ltype_0) {
-if((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Cchar) {
-bool ret_54_31 = cm1_char_is_signed();
-return ret_54_31;
-}
-bool ret_55_7 = (((*_Ltype_0)._Mkind >= _Tcm1_Ttype_kind_Ci8) && ((*_Ltype_0)._Mkind <= _Tcm1_Ttype_kind_Cu64) && ((((uint8_t)((*_Ltype_0)._Mkind)) & 1) == 0));
-return ret_55_7;
-}
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu16_1_2(uint16_t _Lu_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_u32* _Lf_2) {
 (*_Lfmt_1)._Mcap += 5;
 (*_Lf_2)._Mu32 = _Lu_0;
@@ -8358,6 +8401,9 @@ static inline void _Tlibcp1_Tfmt_Ff_reserve_Tu16_1_2(uint16_t _Lu_0, struct _Tli
 bool _Tcm1_Ttype_Fis_arithmetic_1(struct _Tcm1_Ttype* _Ltype_0) {
 bool ret_51_7 = (_Tcm1_Ttype_Fis_integer_1(_Ltype_0) || _Tcm1_Ttype_Fis_floating_1(_Ltype_0));
 return ret_51_7;
+}
+void _Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2(_Tcm1_Ttype_kind _Lkind_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_2) {
+_Tlibcp1_Tfmt_Ff_reserve_arr_Tchar_1_2(_Tcm1_Ttype_kind_Fcp1_name_1(_Lkind_0), _Lfmt_1, _Lf_2);
 }
 uint32_t _Tcm1_Fcm1_string_intern_decoded_4(const char* _Ldecoded_0, uint32_t _Llen_1, struct _Tcm1_Tline_info* _Llocation_2, uint32_t* _Lout_len_3) {
 uint32_t _Lstart_4;
@@ -8415,9 +8461,6 @@ GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_7);
 _Tlibcp1_Tfmt_Tf_char_Ff_2(&_L_6, &_L_7);
 _Tlibcp1_Tfmt_Ff_stdout_1(&_L_7);
 GP_RETURN((void)0, gp_reject,);
-}
-void _Tlibcp1_Tfmt_Ff_reserve_Ttype_kind_1_2(_Tcm1_Ttype_kind _Lkind_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lf_2) {
-_Tlibcp1_Tfmt_Ff_reserve_arr_Tchar_1_2(_Tcm1_Ttype_kind_Fcp1_name_1(_Lkind_0), _Lfmt_1, _Lf_2);
 }
 struct _Tcm1_Ttype* _Tcm1_Ttype_Finteger_promote_1(struct _Tcm1_Ttype* _Ltype_0) {
 if((((*_Ltype_0)._Mkind == _Tcm1_Ttype_kind_Cchar) || (((*_Ltype_0)._Mkind >= _Tcm1_Ttype_kind_Ci8) && ((*_Ltype_0)._Mkind <= _Tcm1_Ttype_kind_Cu16)))) {

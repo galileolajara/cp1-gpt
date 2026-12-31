@@ -1,4 +1,4 @@
-#define GP_BUILD_CRC32C 0x1481fc76u
+#define GP_BUILD_CRC32C 0x1360dc60u
 #include "src/returns.h"
 #include <stdint.h>
 #include <stdbool.h>

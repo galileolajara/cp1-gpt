@@ -6,12 +6,16 @@ typedef struct __sFILE FILE;
 #ifdef __CM1_NATIVE__
 #ifdef __APPLE__
 extern FILE *__stdoutp;
+extern FILE *__stderrp;
 #define stdout __stdoutp
+#define stderr __stderrp
 #elif defined(_WIN32)
 extern FILE *__acrt_iob_func(unsigned int number);
 #define stdout __acrt_iob_func(1)
+#define stderr __acrt_iob_func(2)
 #else
 extern FILE *stdout;
+extern FILE *stderr;
 #endif
 #else
 FILE *stdout;
@@ -24,6 +28,14 @@ extern int fflush(FILE *stream);
 extern void perror(const char *message);
 
 #ifdef __CM1_NATIVE__
+extern FILE *fopen(const char *path, const char *mode);
+extern int fclose(FILE *stream);
+extern size_t fread(void *data, size_t size, size_t count, FILE *stream);
+extern size_t fwrite(const void *data, size_t size, size_t count, FILE *stream);
+extern int ferror(FILE *stream);
+extern int feof(FILE *stream);
+extern int fprintf(FILE *stream, const char *fmt, ...);
+extern int sscanf(const char *text, const char *fmt, ...);
 extern int printf(const char *fmt, ...);
 extern int snprintf(char *dst, size_t len, const char *fmt, ...);
 extern int puts(const char *s);

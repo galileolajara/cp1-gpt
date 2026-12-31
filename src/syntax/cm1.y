@@ -36,6 +36,7 @@
 %left SHL SHR.
 %left PLUS MINUS.
 %left STAR SLASH PERCENT.
+%right TILDE.
 %stack_overflow {
    gp_fail("Parser nesting limit reached. Split the innermost expression or block.");
 }
@@ -342,6 +343,8 @@ array_const_expr ::= U32|I64|U64.
 array_const_expr(out) ::= SIZEOF LPAREN type(t) RPAREN.
    { out = t; out.u64.u64 = cm1_act_array_const_sizeof(t.ptr.ptr, (size_t)t.ptr.ptr2, PATH(t)); }
 array_const_expr(out) ::= LPAREN array_const_expr(n) RPAREN. { out = n; }
+array_const_expr(out) ::= LPAREN type(t) RPAREN array_const_expr(n). [TILDE]
+   { out = n; out.u64.u64 = cm1_act_constant_cast(t.ptr.ptr, (size_t)t.ptr.ptr2, n.u64.u64, PATH(t)); }
 array_const_expr(out) ::= array_const_expr(a) PLUS array_const_expr(b).
    { out = a; out.u64.u64 = cm1_act_constant(a.u64.u64, 0, b.u64.u64, PATH(a)); }
 array_const_expr(out) ::= array_const_expr(a) MINUS array_const_expr(b).
@@ -577,6 +580,9 @@ stmt_no_if ::= stmt_goto.
 stmt_no_if ::= SEMICOLON.
 stmt ::= stmt_if.
 stmt ::= stmt_no_if.
+// CP1's overloaded branches emit a callback followed by a scoped block.
+stmt ::= space_begin(s) space.
+{ cm1_act_stmt_block(s.ptr.ptr, PATH(s)); }
 stmt_no_if ::= stmt_expr(e) SEMICOLON.
 { cm1_act_stmt_expr(e.ptr.ptr); }
 stmt_no_if ::= stmt_var.
@@ -586,8 +592,8 @@ space ::= stmts CLOSE_CURLY_BRACE.
 { cm1_act_space_end(); }
 space ::= CLOSE_CURLY_BRACE.
 { cm1_act_space_end(); }
-space_begin(space) ::= OPEN_CURLY_BRACE.
-{ space.ptr.ptr = cm1_act_space_begin(); }
+space_begin(space) ::= OPEN_CURLY_BRACE(brace).
+{ space = brace; space.ptr.ptr = cm1_act_space_begin(); }
 
 expr_single(out) ::= expr_var(e).
 { out.ptr.ptr = e.ptr.ptr; }

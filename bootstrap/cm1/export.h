@@ -1,6 +1,6 @@
-typedef uint8_t _Tcm1_Tmath_op;
 typedef uint32_t _Tcm1_Tid;
 typedef uint8_t _Tcm1_Tstars;
+typedef uint8_t _Tcm1_Tmath_op;
 typedef uint8_t _Tcm1_Tunary_op;
 typedef uint8_t _Tcm1_Tassign_op;
 typedef int _Tcm1_Ttoken;
@@ -75,6 +75,7 @@ void cm1_act_aggregate_end();
 void cm1_act_aggregate_forward(struct _Tcm1_Ttype* _Ltype_0);
 uint32_t cm1_act_array_const_sizeof(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
 int64_t cm1_act_constant(int64_t _La_0, _Tcm1_Tmath_op _Lop_1, int64_t _Lb_2, struct _Tcm1_Tline_info* _Lwhere_3);
+int64_t cm1_act_constant_cast(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Ldepth_1, int64_t _Lvalue_2, struct _Tcm1_Tline_info* _Lwhere_3);
 void cm1_act_decl_preprocessor(char* _Lstr_0, uint32_t _Llen_1);
 void cm1_act_declarator_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Lextern_1);
 void cm1_act_declarator_field(_Tcm1_Tstars _Lstars_0, _Tcm1_Tid _Lname_1, uint32_t* _Larray_dims_2, uint32_t _Ldimension_count_3, struct _Tcm1_Tline_info* _Llocation_4);
@@ -124,6 +125,7 @@ void cm1_act_push_dimension(int64_t _Llength_0, struct _Tcm1_Tline_info* _Lwhere
 void cm1_act_release_dimensions(uint32_t _Lstart_0);
 struct _Tcm1_Tspace* cm1_act_space_begin();
 void cm1_act_space_end();
+void cm1_act_stmt_block(struct _Tcm1_Tspace* _Lbody_0, struct _Tcm1_Tline_info* _Llocation_1);
 void cm1_act_stmt_break(struct _Tcm1_Tline_info* _Llocation_0);
 void cm1_act_stmt_case(struct _Tcm1_Texpr* _Lexpr_0, struct _Tcm1_Tline_info* _Llocation_1);
 void cm1_act_stmt_continue(struct _Tcm1_Tline_info* _Llocation_0);
