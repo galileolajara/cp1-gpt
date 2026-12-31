@@ -3,6 +3,7 @@
 #define CM1_NETINET_IN_H
 #include <sys/socket.h>
 #define IPPROTO_TCP 6
+#define INADDR_LOOPBACK 0x7f000001u
 struct in_addr { uint32_t s_addr; };
 struct sockaddr_in {
 #ifdef __APPLE__

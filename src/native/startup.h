@@ -146,7 +146,7 @@ static unsigned runtime_library(const char *name) {
         if (listed("acosh asinh atanh cbrt copysign exp2 expm1 hypot log1p log2 round trunc atan2f fminf fmaxf roundf truncf", name)) return UCRT_DLL;
         if (listed("__getmainargs _open _close _read _write _unlink _lseeki64 _getcwd _errno _mkdir _strdup _snprintf _exit _stricmp _strnicmp _fdopen _fileno", name)) return CRT_DLL;
     } else {
-        if (listed("lroundf socket connect setsockopt htons htonl ntohs ntohl inet_pton inet_ntop getifaddrs freeifaddrs", name))
+        if (listed("lroundf socket bind listen accept send connect setsockopt htons htonl ntohs ntohl inet_pton inet_ntop getifaddrs freeifaddrs", name))
             return CRT_DLL;
         if (platform == DARWIN && listed("__error __stdinp __stdoutp __stderrp __chkstk_darwin __assert_rtn _NSGetEnviron realpath$DARWIN_EXTSN malloc_size __darwin_check_fd_set_overflow __udivti3", name))
             return CRT_DLL;

@@ -1,0 +1,37 @@
+require "Posix/unistd.cp1"
+using 'posix {
+   include <sys/socket.h> {
+      enum 'socket-family[#af-inet @no-decl(AF_INET)]'cint
+      enum 'socket-type[#stream @no-decl(SOCK_STREAM)]'cint
+      enum 'socket-level[#socket @no-decl(SOL_SOCKET)]'cint
+      enum 'socket-option[
+         #reuseaddr @no-decl(SO_REUSEADDR),
+         #receive-timeout @no-decl(SO_RCVTIMEO),
+      ]'cint
+      enum 'send-flags[#no-signal @no-decl(MSG_NOSIGNAL)]'cint
+      struct 'sock-addr[] @no-decl(struct sockaddr)
+      socket(family'socket-family, kind'socket-type, protocol'cint)'fd @no-decl @real-name
+      setsockopt(fd'fd, level'socket-level, option'socket-option, data'ref, size'u32)'cint @no-decl @real-name
+      bind(fd'fd, address'sock-addr, size'u32)'cint @no-decl @real-name
+      listen(fd'fd, backlog'cint)'cint @no-decl @real-name
+      accept(fd'fd, address'sock-addr, size'u32[])'fd @no-decl @real-name
+      send(fd'fd, data'char @const[], size'usz, flags'send-flags)'isz @no-decl @real-name
+   }
+   include <sys/time.h> {
+      struct 'timeval[seconds'i64 @real-name(tv_sec)] @no-decl(struct timeval)
+   }
+   include <netinet/in.h> {
+      #loopback'u32 @no-decl(INADDR_LOOPBACK)
+      struct 'in-addr[addr'u32 @real-name(s_addr)] @no-decl(struct in_addr)
+      struct 'sock-addr-in[
+         length'u8 @real-name(sin_len),
+         family'socket-family @real-name(sin_family),
+         port'u16 @real-name(sin_port),
+         addr'in-addr. @real-name(sin_addr),
+      ] @no-decl(struct sockaddr_in)
+   }
+   include <arpa/inet.h> {
+      htons(value'u16)'u16 @no-decl @real-name
+      htonl(value'u32)'u32 @no-decl @real-name
+   }
+}
