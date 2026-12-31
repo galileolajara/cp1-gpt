@@ -92,6 +92,85 @@ int main(void) {
     check('cm1','portable.c','test.cfg','binding.c','out.cm1',env=override)
 
 
+def shared_libraries(env):
+    # Only the test libraries and the foreign common symbol come from Clang.
+    # Hide all helpers while CM1 reads the exports and builds the executable.
+    directory = Path('shared libs').resolve()
+    directory.mkdir()
+    flags = ['-Lmissing', '-L', directory, '-lfirst', '-l', 'second']
+    for name, code in [('first', 'int first(void) { return 17; }'),
+                       ('second', 'int second(void) { return 25; }')]:
+        Path('export.c').write_text(code)
+        if sys.platform == 'darwin':
+            lib = directory/('lib'+name+'.dylib')
+            options = ['-dynamiclib', '-install_name', lib]
+        else:
+            lib = directory/('lib'+name+'.so')
+            options = ['-shared', '-fPIC', '-Wl,-soname,'+lib.name]
+            env = dict(env, LD_LIBRARY_PATH=str(directory))
+        subprocess.run(['clang', *options, 'export.c', '-o', lib], check=True)
+    Path('consumer.c').write_text('''extern int first(void);
+extern int second(void);
+int main(void) { return first() + second() != 42; }
+''')
+    Path('consumer.cp1').write_text("""first()'cint @real-name(first)
+second()'cint @real-name(second)
+main()'cint { return (first() + second()) - 42 }
+""")
+    for tool, source in [('cm1', 'consumer.c'), ('cp1-compile', 'consumer.cp1')]:
+        check(tool, '-x', 'consumer', source, *flags, '--', env=env)
+        subprocess.run(['./consumer'], env=env, check=True)
+        for bad in (['-lmissing_test_library'], ['-L',directory,'-lfirst']):
+            result = compile_native(tool, '-x', 'bad', source, *bad, env=env)
+            assert result.returncode and not Path('bad').exists(), result
+        result = compile_native(tool, '-o', 'bad.o', source, '-lfirst', env=env)
+        assert result.returncode and 'require -x' in result.stderr, result
+    check('cm1', '-o', 'consumer.o', 'consumer.c', env=env)
+    check('cm1', '-x', 'from-object', 'consumer.o', *flags, env=env)
+    subprocess.run(['./from-object'], env=env, check=True)
+    lib.write_bytes(b'invalid')
+    assert compile_native('cm1', '-x', 'bad', 'consumer.o', *flags, env=env).returncode
+    Path('common.c').write_text('int values[8];\n')
+    subprocess.run(['clang','-fcommon','-c','common.c','-o','common.o'],check=True)
+    Path('read.c').write_text('''extern int values[8];
+int main(void) { values[7] = 42; return values[0] || values[7] != 42; }
+''')
+    check('cm1', 'read.c', 'common.o', 'common.o', '--', env=env)
+    print('Shared libraries, common symbols and in-memory imports passed', flush=True)
+
+
+def native_declarations(env):
+    # Exercise both first-time import and header cache replay in a Ninja build.
+    Path('external').mkdir()
+    Path('external/number.h').write_text('#define ANSWER 42\n')
+    Path('external/api.h').write_text('''#include <number.h>
+typedef int (compare_fn)(int a, int b);
+extern int call_handler(compare_fn *fn);
+''')
+    Path('forced.h').write_text('#include <api.h>\n')
+    Path('handler.c').write_text('int call_handler(int (*fn)(int,int)) { return fn(20,22); }\n')
+    subprocess.run(['clang','-c','handler.c','-o','handler.o'],check=True)
+    Path('native.c').write_text('''enum { LOW = -2, COUNT = 3 };
+static struct { volatile int value; } items[COUNT];
+int empty[0];
+static int add(int a, int b) { return a+b; }
+int main(void) {
+    items[0].value = LOW;
+    if (items[0].value != -2 || sizeof(empty) != 0) return 1;
+    if (__builtin_clz(8) != 28 || __builtin_popcountll(0x100000003ULL) != 3) return 2;
+    return call_handler(add) != ANSWER;
+}
+''')
+    for warm in (False, True):
+        log = check('cm1', '-isystem', 'external', '-include', 'forced.h',
+                    '-MF', 'native.d', '-c', 'native.c', '-o', 'native.o', env=env)
+        if warm:
+            assert 'header cache hit' in log
+        deps = Path('native.d').read_text().split()
+        assert deps[0] == 'native.o:' and {'native.c', 'forced.h', 'external/api.h', 'external/number.h'} <= set(deps)
+    check('cm1', 'native.o', 'handler.o', '--', env=env)
+
+
 def fallback_tests(env, server):
     # Simulate missing SDKs as well as an installed but empty directory.
     Path('empty/usr/include').mkdir(parents=True)
@@ -166,6 +245,8 @@ def main():
         os.chdir(work)
         try:
             cache_tests(env)
+            shared_libraries(env)
+            native_declarations(env)
             fallback_tests(env, server)
             abi(host_target(),env,None,False,server)
             if linux:

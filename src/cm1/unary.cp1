@@ -175,7 +175,8 @@ emit-size-align(node'expr, result-depth'stars&, stack-depth'stars&)'type {
       array-size = expr-array-size(expr.operand)
    }
    value'u32 = 0
-   if array-size != 0 {
+   // Native zero-length arrays still have array type in sizeof.
+   if (array-size != 0) || (&&, expr.operand != null, array-dimension-count(expr.operand) != 0) {
       value = array-size
    } elif pointer-depth != #0 {
       value = target-pointer-size()

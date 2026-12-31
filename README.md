@@ -359,10 +359,34 @@ bin/cm1 -target windows-arm64 -x build/example.exe build/example.obj
 
 Executables load system libraries on the target machine. The linker
 recognizes a [set of runtime symbols](src/native/startup.h) and resolves
-other symbols from the supplied objects. It supports CM1 objects and
-compatible C objects, including the relocation types used by the Clang
-interop tests. Use `-o` and a platform linker for additional libraries,
-archives, thread-local storage or C++ exception handling.
+other symbols from supplied objects and [shared libraries](src/native/shared.h).
+It supports CM1 objects and compatible C objects, including the relocation
+types used by the Clang interop tests. Use `-o` and a platform linker for
+static archives, thread-local storage or C++ exception handling.
+
+### Shared libraries on Linux and macOS
+
+Both drivers accept repeated `-L DIR` and `-l NAME` options with `-x` or
+`--`. For example, to build programs that call OpenSSL and LMDB functions
+with libraries installed under `/opt/local`, use these commands.
+
+```sh
+bin/cm1 -isystem /opt/local/include -L/opt/local/lib -lcrypto -llmdb -x app app.c
+bin/cp1-compile -L /opt/local/lib -l crypto -l lmdb -x app app.cp1
+```
+
+CM1 looks for `libNAME.so` or `libNAME.dylib` in the specified directories
+before the target defaults. For cross builds, set `CM1_SYSROOT` to the
+target filesystem or pass explicit target library paths with `-L`. The linker
+reads ELF dynamic symbols or Mach-O external symbols without loading the
+target library. Saved programs use the ELF SONAME or Mach-O install name
+when present. The runtime loader must be able to locate those dependencies.
+In-memory execution opens the selected host libraries directly.
+
+Use `-isystem DIR` with CM1 for third-party C headers that should use the
+system declaration importer. `-include FILE` processes a header before the
+source. `-MF FILE` writes Make or Ninja dependencies for a named C build
+output, including headers restored from cache.
 
 CM1 emits unoptimized machine code directly, using the Microsoft ABI on
 Windows. Native objects contain no LTO bitcode or source-level debug

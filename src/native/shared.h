@@ -9,6 +9,7 @@ typedef struct {
 static SharedLibrary libraries[64];
 static char **search_dirs, **requested_libs;
 static unsigned search_count, requested_count, library_count;
+static bool need_pthread, need_dl;
 
 void gp_link_options(char **dirs, uint16_t nd, char **names, uint16_t nn) {
     search_dirs = dirs;
@@ -120,6 +121,7 @@ static const char *shared_macho(ObjectFile *o, unsigned library) {
 
 static void load_libraries(void) {
     library_count = 0;
+    need_pthread = need_dl = false;
     if (!requested_count) return;
     if (platform == WINDOWS) native_error("Shared library options require Linux or macOS");
     const char *root = getenv("CM1_SYSROOT");
@@ -133,8 +135,17 @@ static void load_libraries(void) {
     for (unsigned i = 0; i < requested_count; i++) {
         const char *name = requested_libs[i];
         // Linux libc and libm and Darwin libSystem are always present.
-        if (!strcmp(name,"m") || !strcmp(name,"c") || !strcmp(name,"dl") ||
-            !strcmp(name,"pthread") || (platform == DARWIN && !strcmp(name,"System"))) continue;
+        if (!strcmp(name,"m") || !strcmp(name,"c") ||
+            (platform == DARWIN && !strcmp(name,"System"))) continue;
+        // Older glibc releases split these out of libc. Development
+        // installations may supply linker scripts in place of .so files.
+        if (!strcmp(name,"pthread")) { need_pthread = true; continue; }
+        if (!strcmp(name,"dl")) { need_dl = true; continue; }
+        bool duplicate = false;
+        for (unsigned k = 0; k < i; ++k) {
+            if (!strcmp(requested_libs[k],name)) { duplicate = true; break; }
+        }
+        if (duplicate) continue;
         if (!*name || strchr(name,'/')) named_error("Invalid library name",name);
         char path[4096];
         int fd = -1;

@@ -83,7 +83,20 @@ expr-index-address(expr'expr-index, result-depth'stars&)'type {
       outer-len' = .dimensions[array-dim-start]
       expr.array-dim-start = array-dim-start + 1
       expr.dimension-count = dimension-count - 1
-      expr.array-size = expr-array-size(expr.obj) / outer-len
+      if outer-len != 0 {
+         expr.array-size = expr-array-size(expr.obj) / outer-len
+      } else {
+         // A flexible tail has no declared bytes. Its stride is still
+         // determined by the element type and any inner dimensions.
+         expr.array-size = type-storage-size(type, object-depth - 'stars(1), expr.base.info)
+         loop i' = 0; expr.dimension-count; i++ {
+            dim' = .dimensions[expr.array-dim-start + i]
+            if (&&, dim != 0, expr.array-size > (0xffffffff / dim)) {
+               constant-error(expr.base.info, "Array stride is too large")
+            }
+            expr.array-size *= dim
+         }
+      }
       element-size = expr.array-size
       if expr.dimension-count != 0 {
          result-depth = object-depth

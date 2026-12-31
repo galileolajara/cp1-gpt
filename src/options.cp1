@@ -169,10 +169,10 @@ using 'engine {
                fail("-MF requires a C source, a named output and a separate dependency file")
             }
          }
-         header-options(forced, forced-count, system-dirs, system-count, depfile, destination)
          if same-path(source, destination) { fail("Input and output paths must differ") }
          if (executable != null) || (program != null) {
             loop i' = 0; object-count; i++ {
+               if same-path(objects[i], depfile) { fail("Dependency and object paths must differ") }
                if same-path(objects[i], executable) { fail("Input and output paths must differ") }
             }
             if (source != null) && !same-path('c.strrchr(source, ''.), ".c") {
@@ -181,10 +181,12 @@ using 'engine {
             if program != null {
                if source != null { program[0] = source } else { program[0] = objects[0] }
             }
+            header-options(forced, forced-count, system-dirs, system-count, depfile, destination)
             link-program(source, target, null, 0, defs, dc, objects, object-count, executable)
             if executable != null { save-program(executable) }
          } else {
             if object-count != 0 { fail("Object inputs require -x or --") }
+            header-options(forced, forced-count, system-dirs, system-count, depfile, destination)
             native-build(source, target, null, 0, .includes, .include-path-count, defs, dc)
             save(object, .cm1-output.data, .cm1-output.len)
          }

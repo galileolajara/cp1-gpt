@@ -11,7 +11,7 @@ syntax keyword cm1Integer __builtin_va_list
 syntax keyword cm1Builtin __builtin_clz __builtin_popcountll __builtin_expect __func__
 highlight default link cm1Builtin Function
 " Callback typedefs can parenthesize the function name, as in LMDB.
-syntax match cm1Callback /\<typedef\s\+\h\w*\s*(\s*\zs\h\w*\ze\s*)\s*(/
+syntax match cm1Callback /\%(\<typedef\s\+\h\w*\s*(\s*\)\@80<=\h\w*\ze\s*)\s*(/ containedin=cParen
 highlight default link cm1Callback Type
 syntax keyword cm1Integer int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t size_t ssize_t
 highlight default link cm1Integer Type

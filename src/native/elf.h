@@ -20,6 +20,8 @@ static Buffer executable_elf(void) {
     unsigned libc_name = string(&names, "libc.so.6");
     unsigned math_name = string(&names, "libm.so.6");
 #ifndef CM1_SELF
+    unsigned pthread_name = need_pthread ? string(&names,"libpthread.so.0") : 0;
+    unsigned dl_name = need_dl ? string(&names,"libdl.so.2") : 0;
     for (unsigned i = 0; i < library_count; ++i)
         libraries[i].string_offset = string(&names,libraries[i].name);
 #endif
@@ -53,6 +55,8 @@ static Buffer executable_elf(void) {
     unsigned dynamic = pad_to(&out, 8);
     elf_dynamic(&out, 1, libc_name); elf_dynamic(&out, 1, math_name);
 #ifndef CM1_SELF
+    if (pthread_name) elf_dynamic(&out,1,pthread_name);
+    if (dl_name) elf_dynamic(&out,1,dl_name);
     for (unsigned i = 0; i < library_count; ++i)
         elf_dynamic(&out, 1, libraries[i].string_offset);
 #endif
