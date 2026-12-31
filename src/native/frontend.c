@@ -96,6 +96,8 @@ static void select_target(const char *target) {
     else native_error("Unknown target OS. Expected macos, linux or windows");
 }
 
+#include "linker.h"
+
 static void compile_object(char *source, char *target, char **includes, uint8_t include_count,
                            char **defines, uint16_t define_count) {
     gp_location("<arguments>", 1, 1);
@@ -118,23 +120,51 @@ static void compile_object(char *source, char *target, char **includes, uint8_t 
     gp_location(source, 1, 1);
     gp_cm1_build(source, false, NULL, 0, includes, include_count, defs, nd);
     if (gp_failed) return;
-    Buffer result = lower_program();
-    gp_cm1_c(result.data, result.len);
+    lower_program();
 }
 
 /* Standalone CM1 supplies a file path and CP1 supplies its generated buffer.
  * Clear both the borrowed input and the target on every exit, including a
  * failed lowering, before another embedded call can use the preprocessor. */
-void gp_native_build(char *source, char *target, void *data, size_t len,
-                     char **includes, uint8_t include_count, char **defines, uint16_t define_count) {
+static void build_native(char *source, char *target, void *data, size_t len,
+                         char **includes, uint8_t include_count, char **defines, uint16_t define_count,
+                         bool link, char **objects, uint16_t count) {
     gp_virtual_c = data;
     gp_virtual_len = len;
 #ifndef CM1_SELF
     if (!setjmp(emission_failed))
+#else
+    if (1)
 #endif
-        compile_object(source, target, includes, include_count, defines, define_count);
+    {
+        if (source) compile_object(source, target, includes, include_count, defines, define_count);
+        else {
+            select_target(target);
+            memset(sections, 0, sizeof(sections));
+            symbol_count = 0;
+        }
+        if (!gp_failed) {
+            Buffer result;
+            if (link) result = link_image(objects, count);
+            else if (platform == DARWIN) result = write_macho();
+            else if (platform == WINDOWS) result = write_coff();
+            else result = write_elf();
+            gp_cm1_c(result.data, result.len);
+        }
+    }
     gp_virtual_c = NULL;
     gp_virtual_len = 0;
     platform = NONE;
     arm = false;
+}
+
+void gp_native_build(char *source, char *target, void *data, size_t len,
+                     char **includes, uint8_t include_count, char **defines, uint16_t define_count) {
+    build_native(source, target, data, len, includes, include_count, defines, define_count, false, NULL, 0);
+}
+
+void gp_native_link(char *source, char *target, void *data, size_t len,
+                    char **includes, uint8_t include_count, char **defines, uint16_t define_count,
+                    char **objects, uint16_t count) {
+    build_native(source, target, data, len, includes, include_count, defines, define_count, true, objects, count);
 }

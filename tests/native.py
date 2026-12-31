@@ -1,4 +1,5 @@
-"""Object and Clang interop checks. --emulate also links and runs ELF and PE."""
+"""Object interop and internal linking on all six targets."""
+from image_loader import emulate
 import argparse
 import os
 from pathlib import Path
@@ -98,61 +99,28 @@ def check_emulator_host():
                          'Rerun --emulate in a macOS session that permits this sysctl.')
 
 
-def emulate(image, arm):
-    """Load freestanding LLD output and call main with an ABI-aligned stack."""
-    import unicorn as uc
-    from unicorn import arm64_const as a64, x86_const as x64
-    cpu = uc.Uc(uc.UC_ARCH_ARM64 if arm else uc.UC_ARCH_X86,
-                uc.UC_MODE_ARM if arm else uc.UC_MODE_64)
+def internal(tool, *args):
+    subprocess.run([BIN/tool, *args], check=True, timeout=45,
+                   env=dict(os.environ, PATH='/no-compiler-helpers'))
+
+
+def check_image(target, image):
     data = image.read_bytes()
-
-    def read(fmt, pos):
-        return struct.unpack_from('<'+fmt, data, pos)
-
-    pages = set()
-
-    def segment(address, size, start, length):
-        for page in range(address & ~4095, address+size, 4096):
-            if page not in pages:
-                cpu.mem_map(page, 4096)
-                pages.add(page)
-        if length:
-            cpu.mem_write(address, data[start:start+length])
-
-    if data.startswith(b'MZ'):
-        pe, = read('I', 60)
-        count, = read('H', pe+6)
-        size, = read('H', pe+20)
-        header = pe+24
-        base, = read('Q', header+24)
-        entry = base + read('I', header+16)[0]
-        for i in range(count):
-            mem, offset, length, start = read('IIII', header+size+40*i+8)
-            segment(base+offset, max(mem, length), start, length)
+    arm = target.endswith('arm64')
+    if target.startswith('macos'):
+        assert struct.unpack_from('<IIII', data) == (0xfeedfacf, 0x100000c if arm else 0x1000007,
+                                                     0 if arm else 3, 2)
+    elif target.startswith('windows'):
+        assert data[:2] == b'MZ'
+        off, = struct.unpack_from('<I', data, 60)
+        assert data[off:off+4] == b'PE\0\0'
+        assert struct.unpack_from('<H', data, off+4)[0] == (0xaa64 if arm else 0x8664)
+        assert struct.unpack_from('<H', data, off+24)[0] == 0x20b
     else:
-        entry, phoff = read('QQ', 24)
-        step, count = read('HH', 54)
-        for i in range(count):
-            kind, _, start, va, _, length, size = read('IIQQQQQ', phoff + i*step)
-            if kind == 1:
-                segment(va, size, start, length)
-
-    stop = 0x70000000
-    cpu.mem_map(stop-0x400000, 0x401000)
-    if arm:
-        cpu.reg_write(a64.UC_ARM64_REG_LR, stop)
-        cpu.reg_write(a64.UC_ARM64_REG_SP, stop-64)
-        pc, result = a64.UC_ARM64_REG_PC, a64.UC_ARM64_REG_W0
-    else:
-        cpu.mem_write(stop-72, struct.pack('<Q', stop))
-        cpu.reg_write(x64.UC_X86_REG_RSP, stop-72)
-        pc, result = x64.UC_X86_REG_RIP, x64.UC_X86_REG_EAX
-    try:
-        cpu.emu_start(entry, stop, count=2_000_000)
-    except uc.UcError as exc:
-        raise AssertionError(f'{image} at {cpu.reg_read(pc):#x}: {exc}') from exc
-    assert cpu.reg_read(pc) == stop, f'{image} did not return'
-    assert not cpu.reg_read(result), f'{image} returned {cpu.reg_read(result)}'
+        assert data[:6] == b'\x7fELF\x02\x01'
+        assert struct.unpack_from('<HH', data, 16) == (3, 183 if arm else 62)
+        interp = b'/lib/ld-linux-aarch64.so.1' if arm else b'/lib64/ld-linux-x86-64.so.2'
+        assert interp in data and b'libc.so.6' in data
 
 
 def test_target(target, cases, cross):
@@ -164,10 +132,27 @@ def test_target(target, cases, cross):
              or system == 'linux' and sys.platform.startswith('linux') and host)
     use_emulator = cross and system != 'macos'
     clang = ['clang', '-target', triple]
-    if local or use_emulator:
-        for name in ['clang', 'freestanding'] if use_emulator else ['clang']:
-            run(*clang, '-ffreestanding', '-fno-stack-protector', '-c',
-                FIXTURES/(name+'.c'), '-o', name+'.o')
+    for fixture in (['clang', 'freestanding'] if use_emulator else ['clang']):
+        run(*clang, '-ffreestanding', '-fno-stack-protector', '-c',
+            FIXTURES/(fixture+'.c'), '-o', fixture+'.o')
+    Path('args.c').write_text('#include <stdio.h>\n'
+        'int main(int argc, char **argv) {\n'
+        '    if (argc != 2 || argv[1][0] != 111 || argv[1][1] != 107 || argv[2]) return 1;\n'
+        '#ifdef _WIN32\n'
+        '    char buffer[8];\n'
+        '    if (snprintf(buffer, 8, "%d%d%d%d%d%d", 1,2,3,4,5,6) != 6) return 2;\n'
+        '    if (buffer[0] != 49 || buffer[5] != 54 || buffer[6]) return 3;\n'
+        '#endif\n'
+        '    printf("answer %d\\n", 42); return 0;\n}\n')
+    internal('cm1', '-target', target, '-x', 'args', 'args.c')
+    check_image(target, Path('args'))
+    cm1(target, 'args.c', 'args.o')
+    internal('cm1', '-target', target, '-x', 'from-args', 'args.o')
+    assert Path('from-args').read_bytes() == Path('args').read_bytes(), target
+    if local:
+        assert subprocess.check_output(['./args', 'ok']) == b'answer 42\n'
+    if use_emulator:
+        emulate(Path('args'), arm, check_output=True)
     for name in ['interop', 'semantics', *cases]:
         source = {'interop': FIXTURES/'cm1.c', 'semantics': FIXTURES/'semantics.c'}.get(name, name+'.c')
         output = name+'-'+target+'.o'
@@ -183,19 +168,22 @@ def test_target(target, cases, cross):
                 if extra:
                     assert Path('copy.c').read_bytes() == Path(source).read_bytes()
         inputs = [output] + (['clang.o'] if name == 'interop' else [])
+        image = Path(name+'-'+target+'.exe')
+        internal('cm1', '-target', target, '-x', image, *inputs)
+        check_image(target, image)
+        if name in cases:
+            internal('cp1-compile', '-target', target, '-x', 'from-source', name+'.cp1')
+            assert image.read_bytes() == Path('from-source').read_bytes(), (name, target)
         if local:
+            # This independent control checks that -o still works with Clang.
             run(*clang, *inputs, '-o', 'test')
             run('./test')
+            run('./'+str(image))
         if use_emulator:
-            image = Path(name+'-'+target+'.exe')
-            tool = 'ld.lld' if system == 'linux' else 'lld-link'
-            linker = [os.environ['ZIG'], tool] if 'ZIG' in os.environ else [tool]
-            flags = (['-e', 'main', '-o', image] if system == 'linux' else
-                     ['/entry:main', '/nodefaultlib', '/subsystem:console', '/out:'+str(image)])
-            run(*linker, *flags, *inputs, 'freestanding.o')
+            internal('cm1', '-target', target, '-x', image, *inputs, 'freestanding.o')
             emulate(image, arm)
-    status = 'linked and emulated' if use_emulator else 'linked and ran' if local else 'checked objects'
-    print(f'{target}: {status} ({len(cases)+2} programs)', flush=True)
+    status = 'linked and emulated' if use_emulator else 'linked and ran' if local else 'checked objects and executables'
+    print(f'{target}: {status} ({len(cases)+3} programs)', flush=True)
 
 
 def main():

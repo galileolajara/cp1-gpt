@@ -6,7 +6,7 @@
 objects and executables. For native builds, CP1 passes the generated C
 directly to **CM1** in memory. CM1 compiles a subset of C to native
 objects or to bytecode for its embeddable interpreter. Both tools use
-Clang for the final link when you request an executable.
+CM1's built-in linker to generate executables for macOS, Linux and Windows.
 
 The two work together at compile time. To expand a native `meta` template,
 CP1 translates the generator to C and uses CM1 to run it. The resulting
@@ -40,6 +40,8 @@ one [embeddable library](#embedding).
 * **Native object files.** Generate unoptimized x86-64 and ARM64 code
   directly for macOS, Linux and Windows. Link the result with objects
   produced by Clang for the same target.
+* **Built-in linker.** Use `-x` to build a native executable from C,
+  existing objects or both. Cross-link without installing a target SDK.
 * **Built-in C preprocessor.** Include headers, expand macros and pass
   include paths and definitions with `-I` and `-D`.
 * **C types and expressions.** Use structs, enums, pointers and arrays.
@@ -105,7 +107,7 @@ development.
 
 ## Commands
 
-Run any tool with `-h` or `--help` to see its options and examples.
+Run any tool with no arguments, `-h` or `--help` to see its options and examples.
 
 ```sh
 bin/cp1-compile --help
@@ -151,7 +153,8 @@ The compiler accepts multiple source paths, `-I dir`, `-Dkey=value`,
 `-g deps.d`, `-P`, `-w`, `-d prefix`, `-F comment` and `-G keyword`.
 With `-o` or `-x`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
 definitions and `-I` for headers outside the working directory.
-The dependency file lists the requested outputs and their CP1 sources.
+The dependency file lists the requested outputs, CP1 sources and any
+additional objects passed to the linker.
 `cp1-reuse` takes input/output pairs, runs them in order, continues after
 errors, and returns the failure count capped at 255.
 
@@ -245,40 +248,50 @@ be deleted. If the directory is unwritable, the original error is still reported
 
 ### CM1 native objects
 
-Use `cm1 -x` with one C source or one existing `.o` or `.obj` file.
-For C input, CM1 generates the object. For object input it skips compilation.
-These examples use the C file saved above.
+Use `cm1 -x` with one C source, one or more `.o` or `.obj` files, or both.
+Use `cp1-compile -x` with CP1 sources and optional additional objects.
+All objects must match the selected target. The program must define
+`main` exactly once. These examples use the C file saved above.
 
 ```sh
 bin/cm1 -x build/example build/example.c
 bin/cm1 -c build/example.c -o build/example.o
 bin/cm1 -x build/example build/example.o
+printf 'int twice(int n) { return n * 2; }\n' > build/helper.c
+bin/cm1 -c build/helper.c -o build/helper.o
+bin/cm1 -x build/example build/example.o build/helper.o
+bin/cp1 -x build/example tests/cases/templates.cp1 build/helper.o
 ```
 
-Both tools use `clang` on `PATH` only for the link step. They remove
-temporary objects after linking and replace the executable only after a
-successful link. To link multiple objects or add libraries, use `-o` and
-invoke your linker separately.
-
-Both tools default to the host operating system and CPU. Use `-target`
-to cross-compile. Linking with `-x` also requires a working linker and
-system libraries for the selected target.
+Both tools link in memory without running Clang, an assembler, an external
+linker or a signing tool. A source build writes no temporary object. The
+finished executable replaces the destination atomically after a successful
+link. Both tools default to the host operating system and CPU. Use
+`-target` to cross-compile or cross-link.
 
 ```sh
 bin/cp1-compile -target linux-x64 -o build/methods-linux.o tests/cases/methods.cp1
+bin/cp1-compile -target linux-x64 -x build/methods-linux tests/cases/methods.cp1
 bin/cm1 -target windows-arm64 -c build/example.c -o build/example.obj
+bin/cm1 -target windows-arm64 -x build/example.exe build/example.obj
 ```
 
-| Platform | x86-64 | ARM64 | Object format |
-| --- | --- | --- | --- |
-| macOS | `macos-x64` | `macos-arm64` | Mach-O |
-| Linux | `linux-x64` | `linux-arm64` | ELF64 |
-| Windows | `windows-x64` | `windows-arm64` | COFF |
+| Platform | x86-64 | ARM64 | Object | Executable and runtime |
+| --- | --- | --- | --- | --- |
+| macOS | `macos-x64` | `macos-arm64` | Mach-O | Ad-hoc signed Mach-O using libSystem |
+| Linux | `linux-x64` | `linux-arm64` | ELF64 | Position-independent ELF using glibc and libm |
+| Windows | `windows-x64` | `windows-arm64` | COFF | PE32+ console program using MSVCRT, with UCRT and Kernel32 imports as needed |
 
-The compiler writes relocatable machine code directly. It uses no assembler,
-LLVM backend, optimizer or VM runtime for these objects. Use a linker and
-libraries for the selected target. For Windows, use the Microsoft C ABI.
-Native objects contain no LTO bitcode or source-level debug information.
+Executables load system libraries on the target machine. The linker
+recognizes a [set of runtime symbols](src/native/startup.h) and resolves
+other symbols from the supplied objects. It supports CM1 objects and
+compatible C objects, including the relocation types used by the Clang
+interop tests. Use `-o` and a platform linker for additional libraries,
+archives, thread-local storage or C++ exception handling.
+
+CM1 emits unoptimized machine code directly, using the Microsoft ABI on
+Windows. Native objects contain no LTO bitcode or source-level debug
+information and require no VM runtime.
 
 The same command arguments work with `cm1_compile()`. For C input, use
 `-I` and `-D` to add header directories and macro definitions. The headers in
@@ -436,8 +449,9 @@ CM1 frontend and CLI directly from the project's CP1 sources. The compiler
 passes generated C to CM1 in memory. [Test adapters](src/self/) reset
 parser state and save the caller's globals during nested template expansion.
 CM1 builds the C driver, both languages' scanners and grammar actions, the
-preprocessor and the native backend. The host link reuses the regular
-build's cache, bytecode VM and QuickJS runtime objects.
+preprocessor and the native backend. The host C compiler builds separate
+non-LTO cache, bytecode VM and QuickJS objects under `build/self-runtime/`.
+CM1 links those objects into each test compiler using `-x`.
 
 [The test](tests/cp1_self.py) links and runs two successive host compilers.
 Each generation starts with a fresh `cp1-tmp` cache. The test compares all
@@ -456,8 +470,8 @@ runs the same check with freshly generated sources in `build/`.
 and re2c output for the C subset that CM1 accepts. It reuses the grammar
 actions and scanner tables with [standalone drivers](src/self/). Each
 generation of CM1 compiles the command driver, frontend, preprocessor,
-lexer, parser and native backend. Clang only links the six host objects
-after each of the first two generations.
+lexer, parser and native backend. After each of the first two generations,
+CM1 links the six host objects with `-x` to make the next compiler.
 
 [The test](tests/cm1_self.py) compares corresponding objects byte for byte
 across three generations for x64 and arm64 on macOS, Linux and Windows.
@@ -468,14 +482,19 @@ the optimized tools in `bin/`.
 
 ### Native and integration tests
 
-`make native-test` compares both CP1 object modes byte for byte with
-standalone CM1 on all six targets and runs the host-compatible tests.
-[The native suite](tests/native.py)
-includes calls between CM1 and Clang in both directions. For additional
-Linux and Windows execution tests, run `python3 tests/native.py --emulate`
-with the Python Unicorn package and LLD (`ld.lld` and `lld-link`) available.
-Alternatively set `ZIG` to an absolute Zig executable path for its LLD tools.
-The emulator runs freestanding test images with small C runtime helpers.
+`make native-test` compares objects and executables byte for byte across
+the direct CP1 and standalone CM1 paths on all six targets. It runs the
+host-compatible programs. [The native suite](tests/native.py) also uses
+Clang to build interop fixtures and independently check the generated
+objects. Internal links run with no helper programs on `PATH`.
+
+For Linux and Windows execution checks, install the Python `unicorn`
+package and run `python3 tests/native.py --emulate`. Add
+`--target windows-arm64`, for example, to check one target. The
+[test loader](tests/image_loader.py) maps the actual ELF and PE images,
+applies relocations and binds test implementations of runtime calls.
+Unicorn executes the program from its entry point. These tests leave the
+real OS loaders and system libraries unverified.
 On Apple Silicon, run `--emulate` in a session that permits
 `sysctl -n hw.cachelinesize`. The suite checks this before starting Unicorn
 because its fallback register read can trigger an illegal instruction.

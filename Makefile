@@ -30,7 +30,9 @@ SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
 BOOTSTRAP ?= build/seed
 CM1_SEED ?= bin/cm1
 CM1_SNAPSHOT ?= bootstrap
-CM1_LINKER ?= clang
+# The CP1 self-link uses ordinary runtime objects, never host LTO bitcode.
+SELF_RUNTIME = $(patsubst build/%,build/self-runtime/%,$(filter-out build/runtime.o,$(COMMON)))
+SELF_FLAGS = -O1 $(BASE) -fPIC -fno-jump-tables -fno-asynchronous-unwind-tables
 
 .PHONY: all cp1-meta test native-test cm1-self-test cp1-self-test self-test update-bootstrap check-bootstrap isolated-test
 all: $(TOOLS) bin/cp1
@@ -105,11 +107,17 @@ native-test: all
 # This test consumes an existing seed. Only the ordinary optimized build
 # above owns bin/cm1. Test generations live in a temporary directory.
 cm1-self-test:
-	python3 tests/cm1_self.py --seed "$(CM1_SEED)" --snapshot "$(CM1_SNAPSHOT)" --linker "$(CM1_LINKER)"
-# Run both object bootstraps together. Only the runtime support objects
-# from the optimized build are allowed into the CP1 test links.
-cp1-self-test:
-	python3 tests/cp1_self.py --cm1 "$(CM1_SEED)" --linker "$(CM1_LINKER)" --runtime $(filter-out build/runtime.o,$(COMMON))
+	python3 tests/cm1_self.py --seed "$(CM1_SEED)" --snapshot "$(CM1_SNAPSHOT)"
+build/self-runtime: | build
+	mkdir -p $@
+build/self-runtime/%.o: vendor/quickjs/%.c $(wildcard vendor/quickjs/*.h) build/config | build/self-runtime
+	$(CC) $(SELF_FLAGS) $(JS) -Wno-implicit-const-int-float-conversion -c $< -o $@
+build/self-runtime/js.o: src/js.c cp1.h vendor/quickjs/quickjs.h build/config | build/self-runtime
+	$(CC) $(SELF_FLAGS) $(JS) -c $< -o $@
+build/self-runtime/cache.o build/self-runtime/vm.o: build/self-runtime/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c build/config | build/self-runtime
+	$(CC) $(SELF_FLAGS) $(INC) -c $< -o $@
+cp1-self-test: $(SELF_RUNTIME)
+	python3 tests/cp1_self.py --cm1 "$(CM1_SEED)" --runtime $(SELF_RUNTIME)
 self-test: all
 	cp bin/cp1-compile build/self-seed
 	$(MAKE) -W build/self-seed BOOTSTRAP=build/self-seed test

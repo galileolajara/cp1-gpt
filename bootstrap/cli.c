@@ -9,12 +9,13 @@ bool _Fhelp_requested_2(int _Lcount_0, char** _Largs_1);
 void _Fprint_targets_0();
 int main(int _Lcount_0, char** _Largs_1) {
 if(_Fhelp_requested_2(_Lcount_0, _Largs_1)) {
-printf("Usage: cp1-compile [options] [-c output.c] [-o output.o | -x program] input.cp1 ...\012\012"
+printf("Usage: cp1-compile [options] [-c output.c] [-o output.o | -x program]\012                   input.cp1 ... [objects ...]\012\012"
 "Compile CP1 files together. Use relative input paths such as src/main.cp1.\012"
 "Choose at least one output. The -o and -x options are mutually exclusive.\012\012"
 "  -c FILE          Save generated C, alone or alongside -o or -x.\012"
 "  -o FILE          Write a native object using CM1.\012"
-"  -x FILE          Build an executable using CM1 and link with clang.\012");
+"  -x FILE          Link an executable in memory. Extra .o or .obj inputs\012"
+"                   must match the target.\012");
 _Fprint_targets_0();
 printf("  -I DIR           Search DIR for CP1 sources and, with -o or -x, C headers.\012"
 "  -Dname=value     Define a template value and, with -o or -x, a C macro.\012"
@@ -28,31 +29,36 @@ printf("  -I DIR           Search DIR for CP1 sources and, with -o or -x, C head
 "Examples\012"
 "  cp1-compile -x main main.cp1\012"
 "  cp1-compile -x main -c main.c main.cp1\012"
+"  cp1-compile -x main main.cp1 helper.o\012"
 "  cp1-compile -c main.c main.cp1\012"
 "  cp1-compile -o main.o -c main.c main.cp1\012"
 "  cp1-compile -target linux-x64 -o main.o main.cp1\012");
-int32_t ret_27_7 = 0;
-return ret_27_7;
+int32_t ret_29_7 = 0;
+return ret_29_7;
 }
-int ret_29_4 = cp1_compile(NULL, _Lcount_0 - 1, &_Largs_1[1]);
-return ret_29_4;
+int ret_31_4 = cp1_compile(NULL, _Lcount_0 - 1, &_Largs_1[1]);
+return ret_31_4;
 }
 bool _Fhelp_requested_2(int _Lcount_0, char** _Largs_1) {
+if(_Lcount_0 <= 1) {
+bool ret_6_20 = true;
+return ret_6_20;
+}
 int32_t _Li_2;
 _Li_2 = ((int32_t)(1));
 while(_Li_2 < _Lcount_0) {
 char* _Larg_3;
 _Larg_3 = ((char*)(_Largs_1[_Li_2]));
 if(((strcmp(_Larg_3, "-h") == 0) || (strcmp(_Larg_3, "--help") == 0))) {
-bool ret_9_10 = true;
-return ret_9_10;
+bool ret_10_10 = true;
+return ret_10_10;
 }
 continue_0:;
 _Li_2++;
 }
 break_0:;
-bool ret_12_4 = false;
-return ret_12_4;
+bool ret_13_4 = false;
+return ret_13_4;
 }
 void _Fprint_targets_0() {
 printf("  -target OS-ARCH  Set the target for -o or -x. Defaults to the host OS and CPU.\012"

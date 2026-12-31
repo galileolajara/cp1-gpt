@@ -2,12 +2,13 @@ require "src/cli-help.cp1"
 
 main(count'cint, args'char[][])'cint {
    if help-requested(count, args) {
-      'libc.printf("Usage: cp1-compile [options] [-c output.c] [-o output.o | -x program] input.cp1 ...\n\n"
+      'libc.printf("Usage: cp1-compile [options] [-c output.c] [-o output.o | -x program]\n                   input.cp1 ... [objects ...]\n\n"
                    "Compile CP1 files together. Use relative input paths such as src/main.cp1.\n"
                    "Choose at least one output. The -o and -x options are mutually exclusive.\n\n"
                    "  -c FILE          Save generated C, alone or alongside -o or -x.\n"
                    "  -o FILE          Write a native object using CM1.\n"
-                   "  -x FILE          Build an executable using CM1 and link with clang.\n")
+                   "  -x FILE          Link an executable in memory. Extra .o or .obj inputs\n"
+                   "                   must match the target.\n")
       print-targets()
       'libc.printf("  -I DIR           Search DIR for CP1 sources and, with -o or -x, C headers.\n"
                    "  -Dname=value     Define a template value and, with -o or -x, a C macro.\n"
@@ -21,6 +22,7 @@ main(count'cint, args'char[][])'cint {
                    "Examples\n"
                    "  cp1-compile -x main main.cp1\n"
                    "  cp1-compile -x main -c main.c main.cp1\n"
+                   "  cp1-compile -x main main.cp1 helper.o\n"
                    "  cp1-compile -c main.c main.cp1\n"
                    "  cp1-compile -o main.o -c main.c main.cp1\n"
                    "  cp1-compile -target linux-x64 -o main.o main.cp1\n")

@@ -223,7 +223,7 @@ int main(void) {
     def test_cli_and_file_errors(self):
         cm1 = ('twice.c', 'twice.cfg', 'out.c', 'out.cm1')
         for tool, args, reason in (
-            ('cp1-compile', [], 'Usage:'),
+            ('cp1-compile', ['integers.cp1'], 'Usage:'),
             ('cp1-compile', ['x'*256], 'Input path exceeds'),
             ('cp1-compile', ['-D'+'x'*256], 'Definition exceeds'),
             ('cp1-compile', ['-d'+'x'*256], 'Debug prefix exceeds'),
@@ -231,11 +231,11 @@ int main(void) {
             ('cp1-compile', ['-c', 'absent/file.c', 'integers.cp1'], 'Cannot create output file'),
             ('cp1-compile', ['-c', 'subdir', 'integers.cp1'], 'Cannot publish output file'),
             ('cp1-compile', ['-c', 'x'*4090, 'integers.cp1'], 'Output path is too long'),
-            ('cp1-parse', [], 'Usage:'),
+            ('cp1-parse', ['integers.cp1'], 'Usage:'),
             ('cp1-parse', ['integers.cp1', 'bad.out'], 'Output must end'),
             ('cp1-parse', ['integers.cp1', ''], 'missing or empty'),
             ('cp1-parse', ['x'*4096, 'out.cp1-b'], '4095-byte limit'),
-            ('cm1', [], 'Usage:'),
+            ('cm1', ['twice.c'], 'Usage:'),
             ('cm1', [*cm1[:3], 'out.c'], 'two distinct'),
             ('cm1', [*cm1, '-Q'], 'Expected -I or -D'),
             ('cm1', [*cm1, '-D123'], 'Invalid -D macro name'),
@@ -249,7 +249,7 @@ int main(void) {
             (self.work/'twice.cfg').write_text('CM1\n' + text + '\n')
             log = self.invoke(self.bin/'cm1', *cm1, status=1)
             self.assertIn(reason, log)
-        log = self.invoke(self.bin/'cp1-reuse', status=2)
+        log = self.invoke(self.bin/'cp1-reuse', 'integers.cp1', status=2)
         self.assertIn('Usage:', log)
         with (self.work/'oversize.cp1').open('wb') as source:
             source.truncate(16 * 1024 * 1024 + 1)

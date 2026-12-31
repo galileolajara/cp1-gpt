@@ -10,7 +10,7 @@ import re
 # from bridge.h. QuickJS and gp_backend have explicit status checks
 # in the host so their callers can restore directories and compiler frames.
 FOREIGN_VOID = {
-    'gp_fail', 'gp_reject', 'gp_parser', 'gp_expand_native', 'gp_native_build',
+    'gp_fail', 'gp_reject', 'gp_parser', 'gp_expand_native', 'gp_native_build', 'gp_native_link',
     'cp1_meta_run', 'cp1Parse', 'cm1Parse',
 }
 FOREIGN_VALUE = {

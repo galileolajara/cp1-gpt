@@ -13,8 +13,7 @@ UNITS = ('driver', 'frontend', 'preprocess', 'lexer', 'parser', 'backend')
 
 
 def invoke(compiler, *args, error=None, cwd=ROOT):
-    # Only the test runner can invoke the linker. The tested compilers must
-    # work without executables on PATH, even when compiling their own sources.
+    # Compilation and linking must both work with no executables on PATH.
     result = subprocess.run([compiler, *args], cwd=cwd, timeout=60,
                             env=dict(os.environ, PATH='/no-compiler-helpers'),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -73,7 +72,7 @@ def check_outputs(compiler, sources, dest, previous):
                 raise AssertionError(f'Rewrote unchanged output: {path}')
 
 
-def generations(work, seed, snapshot, linker):
+def generations(work, seed, snapshot):
     """Yield the compiler that just built each set of objects for further tests."""
     compiler = seed.resolve(strict=True)
     sources = work/'sources'
@@ -96,8 +95,8 @@ def generations(work, seed, snapshot, linker):
         if stage < 3:
             # No library or prebuilt objects from the seed are linked.
             objects = [dest/f'{host_target()}-{name}.o' for name in UNITS]
+            invoke(compiler, '-x', dest/'cm1', *objects)
             compiler = dest/'cm1'
-            subprocess.run([linker, *objects, '-o', compiler], check=True, timeout=60)
         previous = dest
     print('Identical CM1 objects in all three generations for '+', '.join(TARGETS))
 
@@ -106,11 +105,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--seed', type=Path, default=ROOT/'bin/cm1')
     parser.add_argument('--snapshot', type=Path, default=ROOT/'bootstrap')
-    parser.add_argument('--linker', default='clang')
     args = parser.parse_args()
     (ROOT/'build').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cm1-self-', dir=ROOT/'build') as work:
-        for _ in generations(Path(work), args.seed, args.snapshot, args.linker):
+        for _ in generations(Path(work), args.seed, args.snapshot):
             pass
 
 

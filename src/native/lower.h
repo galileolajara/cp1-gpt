@@ -293,7 +293,7 @@ static void lower_function(Function *fn, Symbol *s) {
     if (platform == WINDOWS) windows_unwind(s,frame.frame,prolog_bytes);
 }
 
-static Buffer lower_program(void) {
+static void lower_program(void) {
     memset(sections,0,sizeof(sections));
     scratch = NULL;
     local_offsets = NULL;
@@ -327,7 +327,4 @@ static Buffer lower_program(void) {
     for (unsigned i = 0; i < function_count; i++) {
         if (functions[i]._Mcode) lower_function(&functions[i],symbols + i);
     }
-    if (platform == DARWIN) return write_macho();
-    if (platform == WINDOWS) return write_coff();
-    return write_elf();
 }

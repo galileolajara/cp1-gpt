@@ -43,7 +43,8 @@ static void fixed_name(Buffer *b, const char *s, unsigned width) {
 
 enum { UNDEF, TEXT, DATA, BSS, PDATA, XDATA };
 #define SECTION_COUNT 6
-enum Fixup { CALL, ADDRESS, PAGE, LOW12, GOT, GOT_PAGE, GOT_LOAD, RVA };
+enum Fixup { CALL, ADDRESS, PAGE, LOW12, GOT, GOT_PAGE, GOT_LOAD, RVA,
+             PTR64, LOAD0, LOAD1, LOAD2, LOAD3, LOAD4, REL32 };
 typedef struct {
     const char *name;
     unsigned section, value, size, index;

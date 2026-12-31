@@ -74,13 +74,13 @@ class Programs(DiagnosticCases, unittest.TestCase):
             with self.subTest(tool=tool, alias=alias):
                 path = self.work/alias
                 path.symlink_to(BIN/tool)
-                log = self.invoke(path, status=1)
-                self.assertIn('Usage: ' + tool + ' ', log)
+                log = self.invoke(path)
+                self.assertTrue(log.startswith('Usage: ' + tool + ' '))
 
     def test_command_help(self):
         tools = {
-            'cm1': ('-target', '-c', '-o', '-x', 'clang', 'input.o', '-I', '-D', 'config.cfg', 'output.cm1'),
-            'cp1-compile': ('-target', '-c', '-o', '-x', 'clang', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
+            'cm1': ('-target', '-c', '-o', '-x', 'executable', '.obj', '-I', '-D', 'config.cfg', 'output.cm1'),
+            'cp1-compile': ('-target', '-c', '-o', '-x', 'executable', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
             'cp1-parse': ('.cp1-b', '.cp1-h'),
             'cp1-reuse': ('output.c', '255'),
             'cp1-meta': ('output-prefix', 'stdout', 'generated.cp1'),
@@ -91,6 +91,11 @@ class Programs(DiagnosticCases, unittest.TestCase):
                                         capture_output=True, text=True, check=True)
                 self.assertEqual(result.stderr, '')
                 self.assertEqual(self.invoke(BIN/tool, '-h'), result.stdout)
+                for command in ([tool, 'cp1'] if tool == 'cp1-compile' else [tool]):
+                    bare = subprocess.run([BIN/command], cwd=self.work, timeout=5,
+                                          capture_output=True, text=True, check=True)
+                    self.assertEqual(bare.stderr, '')
+                    self.assertEqual(bare.stdout, result.stdout)
                 self.assertTrue(result.stdout.startswith(f'Usage: {tool} '))
                 for detail in ('-h', '--help', 'Example', *details):
                     self.assertIn(detail, result.stdout)
@@ -429,7 +434,7 @@ chmod +x "$target"
         (self.work/'subdir/value.h').write_text('#define ANSWER VALUE\n')
         (self.work/'app.c').write_text('#include "value.h"\nint main(void) { return ANSWER; }\n')
         flags = ('-Isubdir', '-DVALUE=42')
-        self.invoke(BIN/'cm1', '-x', 'subdir/my app', 'app.c', *flags, helpers=True)
+        self.invoke(BIN/'cm1', '-x', 'subdir/my app', 'app.c', *flags)
         self.invoke('./subdir/my app', status=42)
         self.assertFalse(list(self.work.rglob('*.o')))
 
@@ -437,18 +442,18 @@ chmod +x "$target"
         self.invoke(BIN/'cm1', '-c', 'app.c', '-o', '@my app.o', *flags)
         obj = self.work/'@my app.o'
         original = obj.read_bytes()
-        self.invoke(BIN/'cm1', '-x', 'program', obj.name, helpers=True)
+        self.invoke(BIN/'cm1', '-x', 'program', obj.name)
         self.invoke('./program', status=42)
         self.assertEqual(obj.read_bytes(), original)
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
     def test_cp1_executables(self):
-        self.invoke(BIN/'cp1', '-x', 'program', 'methods.cp1', helpers=True)
+        self.invoke(BIN/'cp1', '-x', 'program', 'methods.cp1')
         self.invoke('./program')
         self.assertFalse((self.work/'methods.c').exists())
         self.assertFalse(list(self.work.rglob('*.o')))
         self.invoke(BIN/'cp1-compile', '-x', 'program', '-c', 'methods.c',
-                    '-g', 'methods.d', 'methods.cp1', helpers=True)
+                    '-g', 'methods.d', 'methods.cp1')
         self.invoke('./program')
         self.assertEqual((self.work/'methods.d').read_text(), 'program methods.c: methods.cp1\n')
         self.invoke(BIN/'cp1-compile', '-c', 'reference.c', 'methods.cp1')
@@ -465,7 +470,7 @@ chmod +x "$target"
                     (['-x', 'program', '-x', 'other'], 'Repeated option'),
                     (['-x'], 'Missing value'),
                     (['-x', source], 'Input and output paths must differ'),
-                    (['-x', 'program'], 'Cannot start clang')]:
+                    (['-x', 'program', '-target', 'invalid-x64'], 'Unknown target OS')]:
                 with self.subTest(tool=tool, flags=flags):
                     log = self.invoke(BIN/tool, source, *flags, status=1)
                     self.assertIn(reason, log)
@@ -473,14 +478,54 @@ chmod +x "$target"
             log = self.invoke(BIN/'cp1-compile', '-x', 'program', flag, 'program',
                               'methods.cp1', status=1)
             self.assertIn('distinct output path', log)
-        # The object compiles but has no main. A real link failure must
-        # preserve the last working executable and clean up the private files.
-        log = self.invoke(BIN/'cm1', '-x', 'program', 'twice.c', status=1, helpers=True)
-        self.assertIn('Linking with clang failed', log)
+        # The object compiles but has no main. Preserve the last good executable.
+        log = self.invoke(BIN/'cm1', '-x', 'program', 'twice.c', status=1)
+        self.assertIn("Missing entry point", log)
         self.assertNotIn('previous', log)
         self.assertEqual(program.read_bytes(), b'previous')
         self.assertFalse((self.work/'app.o').exists())
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_link_objects(self):
+        (self.work/'app.c').write_text('extern int twice(int);\n'
+                                        'int main(void) { return twice(21); }\n')
+        (self.work/'app.cp1').write_text("twice(n'cint)'cint @real-name(twice)\n"
+                                          "main()'cint { return twice(21) }\n")
+        self.invoke(BIN/'cm1', '-c', 'twice.c', '-o', 'twice.obj')
+        self.invoke(BIN/'cm1', '-c', 'app.c', '-o', 'app.o')
+        self.invoke(BIN/'cm1', 'app.o', 'twice.obj', '-x', 'program')
+        self.invoke('./program', status=42)
+        linked = (self.work/'program').read_bytes()
+        self.invoke(BIN/'cm1', '-x', 'program', 'app.c', 'twice.obj')
+        self.assertEqual((self.work/'program').read_bytes(), linked)
+        self.invoke(BIN/'cp1-compile', '-x', 'program', 'app.cp1', 'twice.obj', '-g', 'app.d')
+        self.invoke('./program', status=42)
+        self.assertEqual((self.work/'app.d').read_text(), 'program: twice.obj app.cp1\n')
+        previous = (self.work/'program').read_bytes()
+        for inputs, message in [
+                (['app.o'], 'Undefined symbol'),
+                (['app.o', 'twice.obj', 'twice.obj'], 'Duplicate symbol'),
+                (['missing.o'], 'Cannot open input object')]:
+            log = self.invoke(BIN/'cm1', '-x', 'program', *inputs, status=1)
+            self.assertIn(message, log)
+            self.assertEqual((self.work/'program').read_bytes(), previous)
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_invalid_objects(self):
+        program = self.work/'program'
+        program.write_bytes(b'previous')
+        for system in ('linux', 'macos', 'windows'):
+            with self.subTest(system=system):
+                target = system+'-x64'
+                self.invoke(BIN/'cm1', '-target', target, '-c', 'twice.c', '-o', 'input.o')
+                path = self.work/'input.o'
+                log = self.invoke(BIN/'cm1', '-target', system+'-arm64', '-x', 'program',
+                                  path.name, status=1)
+                self.assertIn('object for this target', log)
+                path.write_bytes(path.read_bytes()[:12])
+                log = self.invoke(BIN/'cm1', '-target', target, '-x', 'program', path.name, status=1)
+                self.assertIn('Truncated object', log)
+                self.assertEqual(program.read_bytes(), b'previous')
 
     def test_cm1(self):
         (self.work/'include').mkdir()
@@ -927,7 +972,7 @@ main() {
 
     def test_standalone_meta(self):
         runner = BIN/'cp1-meta'
-        self.assertIn('Usage: cp1-meta', self.invoke(runner, status=1))
+        self.assertIn('Usage: cp1-meta', self.invoke(runner, 'a', 'b', 'c', status=1))
         source = (FIXTURES/'generator.cp1').read_text()
         (self.work/'generator.cp1').write_text(source)
         expected = "main()'cint { return 42 - 42 }\n"

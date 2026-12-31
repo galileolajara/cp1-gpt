@@ -10,6 +10,10 @@ extern struct Triple get_triple(struct Triple);
 struct Tail edit_tail(struct Tail t) { t.data[0]++; return t; }
 struct Triple edit_triple(struct Triple t) { t.x += 3.0f; return t; }
 extern int counter, check(void), recursive(int);
+// These initializers force the loader to rebase both a data pointer and a
+// function pointer into a different object when the image moves in memory.
+int *counter_ptr = &counter;
+int (*factorial)(int) = recursive;
 extern struct Pair transform_pair(struct Pair);
 extern struct Mixed transform_mixed(struct Mixed);
 extern struct Big transformed(struct Big);
@@ -32,8 +36,14 @@ struct Pair shift(struct Pair p,float dx) { p.x += dx; return p; }
 struct Mixed mix(struct Mixed p) { p.y += 2; return p; }
 struct Big rotate(struct Big b) { return (struct Big){b.z,b.x,b.y}; }
 int main(void) {
+    // Exercise the Windows stack probe across several guard pages.
+    volatile char scratch[16384];
+    scratch[0] = 7;
+    scratch[16383] = 9;
+    if (scratch[0] + scratch[16383] != 16) return 18;
     int rc = check();
     if (rc) return rc;
+    if (*counter_ptr != 42 || factorial(5) != 120) return 19;
     if (hidden(counter) != 43 || recursive(4) != 24) return 10;
     if (scale(2.5f,4.0) != 10.0) return 11;
     if (sum10(1,2,3,4,5,6,7,8,9,10) != 55) return 12;

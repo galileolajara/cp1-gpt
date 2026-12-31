@@ -3,6 +3,7 @@ require "LibC/string.cp1"
 
 // Check before starting any job, including the first pair in cp1-reuse.
 help-requested(count'cint, args'char[][])'bool {
+   if count <= 1 { return true }
    loop i' = 1; i < count; i++ {
       arg' = args[i]
       if ('libc.strcmp(arg, "-h") == 0) || ('libc.strcmp(arg, "--help") == 0) {

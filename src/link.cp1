@@ -1,129 +1,21 @@
 require "LibC/string.cp1"
-require "Posix/unistd.cp1"
 'c = 'libc
-'x = 'posix
 using 'engine {
-   include [
-#include <spawn.h>
-#include <sys/wait.h>
-extern char **environ;
-] {
-      environment'char[][] @no-decl(environ)
-      spawn(pid'cint[], file'char[], actions'ref, attributes'ref, args'char[][],
-            env'char[][])'cint @no-decl(posix_spawnp)
-      wait(pid'cint, status'cint[], options'cint)'cint @no-decl(waitpid)
+   // For object-only links the source is null. A CP1 source group supplies
+   // generated C in memory, while a CM1 source supplies its original path.
+   native-link(source'char[], target'char[], data'ref, len'usz, inc'char[][],
+      include-path-count'u8, defs'char[][], define-count'u16, objects'char[][],
+      object-count'u16) @real-name(gp_native_link)
+   is-object(path'char[])'bool {
+      suffix' = 'c.strrchr(path, ''.)
+      return same-path(suffix, ".o") || same-path(suffix, ".obj")
    }
-   include <errno.h> {
-      interrupted()'cint @decl("# EINTR")
+   link-program(source'char[], target'char[], data'ref, len'usz, defs'char[][],
+                define-count'u16, objects'char[][], object-count'u16) {
+      native-link(source, target, data, len, .includes, .include-path-count,
+                  defs, define-count, objects, object-count)
    }
-   include <stdlib.h> {
-      temp-dir(path'char[])'char[] @no-decl(mkdtemp)
-   }
-   include <unistd.h> {
-      remove-dir(path'char[])'cint @no-decl(rmdir)
-   }
-
-   // Match the targets used for the Clang interoperability tests. With no
-   // explicit target, both CM1 and the linker driver default to the host.
-   linker-target(target'char[])'char[] {
-      if target == null { return null }
-      if 'c.strcmp(target, "macos-arm64") == 0 { return "arm64-apple-macos11" }
-      if 'c.strcmp(target, "macos-x64") == 0 { return "x86_64-apple-macos11" }
-      if 'c.strcmp(target, "linux-arm64") == 0 { return "aarch64-linux-gnu" }
-      if 'c.strcmp(target, "linux-x64") == 0 { return "x86_64-linux-gnu" }
-      if 'c.strcmp(target, "windows-arm64") == 0 { return "aarch64-pc-windows-msvc" }
-      if 'c.strcmp(target, "windows-x64") == 0 { return "x86_64-pc-windows-msvc" }
-      option-error(target, "Unknown link target")
-      return null
-   }
-
-   // Keep the paths in separate arguments. Clang only sees an object, and
-   // its linker diagnostics go directly to the caller's stderr.
-   run-linker(triple'char[], input'char[], output'char[], code'cint&)'char[] {
-      args'char[7][]
-      count' = 0
-      args[count++] = "clang"
-      if triple != null {
-         args[count++] = "-target"
-         args[count++] = triple
-      }
-      args[count++] = input
-      args[count++] = "-o"
-      args[count++] = output
-      args[count] = null
-      pid'cint
-      code = spawn(&pid, args[0], null, null, args, .environment)
-      if code != 0 { return "Cannot start clang for linking" }
-      status'cint
-      loop wait(pid, &status, 0) < 0 {
-         if error-code() == interrupted() { continue }
-         code = error-code()
-         return "Cannot wait for clang"
-      }
-      if status != 0 { return "Linking with clang failed" }
-      return null
-   }
-
-   // Keep relative paths beginning with @ or - out of the driver's option
-   // and response-file handling.
-   path-prefix(path'char[])'char[] {
-      if path[0] == ''/ { return "" }
-      return "./"
-   }
-   write-link-input(path'char[], code'cint&)'char[] {
-      fd' = 'x.open(path, #wronly | #create, 0o600)
-      if fd == #nil {
-         code = error-code()
-         return "Cannot create temporary object"
-      }
-      ok' = write-all(fd, .cm1-output.data, .cm1-output.len)
-      if !ok { code = error-code() }
-      if fd.close() != 0 {
-         code = error-code()
-         return "Cannot close temporary object"
-      }
-      if !ok { return "Cannot write temporary object" }
-      return null
-   }
-
-   // A supplied object belongs to the caller. For source input, materialize
-   // just CM1's object in the private directory and remove it after linking.
-   link-program(path'char[], target'char[], object'char[]) {
-      triple' = linker-target(target)
-      dir'char[#path-limit]
-      input'char[#path-limit]
-      output'char[#path-limit]
-      // A linker diagnostic has no source excerpt. The previous executable
-      // may still be at this path and must never be read as text.
-      format(output, #path-limit, "<link %s>", path)
-      location(output, 1, 1)
-      n' = format(dir, #path-limit, "%s%s.tmp.XXXXXX", path-prefix(path), path)
-      if (n < 0) || ((n + 16) >= #path-limit) { fail("Output path is too long for linking") }
-      if object != null {
-         n = format(input, #path-limit, "%s%s", path-prefix(object), object)
-         if (n < 0) || (n >= #path-limit) { fail("Object path is too long for linking") }
-      }
-      if temp-dir(dir) == null { io-error("Cannot create link directory", error-code()) }
-      format(output, #path-limit, "%s/program.exe", dir)
-      // Report failures only after cleanup. A checked return from fail()
-      // inside this region would otherwise leave partial files behind.
-      problem'char[] = null
-      code'cint = 0
-      if object == null {
-         format(input, #path-limit, "%s/input.o", dir)
-         problem = write-link-input(input, code)
-      }
-      if problem == null { problem = run-linker(triple, input, output, code) }
-      if object == null { 'x.unlink(input) }
-      if (problem == null) && ('c.rename(output, path) != 0) {
-         problem = "Cannot publish executable"
-         code = error-code()
-      }
-      if problem != null { 'x.unlink(output) }
-      remove-dir(dir)
-      if problem != null {
-         if code != 0 { io-error(problem, code) }
-         fail(problem)
-      }
+   save-program(path'char[]) {
+      publish(path, .cm1-output.data, .cm1-output.len, null, 0, false, true)
    }
 }

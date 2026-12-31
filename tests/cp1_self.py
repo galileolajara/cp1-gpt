@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -134,7 +133,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--seed', type=Path, default=ROOT/'bin/cp1-compile')
     parser.add_argument('--cm1', type=Path, default=ROOT/'bin/cm1')
-    parser.add_argument('--linker', default='clang')
     parser.add_argument('--runtime', nargs='+', type=Path, required=True)
     args = parser.parse_args()
     snapshot = ROOT/'build'
@@ -146,7 +144,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='cp1-self-', dir=snapshot) as work:
         headers = Path(work)/'cp1'
         prepare_headers(snapshot, headers)
-        for stage, cm1, dest, previous in generations(Path(work), args.cm1, snapshot, args.linker):
+        for stage, cm1, dest, previous in generations(Path(work), args.cm1, snapshot):
             objects = build(cp1, cm1, snapshot, headers, dest, previous)
             count = check_programs(cp1, dest, previous)
             total = (len(objects) - len(SHARED)) * len(TARGETS)
@@ -154,8 +152,7 @@ def main():
                   flush=True)
             if stage < 3:
                 cp1 = dest/'cp1-compile'
-                subprocess.run([args.linker, *objects, *runtime, '-pthread', '-lm', '-o', cp1],
-                               check=True, timeout=120)
+                invoke(cm1, '-x', cp1, *objects, *runtime)
         print('Identical CP1 objects in all three generations for '+', '.join(TARGETS))
 
 

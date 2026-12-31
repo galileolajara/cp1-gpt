@@ -5,7 +5,7 @@ using 'engine {
       include-path-count'u8, defs'char[][], define-count'u8) @real-name(gp_cm1_build)
    native-build(source'char[], target'char[], data'ref, len'usz, inc'char[][],
       include-path-count'u8, defs'char[][], define-count'u16) @real-name(gp_native_build)
-   // CM1 returns either the C binding or a native object in this span.
+   // CM1 returns the C binding, native object or executable in this span.
    cm1-output'span.
    bytecode'span.
    strings'span.
@@ -72,13 +72,17 @@ using 'engine {
    cm1-command(n'cint, args'char[][]) @process @real-name(gp_cm1_command) {
       .include-path-count = 0
       native' = (&&, n > 0, args[0][0] == ''-) || (&&, n > 1, args[1][0] == ''-)
+      // Multiple object inputs can precede the -x option.
+      if (&&, !native, n > 1, is-object(args[0]) || is-object(args[1])) { native = true }
       source'char[] = null
+      objects'char[][] = reserve(n * 'ref['usz])
+      object-count' = 'u16(0)
       object'char[] = null
       executable'char[] = null
       target'char[] = null
       first' = 0
       if !native {
-         if n < 4 { fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program input.c|input.o\n    or cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
+         if n < 4 { fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program [input.c] [objects ...]\n    or cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
          if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
          first = 4
       }
@@ -88,7 +92,11 @@ using 'engine {
          arg' = args[i++]
          if native {
             if arg[0] != ''- {
-               if source != null { fail("Expected a single input file") }
+               if is-object(arg) {
+                  objects[object-count++] = arg
+                  continue
+               }
+               if source != null { fail("Expected at most one C source") }
                source = arg
                continue
             }
@@ -120,21 +128,24 @@ using 'engine {
       add-include(directory(true))
       if native {
          destination' = native-destination(object, executable)
-         if (source == null) || (destination == null) {
-            fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program input.c|input.o [-I dir] [-Dname=value]")
+         if (destination == null) || (&&, source == null, object-count == 0) {
+            fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program [input.c] [objects ...]")
          }
          if same-path(source, destination) { fail("Input and output paths must differ") }
          if executable != null {
-            suffix' = 'c.strrchr(source, ''.)
-            if same-path(suffix, ".o") || same-path(suffix, ".obj") {
-               link-program(executable, target, source)
-               return
+            loop i' = 0; object-count; i++ {
+               if same-path(objects[i], executable) { fail("Input and output paths must differ") }
             }
-            if !same-path(suffix, ".c") { fail("-x expects a .c, .o or .obj input file") }
+            if (source != null) && !same-path('c.strrchr(source, ''.), ".c") {
+               fail("-x expects .c, .o or .obj inputs")
+            }
+            link-program(source, target, null, 0, defs, dc, objects, object-count)
+            save-program(executable)
+         } else {
+            if object-count != 0 { fail("Object inputs require -x") }
+            native-build(source, target, null, 0, .includes, .include-path-count, defs, dc)
+            save(object, .cm1-output.data, .cm1-output.len)
          }
-         native-build(source, target, null, 0, .includes, .include-path-count, defs, dc)
-         if executable != null { link-program(executable, target, null)
-         } else { save(object, .cm1-output.data, .cm1-output.len) }
          return
       }
       names'char[][] = reserve(8192 * 'ref['usz])
@@ -143,7 +154,7 @@ using 'engine {
       location(args[0], 1, 1)
       cm1-build(args[0], mode, names, count, .includes, .include-path-count, defs, dc)
       save(args[2], .cm1-output.data, .cm1-output.len)
-      publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len, true)
+      publish(args[3], .bytecode.data, .bytecode.len, .strings.data, .strings.len, true, false)
    }
 
    // Only CP1 compilation and standalone metaprograms can nest jobs.
@@ -209,6 +220,23 @@ using 'engine {
          }
       }
       destination' = native-destination(object, executable)
+      // Compact CP1 paths in place. Keep additional objects out of the parser.
+      objects'char[][] = null
+      object-count' = 'u16(0)
+      if executable != null {
+         objects = reserve(count * 'ref['usz])
+         total' = count
+         count = 0
+         loop i' = 0; total; i++ {
+            path' = paths[i]
+            if is-object(path) {
+               if (||, same-path(path, destination), same-path(path, c-output), same-path(path, deps)) {
+                  fail("Input and output paths must differ")
+               }
+               objects[object-count++] = path
+            } else { paths[count++] = path }
+         }
+      }
       if (count == 0) || (&&, c-output == null, destination == null) {
          fail("Usage: cp1-compile [-c output.c] [-o output.o | -x program] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P]")
       }
@@ -232,6 +260,9 @@ using 'engine {
          } else { .deps-len = format(.deps, .deps-cap, "%s %s:", destination, c-output) }
       }
       mark' = .used
+      if deps != null {
+         loop i' = 0; object-count; i++ { dependency(objects[i]) }
+      }
       if !compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false) { return }
       out' = .jobs[0].generated
       if destination != null {
@@ -239,10 +270,14 @@ using 'engine {
          // into CM1. The optional C destination is never opened for reading.
          out.data = keep(mark, out.data, out.len)
          .includes[.include-path-count - 1] = directory(true)
-         native-build("<generated C>", target, out.data, out.len, .includes, .include-path-count, defs, dc)
-         if executable != null { link-program(executable, target, null) }
+         if executable != null {
+            link-program("<generated C>", target, out.data, out.len, defs, dc, objects, object-count)
+         } else {
+            native-build("<generated C>", target, out.data, out.len, .includes, .include-path-count, defs, dc)
+         }
       }
-      if c-output != null { publish(c-output, out.data, out.len, null, 0, destination == null) }
+      if c-output != null { publish(c-output, out.data, out.len, null, 0, destination == null, false) }
+      if executable != null { save-program(executable) }
       if object != null { save(object, .cm1-output.data, .cm1-output.len) }
       if deps != null {
          .deps[.deps-len++] = ''\n
