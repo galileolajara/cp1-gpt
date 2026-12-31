@@ -24,10 +24,17 @@ int gp_finish_run(int status) { return status; }
 static int (*run_main)(int, char **, char **);
 extern char **environ;
 
-static void *host_import(const char *name) {
+static void *host_import(const char *name, unsigned ordinal) {
     // dyld's C interface takes names without the Mach-O leading underscore.
     if (platform == DARWIN && *name == '_') name++;
-    void *address = dlsym(RTLD_DEFAULT, name);
+    void *handle = RTLD_DEFAULT;
+    if (ordinal >= 2) {
+        SharedLibrary *lib = &libraries[ordinal-2];
+        if (!lib->handle) lib->handle = dlopen(lib->path, RTLD_NOW | RTLD_LOCAL);
+        if (!lib->handle) native_error(dlerror());
+        handle = lib->handle;
+    }
+    void *address = dlsym(handle, name);
 #ifdef __linux__
     // A host linker using --as-needed may have omitted libm from CM1.
     if (!address) {
@@ -66,7 +73,7 @@ static MappedProgram map_program(unsigned entry, bool saved) {
     // owns a separate copy and must contain no host process addresses.
     for (unsigned i = 0; i < name_count(); i++) {
         LinkSymbol *s = link_name(i);
-        if (s->library) put64(writable, s->slot, (uintptr_t)host_import(s->name));
+        if (s->library) put64(writable, s->slot, (uintptr_t)host_import(s->name,s->library));
     }
     uint8_t *base = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (base == MAP_FAILED) native_error("Cannot allocate memory for execution");

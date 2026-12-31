@@ -32,7 +32,7 @@ void* _Tcm1_Fcfg_mem_1(uint32_t size) {
 char output_mem[OUTPUT_LIMIT];
 
 #define PP_MACRO_STORAGE_LIMIT (INPUT_LIMIT / 8u)
-#define PP_MACRO_LIMIT 8192u
+#define PP_MACRO_LIMIT 32768u
 #define PP_EXPANSION_LIMIT 64u
 #define PP_MACRO_ARGUMENT_LIMIT 128u
 #define PP_INCLUDE_DEPTH_LIMIT 64u
@@ -1176,6 +1176,7 @@ static bool pp_process_include(
    size_t parent = pp_search_index;
    pp_search_index = found;
 #ifdef CM1_SYSTEM_HEADERS
+   track_header(resolved_path);
    bool previous = sdk_inside;
    size_t start = pp_output_pos;
    if (sdk_active && found > sdk_first &&
@@ -1804,6 +1805,18 @@ size_t preprocess(
 #ifdef CM1_SYSTEM_HEADERS
    if (!pp_failed) sdk_begin();
    if (sdk_active) sdk_reset();
+   dep_used = 0;
+   if (dep_path) {
+      track_header(dep_target);
+      dep_text[dep_used++] = ':';
+      track_header(input_path);
+   }
+   for (unsigned i = 0; i < forced_count && !pp_failed; ++i) {
+      char text[PP_PATH_LIMIT];
+      int n = snprintf(text, sizeof text, "\"%s\"", forced_headers[i]);
+      if (n < 0 || n >= (int)sizeof text) pp_fail("Forced header path too long");
+      else pp_process_include(false, text, n, "", 1, 0);
+   }
 #endif
    if (!pp_failed) {
       if (gp_virtual_c) {
@@ -1818,6 +1831,15 @@ size_t preprocess(
 
 #ifdef CM1_SYSTEM_HEADERS
    if (sdk_active && !pp_failed) sdk_import();
+   if (dep_path && !pp_failed) {
+      FILE *file = fopen(dep_path, "w");
+      dep_text[dep_used++] = '\n';
+      if (!file) pp_fail("Cannot open dependency file '%s'", dep_path);
+      else {
+         size_t written = fwrite(dep_text,1,dep_used,file);
+         if (fclose(file) || written != dep_used) pp_fail("Cannot write dependency file '%s'", dep_path);
+      }
+   }
 #endif
    if (pp_failed) {
       pp_output_pos = 0;

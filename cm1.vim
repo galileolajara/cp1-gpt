@@ -8,6 +8,11 @@ syntax keyword cm1Alignof alignof _Alignof __alignof__
 highlight default link cm1Alignof Operator
 " CM1 recognizes these typedef names as tokens even without a header.
 syntax keyword cm1Integer __builtin_va_list
+syntax keyword cm1Builtin __builtin_clz __builtin_popcountll __builtin_expect __func__
+highlight default link cm1Builtin Function
+" Callback typedefs can parenthesize the function name, as in LMDB.
+syntax match cm1Callback /\<typedef\s\+\h\w*\s*(\s*\zs\h\w*\ze\s*)\s*(/
+highlight default link cm1Callback Type
 syntax keyword cm1Integer int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t size_t ssize_t
 highlight default link cm1Integer Type
 " Standalone scopes follow CP1's overloaded branch callbacks. Use the C

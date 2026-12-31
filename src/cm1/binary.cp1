@@ -178,6 +178,18 @@ emit-math(node'expr, result-depth'stars&, stack-depth'stars&)'type {
       stack-depth = #0
       return .builtin-by-kind['type-kind#i32]
    }
+   if (&&, .native, expr.op == #sub, left-depth != #0, left-depth == right-depth, left-type == right-type) {
+      stride' = type-storage-size(left-type, left-depth - 'stars(1), node.info)
+      diff' = .builtin-by-kind['type-kind#i64]
+      bc-int-binary(#sub, diff)
+      if stride != 1 {
+         bc-push-i32(stride)
+         bc-int-binary(#div, diff)
+      }
+      result-depth = #0
+      stack-depth = #0
+      return diff
+   }
    if (&&, left-depth != #0, right-depth == #0, right-type.is-integer()) {
       element-size' = type-storage-size(
          left-type, left-depth - 'stars(1), node.info)

@@ -71,6 +71,20 @@ decl_typedef_type ::= aggregate_space_id(t).
 decl_typedef_type ::= enum_space_id(t).
 { cm1_act_typedef_begin(t.ptr.ptr); }
 decl_typedef ::= TYPEDEF decl_typedef_type typedef_ids SEMICOLON.
+// Callback types are opaque. Parameters belong to the signature, not
+// to the next function definition's argument table.
+callback_arg ::= type.
+callback_arg ::= type ID func_arg_brackets.
+callback_args ::= callback_arg.
+callback_args ::= callback_args COMMA callback_arg.
+callback_params ::= RPAREN.
+callback_params ::= callback_args RPAREN.
+callback_params ::= callback_args COMMA ELLIPSIS RPAREN.
+callback_name(out) ::= LPAREN ID(i) RPAREN LPAREN. { out = i; }
+callback_name(out) ::= FUNC_C|FUNC_BC(i). { out = i; }
+callback_name(out) ::= stars_for_ids(s) ID(i) LPAREN. { if (s.basic.id) gp_fail("Unsupported callback declarator"); out = i; }
+decl_typedef ::= TYPEDEF decl_typedef_type callback_name(i) callback_params SEMICOLON.
+{ cm1_act_callback_type(i.basic.id, PATH(i)); }
 field_declarator_first ::= type(t) ID(i) array_dims(a).
 {
    cm1_act_declarator_begin(t.ptr.ptr, (size_t)t.ptr.ptr3 == 1);
@@ -98,6 +112,8 @@ field_declarator ::= COMMA COLON array_const_expr(n).
 { cm1_act_bit_field(UINT32_MAX, n.u64.u64, 0, PATH(n)); }
 field_declarators ::= .
 field_declarators ::= field_declarators field_declarator.
+field ::= aggregate_space_id(t) SEMICOLON.
+{ cm1_act_anonymous_field(t.ptr.ptr, PATH(t)); }
 field ::= field_declarator_first field_declarators SEMICOLON.
 fields ::= field.
 fields ::= fields field.
@@ -147,6 +163,10 @@ aggregate_keyword(out) ::= UNION_SPACE_ID(u).
    out.ptr.ptr2 = (void*)1;
 }
 
+decl_aggregate_begin ::= STRUCT(i).
+{ cm1_act_aggregate_begin(NULL, 0, PATH(i), 0); }
+decl_aggregate_begin ::= UNION(i).
+{ cm1_act_aggregate_begin(NULL, 1, PATH(i), 0); }
 decl_aggregate_begin ::= aggregate_space_id(i).
 { cm1_act_aggregate_begin(i.ptr.ptr, 0, PATH(i), 0); }
 aggregate_gvar ::= stars_for_ids(s) ID(i) array_dims(a).
@@ -357,9 +377,15 @@ array_dims(out) ::= .
 array_dims(out) ::= array_dims(list) LBRACKET array_const_expr(n) RBRACKET.
    { cm1_act_push_dimension(n.u64.u64, PATH(n)); out = list; out.basic.id2++; }
 
+array_const_expr(out) ::= ID(i).
+{ out = i; out.u64.u64 = cm1_act_enum_constant(i.basic.id, PATH(i)); }
 array_const_expr(out) ::= ZERO(n). { out = n; out.u64.u64 = 0; }
 array_const_expr(out) ::= I32(n). { uint32_t value = n.basic.id; out = n; out.u64.u64 = value; }
 array_const_expr ::= U32|I64|U64.
+array_const_expr(out) ::= MINUS array_const_expr(n). [TILDE]
+{ out = n; out.u64.u64 = cm1_act_constant(0, 1, n.u64.u64, PATH(n)); }
+array_const_expr(out) ::= SIZEOF LPAREN expr_string(s) RPAREN.
+{ out = s; out.u64.u64 = cm1_act_literal_size(s.ptr.ptr); }
 array_const_expr(out) ::= SIZEOF LPAREN type(t) RPAREN.
    { out = t; out.u64.u64 = cm1_act_array_const_sizeof(t.ptr.ptr, (size_t)t.ptr.ptr2, PATH(t)); }
 array_const_expr(out) ::= LPAREN array_const_expr(n) RPAREN. { out = n; }
@@ -721,6 +747,9 @@ unary_op(out) ::= BANG.
 { out.basic.id = 5; }
 
 cast_expr ::= unary_expr.
+// Function addresses can be passed to system APIs, including SIG_IGN.
+cast_expr(out) ::= LPAREN VOID(t) LPAREN STAR RPAREN LPAREN callback_params RPAREN cast_expr(e).
+{ out.ptr.ptr = cm1_act_expr_cast(e.ptr.ptr, t.ptr.ptr, 1, PATH(t)); }
 
 cast_expr(out) ::= LPAREN type(t) RPAREN cast_expr(e).
 { out.ptr.ptr = cm1_act_expr_cast(e.ptr.ptr, t.ptr.ptr, (size_t)t.ptr.ptr2, PATH(t)); }

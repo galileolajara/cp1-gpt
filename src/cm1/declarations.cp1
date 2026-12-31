@@ -125,6 +125,21 @@ field(type'type, stars'stars, name'id, array-dims'u32[], dimension-count'u32, lo
       field.offset = field-offset
    }
 }
+// The SDK importer lifts anonymous nested records into file-scope
+// tags. Lay out one member, then expose its fields at the adjusted offsets.
+anonymous-field(type'type, location'line-info) @process @real-name(cm1_act_anonymous_field) {
+   if (||, !.native, type.fields == null, type.field-count > (#field-limit - .field-count)) {
+      constant-error(location, "Invalid anonymous record member")
+   }
+   field(type, #0, #nil, null, 0, location)
+   .field-count--
+   base' = .fields[.field-count].offset
+   loop i' = 0; type.field-count; i++ {
+      member' = .fields[.field-count++]
+      member.copy-from(type.fields[i])
+      member.offset += base
+   }
+}
 // The POSIX targets are little-endian. A field can share an aligned
 // storage unit with a predecessor, but must fit entirely inside that unit.
 bit-field(name'id, width'u64, pointers'usz, location'line-info) @process @real-name(cm1_act_bit_field) {
@@ -159,7 +174,10 @@ bit-field(name'id, width'u64, pointers'usz, location'line-info) @process @real-n
    }
 }
 native-windows-fields()'bool @real-name(gp_native_windows)
+aggregate-static'bool
 aggregate-begin(type'type, is-union'bool, location'line-info, typedef'bool) @process @real-name(cm1_act_aggregate_begin) {
+   .aggregate-static = .pending-static
+   .pending-static = false
    if type == null {
       type = new-type()
       type.name = #nil
@@ -228,6 +246,7 @@ aggregate-pack(location'line-info) @process @real-name(cm1_act_aggregate_pack) {
    }
 }
 aggregate-end() @process @real-name(cm1_act_aggregate_end) {
+   .declarator-static = .aggregate-static
    field-count' = .field-count
    .field-count = 0
    type' = .current-type
@@ -373,6 +392,12 @@ typedef-name(id'id, stars'stars, location'line-info) @process @real-name(cm1_act
    d' = new-decl()
    .declaration-kinds[d] = #typedef-name
    .declaration-data[d] = type2
+}
+callback-type(name'id, location'line-info) @process @real-name(cm1_act_callback_type) {
+   if !.native { constant-error(location, "Callback typedefs require native compilation") }
+   .current-type = builtin-type-token(#void)
+   .current-stars = #0
+   typedef-name(name, #0, location)
 }
 typedef-begin(type'type) @process @real-name(cm1_act_typedef_begin) {
    if type.kind == #typedef {

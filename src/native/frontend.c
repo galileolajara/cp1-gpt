@@ -161,8 +161,14 @@ static void build_native(char *source, char *target, void *data, size_t len,
             if (save) gp_cm1_c(result.data, result.len);
         }
     }
+#ifdef CM1_SYSTEM_HEADERS
+    gp_header_options(NULL,0,NULL,0,NULL,NULL);
+#endif
     gp_virtual_c = NULL;
     gp_virtual_len = 0;
+#ifndef CM1_SELF
+    requested_count = search_count = library_count = 0;
+#endif
     platform = NONE;
     arm = false;
 }

@@ -11,6 +11,7 @@
 typedef struct {
     const char *name;
     unsigned section, value, next, slot, stub, library, ordinal;
+    unsigned common_size, common_align;
     bool referenced, indirect, weak, iat;
 } LinkSymbol;
 typedef struct {
@@ -158,6 +159,7 @@ static void apply_fixes(uint64_t base) {
 }
 
 #include "readobj.h"
+#include "shared.h"
 #include "startup.h"
 #include "elf.h"
 #include "pe.h"
@@ -171,6 +173,15 @@ static LinkSymbol *collect_inputs(char **paths, unsigned count) {
     backend_symbols();
     for (unsigned i = 0; i < count; i++) read_object(paths[i]);
     gp_location("<link>", 1, 1);
+    // Coalesce tentative definitions only after seeing every strong one.
+    for (unsigned i = 0; i < name_count(); ++i) {
+        LinkSymbol *s = link_name(i);
+        if (s->common_size && (!s->section || s->weak)) {
+            unsigned base = align_up(sections[BSS].size, s->common_align);
+            define_link(s,BSS,base,false);
+            sections[BSS].size = add_size(base,s->common_size);
+        }
+    }
     LinkSymbol *entry = intern_link(platform == DARWIN ? "_main" : "main", false);
     if (entry->section != TEXT || entry->value >= code->len) native_error("Missing entry point 'main'");
     pad_to(code, 16);
@@ -185,6 +196,9 @@ static Buffer link_image(char **paths, unsigned count, bool save) {
         else if (platform == LINUX) linux_start(entry);
         else windows_start(entry);
     }
+#ifndef CM1_SELF
+    load_libraries();
+#endif
     prepare_imports();
     Buffer image = {0};
     if (save) {

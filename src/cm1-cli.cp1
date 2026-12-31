@@ -16,6 +16,9 @@ main(count'cint, args'char[][])'cint {
                    "                   The -o and -x options are mutually exclusive.\n")
       print-execute()
       print-targets()
+      'libc.printf("  -include FILE    Include a header before the C source.\n"
+                   "  -isystem DIR     Add a system header directory before the SDK.\n"
+                   "  -MF FILE         Write Make dependencies for -o or -x.\n")
       'libc.printf("\nBytecode and C bindings\n"
                    "  Start config.cfg with CM1 or C, then list one function name per line.\n"
                    "  CM1 compiles the listed functions to bytecode and keeps the rest in C.\n"

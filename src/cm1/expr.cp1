@@ -63,7 +63,7 @@ expr-u64(u64'u64, location'line-info)'expr @process @real-name(cm1_act_expr_u64)
    expr.u64 = u64
    return expr
 }
-enum 'expr-type[#none, #call, #i32, #u32, #i64, #u64, #assign, #math, #unary, #var, #field, #index, #inc-dec, #size-align, #cast, #logical, #f32, #f64, #conditional, #string, #initializer]'u8 {
+enum 'expr-type[#none, #call, #i32, #u32, #i64, #u64, #assign, #math, #unary, #var, #field, #index, #inc-dec, #size-align, #cast, #logical, #f32, #f64, #conditional, #string, #initializer, #function-address]'u8 {
    cp1-name(e'this)'char @const[] @cp1-name
 }
 expr-call-fixed(func-name'id, arguments'expr[], argument-count'u8, location'line-info)'expr {
@@ -319,6 +319,17 @@ expr-var(name'id, location'line-info)'expr @process @real-name(cm1_act_expr_var)
       return expr
    }
    if .enum-slot[name] != 0 { return expr-i32(.enum-members[.enum-slot[name] - 1].value, location) }
+   if .native {
+      if (&&, name[]len == 8, 'c.memcmp(name[]ptr, "__func__", 8) == 0) {
+         return expr-string-decoded(.func-name[]ptr, .func-name[]len, location)
+      }
+      function' = lookup-func(name)
+      if function != null {
+         address'expr-u32 = expr-alloc('expr-u32['usz], #function-address, location)
+         address.u32 = function.function-index
+         return address
+      }
+   }
    'c1.stdout{location ": Unknown variable '" name "'. Declare it before use in this scope.\n"}
    reject()
    return null

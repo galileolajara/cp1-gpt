@@ -88,6 +88,14 @@ struct 'expr[info'line-info., type'expr-type] {
             stack-depth = #0
             return .builtin-by-kind['type-kind#u64]
          }
+         case #function-address {
+            address'expr-u32 = node
+            bc-op(#function-address)
+            bc-n32(address.u32)
+            result-depth = #1
+            stack-depth = #1
+            return .builtin-by-kind['type-kind#void]
+         }
          case #string {
             expr'expr-string = node
             bc-op(#push-string)

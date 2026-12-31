@@ -35,7 +35,10 @@ help-requested(count'cint, args'char[][])'bool {
 }
 
 print-targets() {
-   'libc.printf("  -target OS-ARCH  Defaults to the host OS and CPU. -- requires that target.\n"
+   'libc.printf("  -L DIR           Add a shared library search directory (repeatable).\n"
+                "  -l NAME          Link libNAME.so or libNAME.dylib with -x or --.\n"
+                "                   Use -Ldir and -lname or separate arguments.\n"
+                "  -target OS-ARCH  Defaults to the host OS and CPU. -- requires that target.\n"
                 "                   macos-x64    linux-x64    windows-x64\n"
                 "                   macos-arm64  linux-arm64  windows-arm64\n")
 }

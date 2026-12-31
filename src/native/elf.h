@@ -19,6 +19,10 @@ static Buffer executable_elf(void) {
     byte(&names, 0);
     unsigned libc_name = string(&names, "libc.so.6");
     unsigned math_name = string(&names, "libm.so.6");
+#ifndef CM1_SELF
+    for (unsigned i = 0; i < library_count; ++i)
+        libraries[i].string_offset = string(&names,libraries[i].name);
+#endif
     space_for(&sym, 24);
     for (unsigned i = 0; i < name_count(); i++) {
         LinkSymbol *s = link_name(i);
@@ -48,6 +52,10 @@ static Buffer executable_elf(void) {
     space_for(&out, writable->len);
     unsigned dynamic = pad_to(&out, 8);
     elf_dynamic(&out, 1, libc_name); elf_dynamic(&out, 1, math_name);
+#ifndef CM1_SELF
+    for (unsigned i = 0; i < library_count; ++i)
+        elf_dynamic(&out, 1, libraries[i].string_offset);
+#endif
     elf_dynamic(&out, 4, hash); elf_dynamic(&out, 5, strtab);
     elf_dynamic(&out, 6, symtab); elf_dynamic(&out, 10, names.len);
     elf_dynamic(&out, 11, 24); elf_dynamic(&out, 7, reloc);

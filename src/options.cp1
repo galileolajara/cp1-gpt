@@ -1,6 +1,8 @@
 require "LibC/string.cp1"
 'c = 'libc
 using 'engine {
+   header-options(files'char[][], file-count'u16, dirs'char[][], dir-count'u16,
+      depfile'char[], output'char[]) @real-name(gp_header_options)
    cm1-build(path'char[], bytecode'bool, names'char[][], count'u32, inc'char[][],
       include-path-count'u8, defs'char[][], define-count'u8) @real-name(gp_cm1_build)
    native-build(source'char[], target'char[], data'ref, len'usz, inc'char[][],
@@ -37,6 +39,9 @@ using 'engine {
       return (&&, a != null, b != null, 'c.strcmp(a, b) == 0)
    }
    native-destination(object'char[], executable'char[])'char[] {
+      if (&&, executable == null, run-args() == null, (||, .dir-count != 0, .library-count != 0)) {
+         fail("-L and -l require -x or --")
+      }
       if (object != null) && (run-args() != null) { fail("-o and -- are mutually exclusive") }
       if executable == null { return object }
       if object != null { fail("-o and -x are mutually exclusive") }
@@ -72,6 +77,8 @@ using 'engine {
    }
    cm1-command(n'cint, args'char[][]) @process @real-name(gp_cm1_command) {
       .include-path-count = 0
+      .dir-count = 0
+      .library-count = 0
       program' = run-args()
       native' = (||, program != null, (&&, n > 0, args[0][0] == ''-), (&&, n > 1, args[1][0] == ''-))
       // Multiple object inputs can precede the -x option.
@@ -82,6 +89,11 @@ using 'engine {
       object'char[] = null
       executable'char[] = null
       target'char[] = null
+      forced'char[64][]
+      system-dirs'char[64][]
+      forced-count' = 'u16(0)
+      system-count' = 'u16(0)
+      depfile'char[] = null
       first' = 0
       if !native {
          if n < 4 { fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program [input.c] [objects ...]\n    or cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
@@ -105,6 +117,25 @@ using 'engine {
             if 'c.strcmp(arg, "-c") == 0 { continue }
             if 'c.strcmp(arg, "-target") == 0 {
                target = output-option(arg, target, n, args, i)
+               continue
+            }
+            if (arg[1] == ''L) || (arg[1] == ''l) {
+               library-option(arg, n, args, i)
+               continue
+            }
+            if 'c.strcmp(arg, "-include") == 0 {
+               if (i == n) || (forced-count == 64) { fail("Expected a header after -include (limit 64)") }
+               forced[forced-count++] = args[i++]
+               continue
+            }
+            if 'c.strcmp(arg, "-isystem") == 0 {
+               if (i == n) || (system-count == 64) { fail("Expected a directory after -isystem (limit 64)") }
+               system-dirs[system-count++] = args[i++]
+               continue
+            }
+            if 'c.strcmp(arg, "-MF") == 0 {
+               if (i == n) || (depfile != null) { fail("Expected one dependency file after -MF") }
+               depfile = args[i++]
                continue
             }
             if arg[1] == ''o {
@@ -133,6 +164,12 @@ using 'engine {
          if (&&, destination == null, program == null) || (&&, source == null, object-count == 0) {
             fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] [-x program] [input.c] [objects ...] [-- args ...]")
          }
+         if depfile != null {
+            if (||, destination == null, source == null, same-path(source, depfile), same-path(destination, depfile)) {
+               fail("-MF requires a C source, a named output and a separate dependency file")
+            }
+         }
+         header-options(forced, forced-count, system-dirs, system-count, depfile, destination)
          if same-path(source, destination) { fail("Input and output paths must differ") }
          if (executable != null) || (program != null) {
             loop i' = 0; object-count; i++ {
@@ -167,6 +204,8 @@ using 'engine {
       .depth = 0
       .template-key = build-crc32c()
       .include-path-count = 0
+      .dir-count = 0
+      .library-count = 0
       .deps = null
       'c.memset-arr(.jobs, #depth-limit)
    }
@@ -195,6 +234,8 @@ using 'engine {
          } elif 'c.strcmp(arg, "-P") == 0 { all = true
          } elif 'c.strcmp(arg, "-target") == 0 {
             target = output-option(arg, target, n, args, i)
+         } elif (arg[1] == ''L) || (arg[1] == ''l) {
+            library-option(arg, n, args, i)
          } elif arg[1] == ''c {
             c-output = output-option(arg, c-output, n, args, i)
          } elif arg[1] == ''o {

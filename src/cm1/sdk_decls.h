@@ -46,6 +46,19 @@ static void sdk_reset(void) {
         " if (b < 0x7ff0000000000000ULL) return 0;"
         " return b == 0x7ff0000000000000ULL ? 1 : 2; }";
     sdk_capture(classify,strlen(classify));
+    // Only emitted if referenced. Evaluate the argument exactly once.
+    const char *clz =
+        "static inline int __builtin_clz(unsigned x) {"
+        " int count = 32; while (x) { x = x >> 1; --count; } return count; }";
+    sdk_capture(clz,strlen(clz));
+    const char *popcount =
+        "static inline int __builtin_popcountll(unsigned long long x) {"
+        " int count = 0; while (x) { x = x & (x - 1); ++count; } return count; }";
+    sdk_capture(popcount,strlen(popcount));
+    const char *atomics =
+        "extern unsigned __cm1_load_acquire_u32(unsigned *p);"
+        "extern void __cm1_store_release_u32(unsigned *p, unsigned value);";
+    sdk_capture(atomics,strlen(atomics));
 }
 
 static const char *sdk_at(unsigned i) {
@@ -101,6 +114,12 @@ static void sdk_index(unsigned begin) {
         while (i < sdk_count && !sdk_is(i,";")) {
             if (sdk_is(i, "(")) {
                 if (i > start && sdk_identifier(i-1) && !sdk_is(i-1,"sizeof")) function = i-1;
+                // A parenthesized callback name is the typedef, not
+                // the return type (which can itself be a pointer).
+                if (alias && sdk_identifier(i+1) && sdk_is(i+2,")") && sdk_is(i+3,"(")) {
+                    name = i+1;
+                    function = 0;
+                }
                 if (sdk_is(i+1,"*") && sdk_identifier(i+2)) {
                     name = i+2;
                     function = 0;
@@ -264,19 +283,20 @@ static void sdk_emit(struct pp_sink *out, unsigned start, unsigned end, unsigned
         if (!sdk_is(open,"{")) continue;
         unsigned close = sdk_group(open,end,"{","}");
         if (close == end) { pp_fail("Incomplete nested record"); return; }
+        sdk_emit(out,j,close+1,depth+1);
         sdk_nested[j] = close;
-        if (open == j+1) {
-            pp_sink_write(out,sdk_at(j),strlen(sdk_at(j)));
-            pp_sink_write(out," __cm1_inner_",13);
-            pp_sink_size(out,j);
-            pp_sink_char(out,' ');
-            sdk_emit(out,open,close+1,depth+1);
-        } else sdk_emit(out,j,close+1,depth+1);
         pp_sink_write(out,";\n",2);
         j = close;
     }
     for (unsigned j = start; j < end; ++j) {
         const char *s = sdk_at(j);
+        // Write an anonymous tag only after its nested definitions.
+        if (depth && j == start && sdk_tag(j) && sdk_is(j+1,"{")) {
+            pp_sink_write(out,s,strlen(s));
+            pp_sink_write(out," __cm1_inner_",13);
+            pp_sink_size(out,j);
+            continue;
+        }
         if (sdk_nested[j]) {
             pp_sink_char(out,' ');
             pp_sink_write(out,s,strlen(s));
@@ -301,6 +321,11 @@ static void sdk_emit(struct pp_sink *out, unsigned start, unsigned end, unsigned
                 j = sdk_group(close+1,end,"(",")");
                 continue;
             }
+        }
+        if (in_body && sdk_is(j,"[") && sdk_is(j+1,"]")) {
+            pp_sink_write(out,"[0]",3);
+            ++j;
+            continue;
         }
         if (j != start && !sdk_is(j,"(")) pp_sink_char(out,' ');
         if (sdk_is(j,"(") && sdk_is(j-1,"return")) pp_sink_char(out,' ');

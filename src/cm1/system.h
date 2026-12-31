@@ -3,7 +3,38 @@
 #include <sys/stat.h>
 #include <stdlib.h>
 
-#define SDK_DIR_LIMIT 96
+// The driver lends argv storage for exactly one native translation unit.
+static char **forced_headers, **system_dirs;
+static unsigned forced_count, system_count;
+static char *dep_path, *dep_target;
+static char dep_text[1024 * 1024];
+static size_t dep_used;
+
+void gp_header_options(char **files, uint16_t count, char **dirs, uint16_t n,
+                       char *path, char *target) {
+    forced_headers = files;
+    forced_count = count;
+    system_dirs = dirs;
+    system_count = n;
+    dep_path = path;
+    dep_target = target;
+}
+
+static void track_header(const char *path) {
+    if (!dep_path || pp_failed) return;
+    if (2 * strlen(path) + 4 > sizeof dep_text - dep_used) {
+        pp_fail("Dependency file too large");
+        return;
+    }
+    if (dep_used) dep_text[dep_used++] = ' ';
+    for (; *path; path++) {
+        if (*path == '$') dep_text[dep_used++] = '$';
+        if (*path == ' ' || *path == '#' || *path == '\\') dep_text[dep_used++] = '\\';
+        dep_text[dep_used++] = *path;
+    }
+}
+
+#define SDK_DIR_LIMIT 160
 static const char *sdk_dirs[SDK_DIR_LIMIT];
 static char sdk_paths[SDK_DIR_LIMIT][PP_PATH_LIMIT];
 static size_t sdk_first, sdk_end;
@@ -53,6 +84,8 @@ static void sdk_begin(void) {
     const char *fallback = pp_include_path_list[pp_include_path_count - 1];
     sdk_first = --pp_include_path_count;
     for (size_t i = 0; i < sdk_first; ++i) sdk_dirs[i] = pp_include_path_list[i];
+    for (unsigned i = 0; i < system_count; i++) sdk_dir(system_dirs[i], "");
+    size_t before_sdk = pp_include_path_count;
     if (dirs && *dirs) {
         while (*dirs) {
             size_t n = strcspn(dirs, ":");
@@ -71,8 +104,8 @@ static void sdk_begin(void) {
             const char *dev = getenv("DEVELOPER_DIR");
             const char *suffix = "/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include";
             if (dev) sdk_dir(dev, suffix);
-            if (pp_include_path_count == sdk_first) sdk_dir("/Applications/Xcode.app/Contents/Developer", suffix);
-            if (pp_include_path_count == sdk_first) sdk_dir("/Library/Developer/CommandLineTools/SDKs", "/MacOSX.sdk/usr/include");
+            if (pp_include_path_count == before_sdk) sdk_dir("/Applications/Xcode.app/Contents/Developer", suffix);
+            if (pp_include_path_count == before_sdk) sdk_dir("/Library/Developer/CommandLineTools/SDKs", "/MacOSX.sdk/usr/include");
             root = NULL;
         }
 #endif
@@ -118,6 +151,7 @@ static void sdk_begin(void) {
         sdk_define("__ELF__", "1");
         if (sdk_arm) sdk_define("__CHAR_UNSIGNED__", "1");
     }
+    sdk_define("__builtin_expect", "(x,y) (x)");
     sdk_define("__CM1_SYSTEM_HEADERS__", "1");
     sdk_define("__STDC_HOSTED__", "1");
     sdk_define("__SIZEOF_POINTER__", "8");

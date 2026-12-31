@@ -59,6 +59,14 @@ static void input_symbol(ObjectFile *o, unsigned i, const char *name, unsigned i
         named_error("Symbol outside section", name);
     define_link(s, p->sec, p->base + (value - p->address), weak);
 }
+static void common_symbol(ObjectFile *o, unsigned i, const char *name, uint64_t size, uint64_t align) {
+    if (!align) align = 1;
+    if (align > 4096 || (align & (align-1))) native_error("Unsupported common alignment");
+    LinkSymbol *s = intern_link(name,false);
+    o->map[i] = s;
+    if (s->common_size < size) s->common_size = bounded_size(size);
+    if (s->common_align < align) s->common_align = align;
+}
 static LinkSymbol *mapped(ObjectFile *o, unsigned i) {
     if (i >= o->count || !o->map[i]) native_error("Invalid object relocation symbol");
     return o->map[i];
@@ -154,7 +162,10 @@ static void read_macho(ObjectFile *o) {
         if (r[4] & 0xe0) continue;
         unsigned type = r[4] & 14;
         if (type != 14 && type != 0) continue;
-        if (!type && get64(r + 8)) native_error("Unsupported common symbol");
+        if (!type && get64(r + 8)) {
+            common_symbol(o,i,obj_name(names,length,get32(r)),get64(r+8),1u << (r[7] & 15));
+            continue;
+        }
         input_symbol(o, i, obj_name(names, length, get32(r)), r[5], get64(r + 8),
                      !(r[4] & 1), (r[6] & 0x80) != 0);
     }
@@ -168,28 +179,32 @@ static void read_macho(ObjectFile *o) {
 #include "readelf.h"
 #include "readcoff.h"
 
+static void read_input(ObjectFile *obj, int fd) {
+    int64_t end = lseek(fd, 0, SEEK_END);
+    if (end < 1 || end > 64 * 1024 * 1024 || lseek(fd, 0, SEEK_SET) != 0) {
+        close(fd);
+        native_error("Invalid input object size");
+    }
+    obj->size = end;
+    obj->data = gp_resize(NULL, obj->size);
+    if (!obj->data || gp_failed) { close(fd); native_error("Object exceeds workspace"); }
+    unsigned pos = 0;
+    while (pos < obj->size) {
+        int64_t n = read(fd, obj->data + pos, obj->size - pos);
+        if (n <= 0) { close(fd); native_error("Cannot read input object"); }
+        pos += n;
+    }
+    close(fd);
+}
+
 static void read_object(char *path) {
     char loc[512];
     snprintf(loc, sizeof(loc), "<object %s>", path);
     gp_location(loc, 1, 1);
     int fd = open(path, O_RDONLY);
     if (fd < 0) native_error("Cannot open input object");
-    int64_t end = lseek(fd, 0, SEEK_END);
-    if (end < 1 || end > 64 * 1024 * 1024 || lseek(fd, 0, SEEK_SET) != 0) {
-        close(fd);
-        native_error("Invalid input object size");
-    }
     ObjectFile obj = {0};
-    obj.size = end;
-    obj.data = gp_resize(NULL, obj.size);
-    if (!obj.data || gp_failed) { close(fd); native_error("Object exceeds workspace"); }
-    unsigned pos = 0;
-    while (pos < obj.size) {
-        int64_t n = read(fd, obj.data + pos, obj.size - pos);
-        if (n <= 0) { close(fd); native_error("Cannot read input object"); }
-        pos += n;
-    }
-    close(fd);
+    read_input(&obj,fd);
     if (platform == DARWIN) read_macho(&obj);
     else if (platform == LINUX) read_elf(&obj);
     else read_coff(&obj);

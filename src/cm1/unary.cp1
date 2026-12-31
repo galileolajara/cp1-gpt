@@ -194,6 +194,12 @@ emit-cast(node'expr, result-depth'stars&, stack-depth'stars&)'type {
    expr'expr-cast = node
    src-type' = expr.operand.output(source-depth?, source-stack-depth?)
    des-type' = expr.declared-type.final-type(expr.declared-depth, target-depth?)
+   // Expression statements discard one stack slot even for void results.
+   if (&&, .native, target-depth == #0, des-type.kind == #void) {
+      result-depth = #0
+      stack-depth = #0
+      return des-type
+   }
    if (&&, source-depth == #0, target-depth == #0) {
       if (&&, src-type.is-arithmetic(), des-type.is-arithmetic()) {
          bc-number-convert(src-type, des-type)

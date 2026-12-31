@@ -102,6 +102,9 @@ static Frame decode(Function *fn) {
         case OP(push_u8): ins->arg = READ(1); break;
         case OP(push_u16): ins->arg = READ(2); break;
         case OP(push_i32): ins->arg = (int32_t)READ(4); break;
+#ifdef _Tcm1_Top_Cfunction_address
+        case OP(function_address):
+#endif
         case OP(push_string): case OP(gvar_push): case OP(push_u32): case OP(push_f32):
             ins->arg = READ(4); break;
         case OP(push_u64): case OP(push_f64): ins->arg = READ(8); break;
@@ -208,6 +211,25 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
     int kind = ins->mode & 15;
     unsigned spill;
     if (is_call(ins->op)) {
+        // The Linux completion queue publishes aligned 32-bit counters.
+        // x86 TSO provides acquire/release for ordinary aligned loads and
+        // stores. AArch64 needs LDAR/STLR to order the surrounding accesses.
+        const char *name = symbols[ins->arg].name;
+        if (platform == LINUX && !functions[ins->arg]._Mcode) {
+            if (ins->count == 1 && !strcmp(name,"__cm1_load_acquire_u32")) {
+                load(AX,slot);
+                if (arm) a64(0x88dffc00); // ldar w0, [x0]
+                else memory(true,AX,AX,0,4);
+                store(AX,slot);
+                return;
+            }
+            if (ins->count == 2 && !strcmp(name,"__cm1_store_release_u32")) {
+                load(AX,slot); load(CX,slot+8);
+                if (arm) a64(0x889ffc01); // stlr w1, [x0]
+                else memory(false,CX,AX,0,4);
+                return;
+            }
+        }
         Signature callee = signature(&functions[ins->arg],ins->count,ins->extra);
         // Guard calls between template functions at the points where the
         // arguments and return value are safely in the caller's frame.
@@ -229,6 +251,11 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
     case OP(push_string):
         address_symbol(literal_pool);
         immediate(CX,ins->arg); arithmetic(0,KIND(u64)); break;
+#ifdef _Tcm1_Top_Cfunction_address
+    case OP(function_address):
+        if (ins->arg >= function_count) native_error("Invalid function index");
+        address_symbol(symbols + ins->arg); break;
+#endif
     case OP(gvar_push):
         if (ins->arg >= global_count) native_error("Invalid global index");
         address_symbol(symbols + function_count + ins->arg); break;
@@ -359,7 +386,7 @@ static void lower_program(void) {
         Type *type = g->_Mresolved_type;
         int kind = scalar_kind(type,g->_Mresolved_depth);
         s->size = g->_Mdimension_count ? g->_Marray_size : record_kind(kind) ? type->_Msize : width(kind);
-        if (!s->size) native_error("Global has incomplete type");
+        if (!s->size && !g->_Mdimension_count) native_error("Global has incomplete type");
         sections[BSS].size = add_size(pos,s->size);
     }
     literal_pool = symbol("L.cm1.strings",DATA,0,true);

@@ -276,7 +276,7 @@ int cm1_lexer_scan(struct _Tcm1_Tlexer* l) {
    *                                { l->cursor = cursor; return CM1_TOKEN_END; }
    string_literal                   { l->cursor = cursor; return CM1_TOKEN_STRING; }
    character_literal                { l->cursor = cursor; return CM1_TOKEN_I32; }
-   "const"                          { l->cursor = cursor; return CM1_TOKEN_CONST; }
+   "const" | "volatile"             { l->cursor = cursor; return CM1_TOKEN_CONST; }
    "static"                         { l->cursor = cursor; return CM1_TOKEN_STATIC; }
    "inline"                         { l->cursor = cursor; return CM1_TOKEN_INLINE; }
    "char" / [^a-zA-Z0-9_]          { l->cursor = cursor; return CM1_TOKEN_CHAR; }

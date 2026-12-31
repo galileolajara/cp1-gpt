@@ -74,6 +74,7 @@ static bool sdk_replay(bool apply) {
         if (code == SDK_FILE) {
             uint64_t stamp[7];
             if ((size_t)(end-p) < sizeof stamp) return false;
+            if (apply) track_header(name);
             if (!apply && (!gp_header_stamp(-1,name,stamp) || memcmp(p,stamp,sizeof stamp))) return false;
             p += sizeof stamp;
         } else if (code == SDK_MISSING) {

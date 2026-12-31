@@ -140,3 +140,14 @@ int main(int argc, char **argv) {
     return 0;
 }
 #endif
+
+// Self-hosting fixtures use the bundled headers and only link runtime
+// objects. Keep unsupported driver options explicit in these test binaries.
+void gp_header_options(char **files, uint16_t count, char **dirs, uint16_t n,
+                       char *path, char *target) {
+    if (count || n || path) gp_fail("Header options require the installed compiler");
+}
+
+void gp_link_options(char **dirs, uint16_t nd, char **names, uint16_t nn) {
+    if (nd || nn) gp_fail("Shared libraries require the installed compiler");
+}

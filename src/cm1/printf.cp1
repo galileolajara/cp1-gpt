@@ -13,6 +13,9 @@ struct 'expr-string[
    bytecode-offset'u32[]
 ]
 literal-expressions'expr-string.[#string-limit]
+literal-size(literal'expr-string)'u32 @process @real-name(cm1_act_literal_size) {
+   return literal.str-len + 1
+}
 literal-count'u32
 expr-discard-bytecode-depth'u32
 expr-string-alloc(location'line-info)'expr-string {

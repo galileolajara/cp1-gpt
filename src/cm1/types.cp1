@@ -160,7 +160,7 @@ array-decl(type'type, stars'stars, array-dims'u32[], dimension-count'u32, locati
    loop i' = 0; dimension-count; i++ {
       dim' = array-dims[i]
       .dimensions[.array-dim-count++] = dim
-      if dim > (0xffffffff / out-size) {
+      if (out-size != 0) && (dim > (0xffffffff / out-size)) {
          'c1.stdout{location ": Array size is too large\n"}
          reject()
       }

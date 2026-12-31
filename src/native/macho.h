@@ -17,10 +17,12 @@ static void mach_section(Buffer *h, const char *seg, const char *name, unsigned 
     qword(h, MACH_BASE + rva); qword(h, size); dword(h, flags == 1 ? 0 : rva);
     dword(h, 4); space_for(h, 8); dword(h, flags); space_for(h, 12);
 }
-static void mach_bind(Buffer *bind, unsigned offset, const char *name) {
+static void mach_bind(Buffer *bind, unsigned offset, LinkSymbol *s) {
     // Two-level namespace, ordinal 1 is libSystem. All pointers reside in
     // segment 2 (__DATA). Emit non-lazy binds so stubs need no helper.
-    byte(bind, 0x11); byte(bind, 0x51); byte(bind, 0x40); string(bind, name);
+    if (s->library < 16) byte(bind, 0x10 | s->library);
+    else { byte(bind, 0x20); uleb(bind,s->library); }
+    byte(bind, 0x51); byte(bind, 0x40); string(bind, s->name);
     byte(bind, 0x72); uleb(bind, offset); byte(bind, 0x90);
 }
 static unsigned dyld_stream(Buffer *out, Buffer *ops) {
@@ -50,16 +52,16 @@ static Buffer executable_macho(void) {
     for (unsigned i = 0; i < name_count(); i++) {
         LinkSymbol *s = link_name(i);
         if (!s->library) continue;
-        mach_bind(&bind, s->slot, s->name);
+        mach_bind(&bind, s->slot, s);
         dword(&syms, string(&names, s->name));
-        byte(&syms, 1); byte(&syms, 0); word(&syms, 0x100); qword(&syms, 0);
+        byte(&syms, 1); byte(&syms, 0); word(&syms, s->library << 8); qword(&syms, 0);
     }
     for (unsigned i = 0; i < fix_count(); i++) {
         LinkFix *f = link_fix(i);
         if (f->kind != PTR64) continue;
         if (f->target->library) {
             if (f->addend) native_error("Unsupported Mach-O imported pointer addend");
-            mach_bind(&bind, f->offset, f->target->name);
+            mach_bind(&bind, f->offset, f->target);
         } else {
             byte(&rebase, 0x11); byte(&rebase, 0x22); uleb(&rebase, f->offset);
             byte(&rebase, 0x51);
@@ -103,6 +105,17 @@ static Buffer executable_macho(void) {
     dword(&h, 12); dword(&h, 56); dword(&h, 24); dword(&h, 2);
     dword(&h, 1 << 16); dword(&h, 1 << 16);
     fixed_name(&h, "/usr/lib/libSystem.B.dylib", 32);
+#ifndef CM1_SELF
+    for (unsigned i = 0; i < library_count; ++i) {
+        const char *name = libraries[i].name;
+        unsigned bytes = align_up(strlen(name)+1,8);
+        dword(&h,12); dword(&h,24+bytes); dword(&h,24);
+        dword(&h,2); dword(&h,0); dword(&h,0);
+        fixed_name(&h,name,bytes);
+    }
+    patch(&h,16,13+library_count);
+    if (h.len > 4096-16) native_error("Mach-O library paths exceed header space");
+#endif
     dword(&h, 0x1d); dword(&h, 16); dword(&h, sig); dword(&h, siglen);
     patch(&h, 20, h.len - 32);
     memcpy(out.data, h.data, h.len);

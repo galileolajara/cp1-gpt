@@ -51,6 +51,10 @@ static void read_elf(ObjectFile *o) {
     for (unsigned i = 1; i < o->count; i++) {
         uint8_t *r = symbols_in + 24 * i;
         unsigned idx = get16(r + 6), binding = r[4] >> 4;
+        if (idx == 0xfff2) { // SHN_COMMON: st_value holds alignment.
+            common_symbol(o,i,obj_name(names,bytes,get32(r)),get64(r+16),get64(r+8));
+            continue;
+        }
         if (idx == 0xfff1) continue; // file or absolute metadata
         input_symbol(o, i, obj_name(names, bytes, get32(r)), idx, get64(r + 8), binding == 0, binding == 2);
     }
