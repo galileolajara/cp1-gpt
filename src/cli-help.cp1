@@ -1,6 +1,27 @@
 require "LibC/stdio.cp1"
 require "LibC/string.cp1"
 
+// Only the two compiler CLIs opt in to running code. Keep program arguments
+// outside the compiler API, including empty strings and option-like values.
+set-run-args(count'cint, args'char[][]) @real-name(gp_set_run_args)
+finish-run(status'cint)'cint @real-name(gp_finish_run)
+compiler-count(count'cint, args'char[][])'cint {
+   loop i' = 1; i < count; i++ {
+      if 'libc.strcmp(args[i], "--") == 0 {
+         // Reuse the delimiter slot for argv[0] and the original trailing null.
+         set-run-args(count - i, &args[i])
+         return i
+      }
+   }
+   return count
+}
+
+print-execute() {
+   'libc.printf("  -- [ARGS ...]    Run from memory on the host. Pass all following arguments\n"
+                "                   to main and return its exit status. Add -x to also save\n"
+                "                   the executable. Cannot be combined with -o.\n")
+}
+
 // Check before starting any job, including the first pair in cp1-reuse.
 help-requested(count'cint, args'char[][])'bool {
    if count <= 1 { return true }
@@ -14,7 +35,7 @@ help-requested(count'cint, args'char[][])'bool {
 }
 
 print-targets() {
-   'libc.printf("  -target OS-ARCH  Set the target for -o or -x. Defaults to the host OS and CPU.\n"
+   'libc.printf("  -target OS-ARCH  Defaults to the host OS and CPU. -- requires that target.\n"
                 "                   macos-x64    linux-x64    windows-x64\n"
                 "                   macos-arm64  linux-arm64  windows-arm64\n")
 }

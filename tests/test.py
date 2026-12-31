@@ -79,8 +79,8 @@ class Programs(DiagnosticCases, unittest.TestCase):
 
     def test_command_help(self):
         tools = {
-            'cm1': ('-target', '-c', '-o', '-x', 'executable', '.obj', '-I', '-D', 'config.cfg', 'output.cm1'),
-            'cp1-compile': ('-target', '-c', '-o', '-x', 'executable', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
+            'cm1': ('-target', '-c', '-o', '-x', '-- [ARGS ...]', 'executable', '.obj', '-I', '-D', 'config.cfg', 'output.cm1'),
+            'cp1-compile': ('-target', '-c', '-o', '-x', '-- [ARGS ...]', 'executable', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
             'cp1-parse': ('.cp1-b', '.cp1-h'),
             'cp1-reuse': ('output.c', '255'),
             'cp1-meta': ('output-prefix', 'stdout', 'generated.cp1'),
@@ -460,6 +460,71 @@ chmod +x "$target"
         self.assertEqual((self.work/'methods.c').read_bytes(), (self.work/'reference.c').read_bytes())
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
+    def test_execute_arguments(self):
+        (self.work/'hello.c').write_text(
+            '#include <stdio.h>\nint main(int argc, char **argv) {\n'
+            '    if (argv[argc] || !argv[0]) return 1;\n'
+            '    printf("hello world:");\n'
+            '    for (int i = 1; i < argc; i++) printf(" %s", argv[i]);\n'
+            '    printf("\\n"); return 0;\n}\n')
+        (self.work/'hello.cp1').write_text(
+            'require "LibC/stdio.cp1"\n'
+            "main(argc'cint, argv'char[][])'cint {\n"
+            '   \'libc.printf("hello world:")\n'
+            '   loop i\' = 1; argc - 1; i++ { \'libc.printf(" %s", argv[i]) }\n'
+            '   \'libc.printf("\\n")\n   return 0\n}\n')
+        before = set(self.work.iterdir())
+        for command, values in [
+                ([BIN/'cm1', '-c', 'hello.c'], ['1', '2', '3']),
+                ([BIN/'cp1-compile', 'hello.cp1'], ['a', 'b', 'c'])]:
+            for args in [values, [], ['-h', '--help', '', 'two words', '--', '-o', '-x', 'x'*4096]]:
+                with self.subTest(tool=command[0], count=len(args)):
+                    expected = 'hello world:' + ''.join(' ' + s for s in args) + '\n'
+                    self.assertEqual(self.invoke(*command, '--', *args), expected)
+        self.assertFalse(set(self.work.iterdir()) - before - {self.work/'cp1-tmp'})
+
+    def test_execute_and_save(self):
+        # Check the process identity, argv[0], and status independently of
+        # the on-disk copy. Both runs should leave identical file contents.
+        (self.work/'who.c').write_text(
+            '#include <stdio.h>\n#include <unistd.h>\n'
+            'int main(int argc, char **argv) {\n'
+            '    printf("%d %s %s\\n", getpid(), argv[0], argv[1]); return 37;\n}\n')
+        self.invoke(BIN/'cm1', '-x', 'reference', 'who.c')
+        with subprocess.Popen([BIN/'cm1', '-x', 'program', 'who.c', '--', 'live'],
+                              cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              env=dict(os.environ, PATH='/no-compiler-helpers'), text=True) as run:
+            stdout, stderr = run.communicate(timeout=10)
+            self.assertEqual((run.returncode, stdout, stderr), (37, f'{run.pid} who.c live\n', ''))
+        self.assertEqual((self.work/'reference').read_bytes(), (self.work/'program').read_bytes())
+        self.assertRegex(self.invoke('./program', 'disk', status=37), r'^\d+ ./program disk\n$')
+
+        (self.work/'answer.cp1').write_text("main()'cint { return 42 }\n")
+        self.invoke(BIN/'cp1', '-c', 'copy.c', '-x', 'answer', '-g', 'out.d',
+                    'answer.cp1', '--', status=42)
+        self.assertEqual((self.work/'out.d').read_text(), 'answer copy.c: answer.cp1\n')
+        self.invoke('./answer', status=42)
+        self.invoke(BIN/'cm1', 'copy.c', '--', status=42)
+
+    def test_execute_errors(self):
+        out = self.work/'previous'
+        out.write_text('keep')
+        for tool, src in [('cm1', 'twice.c'), ('cp1-compile', 'methods.cp1')]:
+            for opts, reason in [
+                    (['-o', 'previous'], 'mutually exclusive'),
+                    (['-oprevious', '-x', 'other'], 'mutually exclusive'),
+                    (['-x', 'previous', '-target', 'windows-arm64'], 'requires the host')]:
+                with self.subTest(tool=tool, opts=opts):
+                    log = self.invoke(BIN/tool, src, *opts, '--', '--help', status=1)
+                    self.assertIn(reason, log)
+                    self.assertEqual(out.read_text(), 'keep')
+                    self.assertFalse((self.work/'other').exists())
+        self.assertIn('Missing entry point', self.invoke(BIN/'cm1', 'twice.c', '--', status=1))
+        (self.work/'exit.c').write_text('#include <stdlib.h>\nint main(void) { exit(27); return 0; }\n')
+        self.invoke(BIN/'cm1', 'exit.c', '--', status=27)
+        log = self.invoke(BIN/'cm1', '-x', 'absent/program', 'exit.c', '--', status=1)
+        self.assertIn('Cannot create output file', log)
+
     def test_link_errors(self):
         program = self.work/'program'
         program.write_bytes(b'previous')
@@ -495,6 +560,8 @@ chmod +x "$target"
         self.invoke(BIN/'cm1', '-c', 'app.c', '-o', 'app.o')
         self.invoke(BIN/'cm1', 'app.o', 'twice.obj', '-x', 'program')
         self.invoke('./program', status=42)
+        self.invoke(BIN/'cm1', 'app.o', 'twice.obj', '--', status=42)
+        self.invoke(BIN/'cp1-compile', 'app.cp1', 'twice.obj', '--', status=42)
         linked = (self.work/'program').read_bytes()
         self.invoke(BIN/'cm1', '-x', 'program', 'app.c', 'twice.obj')
         self.assertEqual((self.work/'program').read_bytes(), linked)
@@ -555,7 +622,7 @@ chmod +x "$target"
         shutil.copy(HERE/'session.cp1', self.work)
         shutil.copy(ROOT/'src/api.cp1', self.work)
         self.invoke(BIN/'cp1-compile', '-c', 'host.c', 'session.cp1', 'api.cp1')
-        self.execute('host.c', ROOT/'lib/libcp1.a', '-pthread', '-lm')
+        self.execute('host.c', ROOT/'lib/libcp1.a', '-pthread', '-lm', '-ldl')
         self.check_binding()
         self.execute('session.c')
         self.invoke(BIN/'cp1-parse', 'integers.cp1', 'one.cp1-b')

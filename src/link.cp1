@@ -1,19 +1,20 @@
 require "LibC/string.cp1"
 'c = 'libc
 using 'engine {
+   run-args()'char[][] @real-name(gp_run_args)
    // For object-only links the source is null. A CP1 source group supplies
    // generated C in memory, while a CM1 source supplies its original path.
    native-link(source'char[], target'char[], data'ref, len'usz, inc'char[][],
       include-path-count'u8, defs'char[][], define-count'u16, objects'char[][],
-      object-count'u16) @real-name(gp_native_link)
+      object-count'u16, save-image'bool) @real-name(gp_native_link)
    is-object(path'char[])'bool {
       suffix' = 'c.strrchr(path, ''.)
       return same-path(suffix, ".o") || same-path(suffix, ".obj")
    }
    link-program(source'char[], target'char[], data'ref, len'usz, defs'char[][],
-                define-count'u16, objects'char[][], object-count'u16) {
+                define-count'u16, objects'char[][], object-count'u16, executable'char[]) {
       native-link(source, target, data, len, .includes, .include-path-count,
-                  defs, define-count, objects, object-count)
+                  defs, define-count, objects, object-count, executable != null)
    }
    save-program(path'char[]) {
       publish(path, .cm1-output.data, .cm1-output.len, null, 0, false, true)

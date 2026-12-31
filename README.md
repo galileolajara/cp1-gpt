@@ -19,8 +19,9 @@ one [embeddable library](#embedding).
 
 ## CP1 top features
 
-* **Native builds.** Use `-x` to build an executable or `-o` to produce a
-  [native object](#cm1-native-objects). Add `-c` to keep a copy of the C source.
+* **Native builds.** Use `--` to run in memory, `-x` to save an executable
+  or `-o` to produce a [native object](#cm1-native-objects). Add `-c` to
+  keep a copy of the C source.
 * **Methods and overloads.** Define [methods on structs](tests/cases/methods.cp1)
   and [overload functions](tests/cases/functions.cp1) by argument count.
 * **Structure-of-arrays access.** Use an enum as a row index into separate
@@ -41,7 +42,8 @@ one [embeddable library](#embedding).
   directly for macOS, Linux and Windows. Link the result with objects
   produced by Clang for the same target.
 * **Built-in linker.** Use `-x` to build a native executable from C,
-  existing objects or both. Cross-link without installing a target SDK.
+  existing objects or both. Cross-link without installing a target SDK,
+  or use `--` to run a host program directly from memory.
 * **Built-in C preprocessor.** Include headers, expand macros and pass
   include paths and definitions with `-I` and `-D`.
 * **C types and expressions.** Use structs, enums, pointers and arrays.
@@ -117,6 +119,31 @@ bin/cp1-reuse --help
 bin/cp1-meta --help
 ```
 
+### Run in memory
+
+Place `--` after the compiler arguments to run the program immediately.
+Everything after the first `--` goes to the program, including flags like
+`--help`. Omit the trailing arguments to run with just `argv[0]`.
+
+```sh
+bin/cm1 -c test.c -- 1 2 3
+bin/cp1-compile test.cp1 -- a b c
+bin/cp1 tests/cases/methods.cp1 --
+```
+
+Both commands call the generated `main` in the compiler process and return
+its exit status. The source path becomes `argv[0]` (the first CP1 source
+or the first object for an object-only link). Use this mode with trusted
+code. The program shares the process, environment and standard streams
+with the compiler. A call to `exit` ends that process.
+
+The linker resolves imports and relocations in memory. It makes code
+pages executable after writing them and keeps data pages writable.
+Execution requires the host OS and CPU. No executable or object file is
+created by default. CP1 can still use its normal `cp1-tmp` cache.
+
+### Save an executable or object
+
 Use `-x` to compile and link a program in one command. The short command
 `bin/cp1` points to `bin/cp1-compile`. Add `-c` to save the generated C.
 
@@ -126,7 +153,16 @@ build/example
 bin/cp1-compile -x build/example -c build/example.c tests/cases/templates.cp1
 ```
 
-Use `-o` for a native object. Both tools reject `-o` and `-x` together.
+Combine `-x` and `--` to save a normal executable and still run from memory.
+The compiler finishes writing the requested files before calling `main`.
+It never launches or reads back the saved executable.
+
+```sh
+bin/cm1 -x build/app test.c -- 1 2 3
+bin/cp1 -x build/app -c build/app.c test.cp1 -- a b c
+```
+
+Use `-o` for a native object. Both tools reject `-o` with either `-x` or `--`.
 CP1 feeds CM1 the same in-memory C text with or without `-c`.
 
 ```sh
@@ -151,7 +187,7 @@ bin/cp1-reuse tests/cases/templates.cp1 build/first.c tests/cases/reflection.cp1
 
 The compiler accepts multiple source paths, `-I dir`, `-Dkey=value`,
 `-g deps.d`, `-P`, `-w`, `-d prefix`, `-F comment` and `-G keyword`.
-With `-o` or `-x`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
+With `-o`, `-x` or `--`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
 definitions and `-I` for headers outside the working directory.
 The dependency file lists the requested outputs, CP1 sources and any
 additional objects passed to the linker.
@@ -293,7 +329,8 @@ CM1 emits unoptimized machine code directly, using the Microsoft ABI on
 Windows. Native objects contain no LTO bitcode or source-level debug
 information and require no VM runtime.
 
-The same command arguments work with `cm1_compile()`. For C input, use
+Object and executable options also work with `cm1_compile()`. In-memory
+execution with `--` is specific to the two compiler CLIs. For C input, use
 `-I` and `-D` to add header directories and macro definitions. The headers in
 [`include/cm1`](include/cm1) provide a limited set of declarations. Supply
 additional declarations for external libraries and compile their implementations
@@ -330,7 +367,7 @@ also returns a Boolean. Only pop a result after a successful call.
 Use [src/api.cp1](src/api.cp1) from CP1 or [cp1.h](cp1.h) from C.
 [src/reuse.cp1](src/reuse.cp1) is the small CP1 host. To build it yourself,
 pass both CP1 files to the compiler and link the generated C against
-`lib/libcp1.a`, with `-I. -pthread -lm`.
+`lib/libcp1.a`, with `-I. -pthread -lm -ldl`.
 
 ```c
 #include "cp1.h"

@@ -37,6 +37,7 @@ using 'engine {
       return (&&, a != null, b != null, 'c.strcmp(a, b) == 0)
    }
    native-destination(object'char[], executable'char[])'char[] {
+      if (object != null) && (run-args() != null) { fail("-o and -- are mutually exclusive") }
       if executable == null { return object }
       if object != null { fail("-o and -x are mutually exclusive") }
       return executable
@@ -71,7 +72,8 @@ using 'engine {
    }
    cm1-command(n'cint, args'char[][]) @process @real-name(gp_cm1_command) {
       .include-path-count = 0
-      native' = (&&, n > 0, args[0][0] == ''-) || (&&, n > 1, args[1][0] == ''-)
+      program' = run-args()
+      native' = (||, program != null, (&&, n > 0, args[0][0] == ''-), (&&, n > 1, args[1][0] == ''-))
       // Multiple object inputs can precede the -x option.
       if (&&, !native, n > 1, is-object(args[0]) || is-object(args[1])) { native = true }
       source'char[] = null
@@ -128,21 +130,24 @@ using 'engine {
       add-include(directory(true))
       if native {
          destination' = native-destination(object, executable)
-         if (destination == null) || (&&, source == null, object-count == 0) {
-            fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program [input.c] [objects ...]")
+         if (&&, destination == null, program == null) || (&&, source == null, object-count == 0) {
+            fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] [-x program] [input.c] [objects ...] [-- args ...]")
          }
          if same-path(source, destination) { fail("Input and output paths must differ") }
-         if executable != null {
+         if (executable != null) || (program != null) {
             loop i' = 0; object-count; i++ {
                if same-path(objects[i], executable) { fail("Input and output paths must differ") }
             }
             if (source != null) && !same-path('c.strrchr(source, ''.), ".c") {
-               fail("-x expects .c, .o or .obj inputs")
+               fail("Expected .c, .o or .obj inputs for -x or --")
             }
-            link-program(source, target, null, 0, defs, dc, objects, object-count)
-            save-program(executable)
+            if program != null {
+               if source != null { program[0] = source } else { program[0] = objects[0] }
+            }
+            link-program(source, target, null, 0, defs, dc, objects, object-count, executable)
+            if executable != null { save-program(executable) }
          } else {
-            if object-count != 0 { fail("Object inputs require -x") }
+            if object-count != 0 { fail("Object inputs require -x or --") }
             native-build(source, target, null, 0, .includes, .include-path-count, defs, dc)
             save(object, .cm1-output.data, .cm1-output.len)
          }
@@ -220,10 +225,12 @@ using 'engine {
          }
       }
       destination' = native-destination(object, executable)
+      program' = run-args()
+      native' = (destination != null) || (program != null)
       // Compact CP1 paths in place. Keep additional objects out of the parser.
       objects'char[][] = null
       object-count' = 'u16(0)
-      if executable != null {
+      if (executable != null) || (program != null) {
          objects = reserve(count * 'ref['usz])
          total' = count
          count = 0
@@ -237,10 +244,11 @@ using 'engine {
             } else { paths[count++] = path }
          }
       }
-      if (count == 0) || (&&, c-output == null, destination == null) {
-         fail("Usage: cp1-compile [-c output.c] [-o output.o | -x program] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P]")
+      if (count == 0) || (&&, c-output == null, !native) {
+         fail("Usage: cp1-compile [-c output.c] [-o output.o | -x program] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P] [-- args ...]")
       }
-      if (target != null) && (destination == null) { fail("-target requires -o or -x") }
+      if (target != null) && !native { fail("-target requires -o or -x or --") }
+      if program != null { program[0] = paths[0] }
       if same-path(c-output, object) { fail("-c and -o require distinct output paths") }
       if same-path(c-output, executable) { fail("-c and -x require distinct output paths") }
       if same-path(deps, c-output) || same-path(deps, destination) {
@@ -255,7 +263,8 @@ using 'engine {
       if deps != null {
          .deps-cap = 256 * 1024
          .deps = reserve(.deps-cap)
-         if destination == null { .deps-len = format(.deps, .deps-cap, "%s:", c-output)
+         if (destination == null) && (c-output == null) { .deps-len = format(.deps, .deps-cap, "%s:", deps)
+         } elif destination == null { .deps-len = format(.deps, .deps-cap, "%s:", c-output)
          } elif c-output == null { .deps-len = format(.deps, .deps-cap, "%s:", destination)
          } else { .deps-len = format(.deps, .deps-cap, "%s %s:", destination, c-output) }
       }
@@ -265,13 +274,13 @@ using 'engine {
       }
       if !compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false) { return }
       out' = .jobs[0].generated
-      if destination != null {
+      if native {
          // Release CP1's scratch space. Only the generated text must survive
          // into CM1. The optional C destination is never opened for reading.
          out.data = keep(mark, out.data, out.len)
          .includes[.include-path-count - 1] = directory(true)
-         if executable != null {
-            link-program("<generated C>", target, out.data, out.len, defs, dc, objects, object-count)
+         if (executable != null) || (program != null) {
+            link-program("<generated C>", target, out.data, out.len, defs, dc, objects, object-count, executable)
          } else {
             native-build("<generated C>", target, out.data, out.len, .includes, .include-path-count, defs, dc)
          }

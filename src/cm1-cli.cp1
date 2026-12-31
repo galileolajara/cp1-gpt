@@ -1,9 +1,11 @@
 require "src/cli-help.cp1"
 
 main(count'cint, args'char[][])'cint {
-   if help-requested(count, args) {
+   limit' = compiler-count(count, args)
+   if (||, count == 1, limit > 1) && help-requested(limit, args) {
       'libc.printf("Usage: cm1 [-target OS-ARCH] -c input.c -o output.o [options]\n"
                    "       cm1 [-target OS-ARCH] -x program [input.c] [objects ...] [options]\n"
+                   "       cm1 [options] [-x program] [input.c] [objects ...] -- [args ...]\n"
                    "       cm1 input.c config.cfg binding.c output.cm1 [options]\n\n"
                    "Native objects and executables\n"
                    "  -c FILE          Compile one C source file using CM1's C subset.\n"
@@ -12,6 +14,7 @@ main(count'cint, args'char[][])'cint {
                    "                   more .o or .obj files, or both. Match the target for all\n"
                    "                   objects. No external linker or SDK is required.\n"
                    "                   The -o and -x options are mutually exclusive.\n")
+      print-execute()
       print-targets()
       'libc.printf("\nBytecode and C bindings\n"
                    "  Start config.cfg with CM1 or C, then list one function name per line.\n"
@@ -24,6 +27,8 @@ main(count'cint, args'char[][])'cint {
                    "  -Dname=value     Define a preprocessor macro.\n"
                    "  -h, --help       Show this help and exit.\n\n"
                    "Examples\n"
+                   "  cm1 -c main.c -- 1 2 3\n"
+                   "  cm1 -x main main.c -- 1 2 3\n"
                    "  cm1 -x main main.c\n"
                    "  cm1 -c main.c -o main.o\n"
                    "  cm1 -x main main.o\n"
@@ -33,5 +38,5 @@ main(count'cint, args'char[][])'cint {
                    "  cm1 math.c math.cfg binding.c math.cm1\n")
       return 0
    }
-   return cm1-compile(null, count - 1, &args[1])
+   return finish-run(cm1-compile(null, limit - 1, &args[1]))
 }

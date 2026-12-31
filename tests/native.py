@@ -174,6 +174,14 @@ def test_target(target, cases, cross):
         if name in cases:
             internal('cp1-compile', '-target', target, '-x', 'from-source', name+'.cp1')
             assert image.read_bytes() == Path('from-source').read_bytes(), (name, target)
+        if target == host_target():
+            # Include multi-object imports, absolute pointers, BSS and
+            # cross-object calls in the in-process execution checks.
+            internal('cm1', '-target', target, *inputs, '--')
+            if name in cases:
+                internal('cp1-compile', '-target', target, name+'.cp1', '--')
+            internal('cm1', '-target', target, '-x', 'saved', *inputs, '--')
+            assert image.read_bytes() == Path('saved').read_bytes(), (name, target)
         if local:
             # This independent control checks that -o still works with Clang.
             run(*clang, *inputs, '-o', 'test')

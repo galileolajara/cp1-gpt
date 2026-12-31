@@ -109,7 +109,7 @@ def main():
         drivers = {}
         for key, lib in [('before', args.baseline.resolve()), ('after', ROOT/'lib/libcp1.a')]:
             drivers[key] = root/(key + '-host')
-            run([*CC, '-I.', HERE/'benchmark_host.c', lib, '-pthread', '-lm',
+            run([*CC, '-I.', HERE/'benchmark_host.c', lib, '-pthread', '-lm', '-ldl',
                  '-o', drivers[key]], ROOT)
         for name, tool, source in fixtures():
             measure(root, drivers, name, tool, source, args.batches, args.rounds)

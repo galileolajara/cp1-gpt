@@ -98,10 +98,8 @@ static void select_target(const char *target) {
 
 #include "linker.h"
 
-static void compile_object(char *source, char *target, char **includes, uint8_t include_count,
+static void compile_object(char *source, char **includes, uint8_t include_count,
                            char **defines, uint16_t define_count) {
-    gp_location("<arguments>", 1, 1);
-    select_target(target);
     // Reserve room for the target macros after the caller's definitions.
     char *defs[120];
     if (define_count > 112) native_error("Too many native definitions");
@@ -128,7 +126,7 @@ static void compile_object(char *source, char *target, char **includes, uint8_t 
  * failed lowering, before another embedded call can use the preprocessor. */
 static void build_native(char *source, char *target, void *data, size_t len,
                          char **includes, uint8_t include_count, char **defines, uint16_t define_count,
-                         bool link, char **objects, uint16_t count) {
+                         bool link, char **objects, uint16_t count, bool save) {
     gp_virtual_c = data;
     gp_virtual_len = len;
 #ifndef CM1_SELF
@@ -137,19 +135,27 @@ static void build_native(char *source, char *target, void *data, size_t len,
     if (1)
 #endif
     {
-        if (source) compile_object(source, target, includes, include_count, defines, define_count);
+        gp_location("<arguments>", 1, 1);
+        select_target(target);
+        if (run_argv && target) {
+            enum Platform requested = platform;
+            bool requested_arm = arm;
+            select_target(NULL);
+            if (requested != platform || requested_arm != arm)
+                native_error("-- requires the host OS and CPU architecture");
+        }
+        if (source) compile_object(source, includes, include_count, defines, define_count);
         else {
-            select_target(target);
             memset(sections, 0, sizeof(sections));
             symbol_count = 0;
         }
         if (!gp_failed) {
             Buffer result;
-            if (link) result = link_image(objects, count);
+            if (link) result = link_image(objects, count, save);
             else if (platform == DARWIN) result = write_macho();
             else if (platform == WINDOWS) result = write_coff();
             else result = write_elf();
-            gp_cm1_c(result.data, result.len);
+            if (save) gp_cm1_c(result.data, result.len);
         }
     }
     gp_virtual_c = NULL;
@@ -160,11 +166,11 @@ static void build_native(char *source, char *target, void *data, size_t len,
 
 void gp_native_build(char *source, char *target, void *data, size_t len,
                      char **includes, uint8_t include_count, char **defines, uint16_t define_count) {
-    build_native(source, target, data, len, includes, include_count, defines, define_count, false, NULL, 0);
+    build_native(source, target, data, len, includes, include_count, defines, define_count, false, NULL, 0, true);
 }
 
 void gp_native_link(char *source, char *target, void *data, size_t len,
                     char **includes, uint8_t include_count, char **defines, uint16_t define_count,
-                    char **objects, uint16_t count) {
-    build_native(source, target, data, len, includes, include_count, defines, define_count, true, objects, count);
+                    char **objects, uint16_t count, bool save) {
+    build_native(source, target, data, len, includes, include_count, defines, define_count, true, objects, count, save);
 }

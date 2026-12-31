@@ -162,8 +162,9 @@ static void apply_fixes(uint64_t base) {
 #include "elf.h"
 #include "pe.h"
 #include "macho.h"
+#include "execute.h"
 
-static Buffer link_image(char **paths, unsigned count) {
+static Buffer link_image(char **paths, unsigned count, bool save) {
     memset(heads, 0, sizeof(heads));
     memset(&names_in_link, 0, sizeof(Buffer));
     memset(&fixups, 0, sizeof(Buffer));
@@ -174,11 +175,18 @@ static Buffer link_image(char **paths, unsigned count) {
     if (entry->section != TEXT || entry->value >= code->len) native_error("Missing entry point 'main'");
     pad_to(code, 16);
     start_pc = code->len;
-    if (platform == DARWIN) start_pc = entry->value;
-    else if (platform == LINUX) linux_start(entry);
-    else windows_start(entry);
+    if (save) {
+        if (platform == DARWIN) start_pc = entry->value;
+        else if (platform == LINUX) linux_start(entry);
+        else windows_start(entry);
+    }
     prepare_imports();
-    if (platform == DARWIN) return executable_macho();
-    if (platform == WINDOWS) return executable_pe();
-    return executable_elf();
+    Buffer image = {0};
+    if (save) {
+        if (platform == DARWIN) image = executable_macho();
+        else if (platform == WINDOWS) image = executable_pe();
+        else image = executable_elf();
+    }
+    if (run_argv) prepare_execution(entry->value, save);
+    return image;
 }

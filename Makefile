@@ -70,7 +70,7 @@ $(eval $(call generation,seed-,bootstrap,$(addprefix bootstrap/,$(SNAPSHOT))))
 $(eval $(call generation,,build,build/stamp))
 
 build/seed: $(SEED) $(COMMON)
-	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $^ -pthread -lm -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $^ -pthread -lm -ldl -o $@
 build/stamp: prepare.py src/returns.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
 	python3 prepare.py --compiler "$(BOOTSTRAP)"
 	touch $@
@@ -89,7 +89,7 @@ bin/cm1: build/cm1-cli.o
 bin/cp1-reuse: build/reuse.o
 # Keep the last working tools available to projects building in parallel.
 $(TOOLS): lib/libcp1.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $(filter %.o,$^) lib/libcp1.a -pthread -lm -o $@.tmp
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $(filter %.o,$^) lib/libcp1.a -pthread -lm -ldl -o $@.tmp
 	mv -f $@.tmp $@
 # Rebuild bitcode when the compiler, flags or default header location change.
 .PHONY: FORCE
