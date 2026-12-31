@@ -134,6 +134,8 @@ static void sdk_begin(void) {
     sdk_define("__INT_MAX__", "2147483647");
     sdk_define("__SHRT_MAX__", "32767");
     sdk_define("__SCHAR_MAX__", "127");
+    // The macOS SDK's <float.h> delegates FLT_MAX to the compiler.
+    sdk_define("__FLT_MAX__", "3.402823466e+38F");
     sdk_define("__WCHAR_MAX__", "2147483647");
     sdk_define("__WCHAR_MIN__", "-2147483647-1");
     sdk_define("__INTMAX_TYPE__", "long long");

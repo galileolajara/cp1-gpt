@@ -1,6 +1,7 @@
 // Compile the two halves independently. The reference reads members at
 // the offsets specified by the platform ABI and checks the caller's layout.
 #include <stdint.h>
+#include <float.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <sys/time.h>
@@ -40,6 +41,8 @@ extern int verify(struct packet *, unsigned, unsigned, unsigned, int, int, int, 
 int main(void) {
     struct packet p = {0};
     union word single;
+    single.number = FLT_MAX;
+    if (sizeof(FLT_MAX) != sizeof(float) || single.value != 0x7f7fffff) return 13;
     single.value = 0x7f800000;
     if (!isinf(single.number) || isfinite(single.number)) return 11;
     single.value = 0x7fc00000;
