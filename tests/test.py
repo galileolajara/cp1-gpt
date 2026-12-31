@@ -77,6 +77,31 @@ class Programs(DiagnosticCases, unittest.TestCase):
                 log = self.invoke(path, status=1)
                 self.assertIn('Usage: ' + tool + ' ', log)
 
+    def test_command_help(self):
+        tools = {
+            'cm1': ('-target', '-c', '-o', '-I', '-D', 'config.cfg', 'output.cm1'),
+            'cp1-compile': ('-target', '-c', '-o', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
+            'cp1-parse': ('.cp1-b', '.cp1-h'),
+            'cp1-reuse': ('output.c', '255'),
+            'cp1-meta': ('output-prefix', 'stdout', 'generated.cp1'),
+        }
+        for tool, details in tools.items():
+            with self.subTest(tool=tool):
+                result = subprocess.run([BIN/tool, '--help'], cwd=self.work, timeout=5,
+                                        capture_output=True, text=True, check=True)
+                self.assertEqual(result.stderr, '')
+                self.assertEqual(self.invoke(BIN/tool, '-h'), result.stdout)
+                self.assertTrue(result.stdout.startswith(f'Usage: {tool} '))
+                for detail in ('-h', '--help', 'Example', *details):
+                    self.assertIn(detail, result.stdout)
+
+        # A later help flag must not let an earlier pair start compiling.
+        self.invoke(BIN/'cp1-reuse', 'integers.cp1', 'first.c', '--help', 'last.c')
+        self.assertFalse((self.work/'first.c').exists())
+        self.assertFalse((self.work/'cp1-tmp').exists())
+        self.assertIn('Unknown compiler option',
+                      self.invoke(BIN/'cp1-compile', '--helpful', status=1))
+
     def test_compiler_replacement(self):
         # Run just the link rule in a private tree. The fake linker calls
         # the installed compiler while its own output is still incomplete.

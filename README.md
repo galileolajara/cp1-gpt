@@ -104,6 +104,16 @@ development.
 
 ## Commands
 
+Run any tool with `-h` or `--help` to see its options and examples.
+
+```sh
+bin/cp1-compile --help
+bin/cm1 --help
+bin/cp1-parse --help
+bin/cp1-reuse --help
+bin/cp1-meta --help
+```
+
 Choose the output files with `-o` and `-c`. Both object modes use the
 same in-memory C text. CP1 writes the program's C source only with `-c`.
 

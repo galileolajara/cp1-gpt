@@ -1,3 +1,29 @@
+require "src/cli-help.cp1"
+
 main(count'cint, args'char[][])'cint {
+   if help-requested(count, args) {
+      'libc.printf("Usage: cm1 [-target OS-ARCH] -c input.c -o output.o [options]\n"
+                   "       cm1 input.c config.cfg binding.c output.cm1 [options]\n\n"
+                   "Native objects\n"
+                   "  -c FILE          Compile one C source file using CM1's C subset.\n"
+                   "  -o FILE          Write a relocatable object for linking.\n")
+      print-targets()
+      'libc.printf("\nBytecode and C bindings\n"
+                   "  Start config.cfg with CM1 or C, then list one function name per line.\n"
+                   "  CM1 compiles the listed functions to bytecode and keeps the rest in C.\n"
+                   "  C keeps the listed functions in C and compiles the rest to bytecode,\n"
+                   "  except unlisted cm1_ helpers, which stay in C.\n"
+                   "  The two outputs are the C binding and the bytecode file, in that order.\n\n"
+                   "Options for both modes\n"
+                   "  -I DIR           Add a header search directory.\n"
+                   "  -Dname=value     Define a preprocessor macro.\n"
+                   "  -h, --help       Show this help and exit.\n\n"
+                   "Examples\n"
+                   "  cm1 -c main.c -o main.o\n"
+                   "  cm1 -target windows-arm64 -c main.c -o main.obj\n"
+                   "  printf 'CM1\\ntwice\\n' > math.cfg\n"
+                   "  cm1 math.c math.cfg binding.c math.cm1\n")
+      return 0
+   }
    return cm1-compile(null, count - 1, &args[1])
 }

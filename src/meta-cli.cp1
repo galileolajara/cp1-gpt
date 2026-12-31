@@ -1,4 +1,18 @@
+require "src/cli-help.cp1"
+
 meta-command(count'cint, args'char[][])'cint @real-name(gp_meta_command)
 main(count'cint, args'char[][])'cint {
+   if help-requested(count, args) {
+      'libc.printf("Usage: cp1-meta input.cp1 [output-prefix]\n\n"
+                   "Run a standalone CP1 metaprogram with the CM1 interpreter.\n"
+                   "Use a relative input path. By default, generated CP1 goes to stdout.\n"
+                   "With an output prefix, the tool appends .cp1 and writes to that file.\n"
+                   "For example, the prefix generated produces generated.cp1.\n\n"
+                   "  -h, --help   Show this help and exit.\n\n"
+                   "Examples\n"
+                   "  cp1-meta generator.cp1\n"
+                   "  cp1-meta generator.cp1 generated\n")
+      return 0
+   }
    return meta-command(count - 1, &args[1])
 }

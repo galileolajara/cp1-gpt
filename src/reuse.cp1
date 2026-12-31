@@ -1,8 +1,18 @@
-require "LibC/stdio.cp1"
+require "src/cli-help.cp1"
 'c = 'libc
 // Run each input/output pair with a fresh job in this process, including
 // pairs after a compilation error. Return the number of failed calls.
 main(n'cint, v'char[][])'cint {
+   if help-requested(n, v) {
+      'c.printf("Usage: cp1-reuse input.cp1 output.c [input.cp1 output.c ...]\n\n"
+                "Compile each input/output pair separately in one process.\n"
+                "Each pair produces C source and prints its status. Compilation continues\n"
+                "after errors. The exit status is the number of failed pairs, capped at 255.\n\n"
+                "  -h, --help   Show this help and exit.\n\n"
+                "Example\n"
+                "  cp1-reuse first.cp1 first.c second.cp1 second.c\n")
+      return 0
+   }
    if (n < 3) || ((n % 2) == 0) {
       'c.printf("Usage: cp1-reuse a.cp1 a.c b.cp1 b.c ...\n")
       return 2
