@@ -8,6 +8,7 @@ struct _Tcm1_Tline_info;
 struct _Tcm1_Ttype;
 struct _Tcm1_Texpr;
 struct _Tcm1_Tspace;
+struct _Tcm1_Texpr_string;
 struct _Tcm1_Tlexer;
 struct _Tcm1_Ttoken_data_i32;
 struct _Tcm1_Ttoken_data_f32;
@@ -74,8 +75,10 @@ void cm1_act_aggregate_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Lis_union_1, st
 void cm1_act_aggregate_end();
 void cm1_act_aggregate_forward(struct _Tcm1_Ttype* _Ltype_0);
 void cm1_act_aggregate_pack(struct _Tcm1_Tline_info* _Llocation_0);
+void cm1_act_anonymous_field(struct _Tcm1_Ttype* _Ltype_0, struct _Tcm1_Tline_info* _Llocation_1);
 uint32_t cm1_act_array_const_sizeof(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
 void cm1_act_bit_field(_Tcm1_Tid _Lname_0, uint64_t _Lwidth_1, size_t _Lpointers_2, struct _Tcm1_Tline_info* _Llocation_3);
+void cm1_act_callback_type(_Tcm1_Tid _Lname_0, struct _Tcm1_Tline_info* _Llocation_1);
 int64_t cm1_act_constant(int64_t _La_0, _Tcm1_Tmath_op _Lop_1, int64_t _Lb_2, struct _Tcm1_Tline_info* _Lwhere_3);
 int64_t cm1_act_constant_cast(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Ldepth_1, int64_t _Lvalue_2, struct _Tcm1_Tline_info* _Lwhere_3);
 void cm1_act_decl_preprocessor(char* _Lstr_0, uint32_t _Llen_1);
@@ -87,6 +90,7 @@ void cm1_act_declarator_lvar(_Tcm1_Tstars _Lstars_0, _Tcm1_Tid _Lname_1, uint32_
 uint32_t cm1_act_dimension_mark();
 uint32_t* cm1_act_dimensions(uint32_t _Lstart_0);
 void cm1_act_enum_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Ltypedef_1, struct _Tcm1_Tline_info* _Llocation_2);
+int64_t cm1_act_enum_constant(_Tcm1_Tid _Lname_0, struct _Tcm1_Tline_info* _Lwhere_1);
 void cm1_act_enum_end();
 void cm1_act_enum_member(_Tcm1_Tid _Lname_0, int64_t _Lexplicit_value_1, bool _Lexplicit_2, struct _Tcm1_Tline_info* _Llocation_3);
 struct _Tcm1_Texpr* cm1_act_expr_assign(struct _Tcm1_Texpr* _Ldestination_value_0, _Tcm1_Tassign_op _Lop_1, struct _Tcm1_Texpr* _Lsource_value_2);
@@ -123,6 +127,7 @@ void cm1_act_func_decl_arg(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1,
 bool cm1_act_func_is_bytecode(const char* _Lstr_0, size_t _Llen_1);
 void cm1_act_func_prototype();
 void cm1_act_gvar_decl(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, bool _Lextern_2, _Tcm1_Tid _Lname_3, uint32_t* _Larray_dims_4, uint32_t _Ldimension_count_5, struct _Tcm1_Tline_info* _Llocation_6);
+uint32_t cm1_act_literal_size(struct _Tcm1_Texpr_string* _Lliteral_0);
 void cm1_act_push_dimension(int64_t _Llength_0, struct _Tcm1_Tline_info* _Lwhere_1);
 void cm1_act_release_dimensions(uint32_t _Lstart_0);
 struct _Tcm1_Tspace* cm1_act_space_begin();

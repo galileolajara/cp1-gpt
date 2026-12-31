@@ -91,7 +91,10 @@ printf("  -- [ARGS ...]    Run from memory on the host. Pass all following argum
 "                   the executable. Cannot be combined with -o.\012");
 }
 void _Fprint_targets_0() {
-printf("  -target OS-ARCH  Defaults to the host OS and CPU. -- requires that target.\012"
+printf("  -L DIR           Add a shared library search directory (repeatable).\012"
+"  -l NAME          Link libNAME.so or libNAME.dylib with -x or --.\012"
+"                   Use -Ldir and -lname or separate arguments.\012"
+"  -target OS-ARCH  Defaults to the host OS and CPU. -- requires that target.\012"
 "                   macos-x64    linux-x64    windows-x64\012"
 "                   macos-arm64  linux-arm64  windows-arm64\012");
 }
