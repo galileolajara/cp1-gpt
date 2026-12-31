@@ -13,9 +13,11 @@ UNITS = ('driver', 'frontend', 'preprocess', 'lexer', 'parser', 'backend')
 
 
 def invoke(compiler, *args, error=None, cwd=ROOT):
+    # The freestanding self-host uses the portable headers on every target.
+    # Give the host-built seed the same input as the two standalone stages.
     # Compilation and linking must both work with no executables on PATH.
     result = subprocess.run([compiler, *args], cwd=cwd, timeout=60,
-                            env=dict(os.environ, PATH='/no-compiler-helpers'),
+                            env=dict(os.environ, PATH='/no-compiler-helpers', CM1_HEADERS='bundled'),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, errors='replace')
     if result.returncode != (1 if error else 0) or error and error not in result.stdout:

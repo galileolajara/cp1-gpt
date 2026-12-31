@@ -32,7 +32,7 @@ static bool record_kind(int kind) { return kind == KIND(struct) || kind == KIND(
 /* AArch64 homogeneous floating aggregates can occupy up to four FP
  * registers. System V groups fields into eightbytes, with integers taking
  * precedence over floating fields in the same eightbyte. */
-static void classify_fields(Type *type, unsigned offset, int *hfa, int classes[2]) {
+static void classify_fields(Type *type, unsigned offset, int *hfa, int classes[2], bool *unaligned) {
     for (int i = 0; i < type->_Mfield_count; i++) {
         Field *f = type->_Mfields + i;
         Type *member = f->_Mresolved_type;
@@ -42,8 +42,9 @@ static void classify_fields(Type *type, unsigned offset, int *hfa, int classes[2
         if (!step && size) native_error("Invalid aggregate layout");
         for (unsigned pos = 0; pos < size; pos += step) {
             unsigned at = offset + f->_Moffset + pos;
-            if (record_kind(kind)) classify_fields(member,at,hfa,classes);
+            if (record_kind(kind)) classify_fields(member,at,hfa,classes,unaligned);
             else {
+                if (at % step) *unaligned = true;
                 if (!floating(kind) || (*hfa && *hfa != kind)) *hfa = -1;
                 else *hfa = kind;
                 if (at < 16) {
@@ -71,14 +72,15 @@ static Value classify(Type *type, int kind, bool vararg) {
     v.aggregate = true;
     if (!v.size || v.align > 16) native_error("Unsupported native aggregate alignment or size");
     int hfa = 0, classes[2] = {0};
-    if (v.size <= (arm ? 32 : 16)) classify_fields(type,0,&hfa,classes);
+    bool unaligned = false;
+    if (v.size <= (arm ? 32 : 16)) classify_fields(type,0,&hfa,classes,&unaligned);
     if (arm && hfa > 0 && !vararg && v.align <= width(hfa) && v.size / width(hfa) <= 4) {
         v.count = v.size / width(hfa);
         for (int i = 0; i < v.count; i++) v.chunks[i] = hfa;
     } else if (!arm && platform == WINDOWS) {
         v.indirect = v.size > 8 || (v.size & (v.size - 1));
         v.count = 1;
-    } else if (v.size > 16) {
+    } else if (v.size > 16 || (!arm && unaligned)) {
         v.indirect = arm;
         v.memory = !arm;
         v.count = 1;

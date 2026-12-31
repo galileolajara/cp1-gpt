@@ -61,7 +61,7 @@ build/$(1)lexer.o: src/syntax/cp1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) -include src/bridge.h -c $$< -o $$@
 build/$(1)cm1parse.o: src/syntax/cm1.c $(HEADERS) $(3) | build
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
-build/$(1)cm1.o: src/native/frontend.c $(wildcard src/native/*.h) src/cm1/cm1_preprocess.c src/cm1/conditions.h build/runtime.stamp $(HEADERS) $(3)
+build/$(1)cm1.o: src/native/frontend.c $(wildcard src/native/*.h) src/cm1/cm1_preprocess.c $(wildcard src/cm1/*.h) build/runtime.stamp $(HEADERS) $(3)
 	$$(CC) $$(FLAGS) $$(INC) -I$(2) $$(CM1) -include src/bridge.h -c $$< -o $$@
 build/$(1)host.o build/$(1)cli.o: build/$(1)%.o: cp1.h src/returns.h $(3) | build
 	$$(CC) $$(FLAGS) -I. -include stdlib.h -c $(2)/$$*.c -o $$@
@@ -103,6 +103,7 @@ test: all
 	$(MAKE) native-test
 	$(MAKE) cp1-self-test
 native-test: all
+	python3 tests/system_headers.py
 	python3 tests/native.py
 # This test consumes an existing seed. Only the ordinary optimized build
 # above owns bin/cm1. Test generations live in a temporary directory.

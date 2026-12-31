@@ -73,7 +73,9 @@ void cm1_act_aggregate_align(uint32_t _Lalignment_0, struct _Tcm1_Tline_info* _L
 void cm1_act_aggregate_begin(struct _Tcm1_Ttype* _Ltype_0, bool _Lis_union_1, struct _Tcm1_Tline_info* _Llocation_2, bool _Ltypedef_3);
 void cm1_act_aggregate_end();
 void cm1_act_aggregate_forward(struct _Tcm1_Ttype* _Ltype_0);
+void cm1_act_aggregate_pack(struct _Tcm1_Tline_info* _Llocation_0);
 uint32_t cm1_act_array_const_sizeof(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Lstars_1, struct _Tcm1_Tline_info* _Llocation_2);
+void cm1_act_bit_field(_Tcm1_Tid _Lname_0, uint64_t _Lwidth_1, size_t _Lpointers_2, struct _Tcm1_Tline_info* _Llocation_3);
 int64_t cm1_act_constant(int64_t _La_0, _Tcm1_Tmath_op _Lop_1, int64_t _Lb_2, struct _Tcm1_Tline_info* _Lwhere_3);
 int64_t cm1_act_constant_cast(struct _Tcm1_Ttype* _Ltype_0, _Tcm1_Tstars _Ldepth_1, int64_t _Lvalue_2, struct _Tcm1_Tline_info* _Lwhere_3);
 void cm1_act_decl_preprocessor(char* _Lstr_0, uint32_t _Llen_1);
@@ -252,4 +254,5 @@ static char *const token_names[] = {
     "'char'",
     "'...'",
     "'__attribute__((aligned('",
+    "'__attribute__((packed))'",
 };

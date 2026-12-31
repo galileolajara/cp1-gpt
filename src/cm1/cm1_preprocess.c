@@ -32,7 +32,7 @@ void* _Tcm1_Fcfg_mem_1(uint32_t size) {
 char output_mem[OUTPUT_LIMIT];
 
 #define PP_MACRO_STORAGE_LIMIT (INPUT_LIMIT / 8u)
-#define PP_MACRO_LIMIT 2048u
+#define PP_MACRO_LIMIT 8192u
 #define PP_EXPANSION_LIMIT 64u
 #define PP_MACRO_ARGUMENT_LIMIT 128u
 #define PP_INCLUDE_DEPTH_LIMIT 64u
@@ -77,8 +77,14 @@ static struct pp_macro_text
    pp_macro_parameter_mem[PP_EXPANSION_LIMIT][PP_MACRO_ARGUMENT_LIMIT];
 static struct pp_macro_text
    pp_macro_argument_mem[PP_EXPANSION_LIMIT][PP_MACRO_ARGUMENT_LIMIT];
+static struct pp_macro_text pp_raw_arguments[PP_EXPANSION_LIMIT][PP_MACRO_ARGUMENT_LIMIT];
 static char pp_macro_expansion_mem[PP_EXPANSION_LIMIT][PP_LINE_LIMIT];
 static size_t pp_macro_count;
+static unsigned pp_macro_limit;
+#if !defined(CM1_SELF) && !defined(_WIN32)
+#define CM1_SYSTEM_HEADERS 1
+static void sdk_macro(const char *, size_t, const char *, size_t, bool);
+#endif
 static size_t pp_macro_mem_pos;
 static size_t pp_file_mem_pos;
 static size_t pp_output_pos;
@@ -233,8 +239,13 @@ static ptrdiff_t pp_find_macro(const char *name, size_t length) {
    return (ptrdiff_t)pp_macro_slots[pp_macro_slot(name, length)] - 1;
 }
 
+static size_t pp_search_index;
+static bool pp_has_include(const char *text, size_t length, bool next);
+
 static bool pp_macro_is_defined(const char* name, size_t length) {
-   if (pp_text_equal(name, length, "__FILE__", 8)
+   if (pp_text_equal(name, length, "__has_include", 13)
+      || pp_text_equal(name, length, "__has_include_next", 18)
+      || pp_text_equal(name, length, "__FILE__", 8)
       || pp_text_equal(name, length, "__LINE__", 8)) {
       return true;
    }
@@ -292,6 +303,9 @@ static bool pp_store_macro_value(
 
 static void pp_undef_macro(const char* name, size_t length) {
    ptrdiff_t index = pp_find_macro(name, length);
+#ifdef CM1_SYSTEM_HEADERS
+   sdk_macro(name,length,NULL,0,false);
+#endif
    if (index >= 0) pp_macros[index].defined = false;
 }
 
@@ -382,6 +396,14 @@ static bool pp_macro_signature(
          parameters[count].parameter_count = 0;
          count++;
          pos = pp_skip_space(text, length, pos);
+         if (pos + 3 < length && memcmp(text + pos, "...", 3) == 0) {
+            *variadic = true;
+            pos = pp_skip_space(text, length, pos + 3);
+            if (pos == length || text[pos] != ')') {
+               pp_fail("Named variadic parameter must end the parameter list");
+               return false;
+            }
+         }
          if (pos < length && text[pos] == ',') {
             pos = pp_skip_space(text, length, pos + 1u);
             continue;
@@ -426,8 +448,8 @@ static bool pp_set_macro(
    const size_t slot = pp_macro_slot(name, name_length);
    if (!pp_macro_slots[slot]) {
       size_t name_offset;
-      if (pp_macro_count == PP_MACRO_LIMIT) {
-         pp_fail("Too many macros (limit %u)", PP_MACRO_LIMIT);
+      if (pp_macro_count == pp_macro_limit) {
+         pp_fail("Too many macros (limit %u)", pp_macro_limit);
          return false;
       }
       if (!pp_store_macro_text(name, name_length, &name_offset)) return false;
@@ -446,6 +468,9 @@ static bool pp_set_macro(
    macro->value_length = stored_value_length;
    macro->defined = true;
    macro->function_like = function_like;
+#ifdef CM1_SYSTEM_HEADERS
+   sdk_macro(name,name_length,value,value_length,function_like);
+#endif
    if (!function_like) return true;
 
    // Validate at the definition, even if the macro is never expanded.
@@ -562,12 +587,47 @@ static bool pp_substitute_macro_parameters(
    struct pp_sink* sink,
    const struct pp_macro_text* parameters,
    const struct pp_macro_text* arguments,
+   const struct pp_macro_text* raw,
    size_t parameter_count
 ) {
    size_t pos = 0;
+   size_t start = sink->length;
+   bool paste = false;
    while (pos < length) {
       char c = text[pos];
-      if (c == '"' || c == '\'') {
+      if (c == '#') {
+         if (pos + 1 < length && text[pos+1] == '#') {
+            while (sink->length > start && pp_is_space(sink->data[sink->length-1])) sink->length--;
+            pos = pp_skip_space(text, length, pos + 2);
+            paste = true;
+            continue;
+         }
+         size_t first = pp_skip_space(text, length, pos + 1);
+         size_t end = first;
+         while (end < length && pp_is_ident(text[end])) end++;
+         ptrdiff_t index = pp_macro_parameter(parameters, parameter_count, text + first, end - first);
+         if (index < 0) { pp_fail("Expected a macro parameter after '#'"); return false; }
+         if (!pp_sink_char(sink, '"')) return false;
+         bool space = false;
+         char quoted = 0;
+         bool escaped = false;
+         for (size_t i = 0; i < raw[index].length; i++) {
+            char ch = raw[index].text[i];
+            if (!quoted && pp_is_space(ch)) { space = true; continue; }
+            if (space && !pp_sink_char(sink, ' ')) return false;
+            space = false;
+            if ((ch == '"' || ch == '\\') && !pp_sink_char(sink, '\\')) return false;
+            if (!pp_sink_char(sink, ch)) return false;
+            if (escaped) escaped = false;
+            else if (quoted && ch == '\\') escaped = true;
+            else if (quoted == ch) quoted = 0;
+            else if (!quoted && (ch == '"' || ch == '\'')) quoted = ch;
+         }
+         if (!pp_sink_char(sink, '"')) return false;
+         pos = end;
+         continue;
+      }
+      if (c == '"'  || c == '\'') {
          char quote = c;
          if (!pp_sink_char(sink, c)) return false;
          pos++;
@@ -595,7 +655,9 @@ static bool pp_substitute_macro_parameters(
             parameters, parameter_count, text + begin, pos - begin
          );
          if (parameter_index >= 0) {
-            const struct pp_macro_text* argument = &arguments[parameter_index];
+            size_t next = pp_skip_space(text, length, pos);
+            bool join = paste || (next + 1 < length && text[next] == '#' && text[next + 1] == '#');
+            const struct pp_macro_text* argument = join ? &raw[parameter_index] : &arguments[parameter_index];
             if (!pp_sink_write(sink, argument->text, argument->length)) {
                return false;
             }
@@ -608,8 +670,10 @@ static bool pp_substitute_macro_parameters(
          } else if (!pp_sink_write(sink, text + begin, pos - begin)) {
             return false;
          }
+         paste = false;
          continue;
       }
+      paste = false;
       if (!pp_sink_char(sink, c)) return false;
       pos++;
    }
@@ -815,6 +879,8 @@ static bool pp_expand_text(
                              macro_parameter_count == 1 ? "" : "s", macro_argument_count);
                      return false;
                   }
+                  memcpy(pp_raw_arguments[stack_length], macro_arguments,
+                         macro_argument_count * sizeof(struct pp_macro_text));
                   struct pp_sink argument_sink = {
                      pp_macro_expansion_mem[stack_length],
                      0,
@@ -853,6 +919,7 @@ static bool pp_expand_text(
                      &argument_sink,
                      macro_parameters,
                      macro_arguments,
+                     pp_raw_arguments[stack_length],
                      macro_parameter_count
                   )) return false;
                   substituted_replacement = argument_sink.data
@@ -916,6 +983,13 @@ static bool pp_expand_to_output(const char* text, size_t length) {
    return result;
 }
 
+#ifdef CM1_SYSTEM_HEADERS
+extern bool gp_native_mode(void);
+extern bool gp_native_windows(void);
+#include "system.h"
+#include "sdk_decls.h"
+#include "sdk_cache.h"
+#endif
 #include "conditions.h"
 
 static int pp_open_read(const char* path) {
@@ -964,6 +1038,9 @@ static int pp_open_include_candidate(
    int fd;
    if (!pp_copy_path(resolved_path, candidate)) return -1;
    fd = pp_open_read(resolved_path);
+#ifdef CM1_SYSTEM_HEADERS
+   sdk_dependency(resolved_path, fd);
+#endif
    return fd;
 }
 
@@ -971,15 +1048,16 @@ static int pp_open_include(
    const char* name,
    bool quoted,
    const char* current_path,
-   char* resolved_path
+   size_t start, size_t *index, char* resolved_path
 ) {
    char candidate[PP_PATH_LIMIT];
 
+   *index = 0;
    if (pp_path_is_absolute(name)) {
       return pp_open_include_candidate(name, resolved_path);
    }
 
-   if (quoted) {
+   if (quoted && start == 0) {
       const char* last_separator = NULL;
       for (const char* p = current_path; *p; p++) {
          if (*p == '/' || *p == '\\') last_separator = p;
@@ -1001,19 +1079,39 @@ static int pp_open_include(
       }
    }
 
-   for (size_t i = 0; i < pp_include_path_count; i++) {
+   for (size_t i = start; i < pp_include_path_count; i++) {
       int fd;
       if (pp_include_path_list[i] == NULL) continue;
+#ifdef CM1_SYSTEM_HEADERS
+      if (sdk_strict && i == sdk_end && !sdk_resource(name)) continue;
+#endif
       if (!pp_join_path(candidate, pp_include_path_list[i], name)) continue;
       fd = pp_open_include_candidate(candidate, resolved_path);
-      if (fd >= 0) return fd;
+      if (fd >= 0) {
+         *index = i + 1;
+         return fd;
+      }
    }
    return -1;
+}
+
+static bool pp_has_include(const char *text, size_t length, bool next) {
+   char name[PP_PATH_LIMIT], path[PP_PATH_LIMIT];
+   size_t found;
+   if (length < 3 || length - 2 >= PP_PATH_LIMIT) return false;
+   memcpy(name, text + 1, length - 2);
+   name[length - 2] = 0;
+   int fd = pp_open_include(name, *text == '"', pp_expansion_path,
+                            next ? pp_search_index : 0, &found, path);
+   if (fd < 0) return false;
+   close(fd);
+   return true;
 }
 
 static bool pp_process_fd(int fd, const char* path, size_t depth);
 
 static bool pp_process_include(
+   bool next,
    const char* text,
    size_t length,
    const char* current_path,
@@ -1067,14 +1165,41 @@ static bool pp_process_include(
       return false;
    }
 
+   size_t found;
    fd = pp_open_include(
-      include_name, closing == '"', current_path, resolved_path
+      include_name, closing == '"', current_path, next ? pp_search_index : 0, &found, resolved_path
    );
    if (fd < 0) {
       pp_fail("Include file '%s' was not found. Check the path and include directories", include_name);
       return false;
    }
-   return pp_process_fd(fd, resolved_path, depth + 1u);
+   size_t parent = pp_search_index;
+   pp_search_index = found;
+#ifdef CM1_SYSTEM_HEADERS
+   bool previous = sdk_inside;
+   size_t start = pp_output_pos;
+   if (sdk_active && found > sdk_first &&
+       (found <= sdk_end || sdk_resource(include_name))) sdk_inside = true;
+   if (!previous && sdk_inside && sdk_restore(resolved_path,fd)) {
+      close(fd);
+      sdk_inside = previous;
+      pp_search_index = parent;
+      return !pp_failed;
+   }
+   if (sdk_trace && sdk_inside) fprintf(stderr, "cm1: system header %s\n", resolved_path);
+#endif
+   bool ok = pp_process_fd(fd, resolved_path, depth + 1u);
+#ifdef CM1_SYSTEM_HEADERS
+   if (ok && sdk_inside && !strcmp(include_name, "math.h")) sdk_math_macros();
+   if (ok && !previous && sdk_inside) {
+      sdk_capture(output_mem + start, pp_output_pos - start);
+      if (!pp_failed) sdk_save();
+      pp_output_pos = start;
+   }
+   sdk_inside = previous;
+#endif
+   pp_search_index = parent;
+   return ok;
 }
 
 static bool pp_current_active(
@@ -1317,10 +1442,11 @@ static bool pp_process_line(
       return pp_emit_newlines(newline_count);
    }
 
-   if (pp_directive_is(line, directive_begin, directive_end, "include", 7)) {
+   bool next = pp_directive_is(line, directive_begin, directive_end, "include_next", 12);
+   if (next || pp_directive_is(line, directive_begin, directive_end, "include", 7)) {
       size_t resume_line = source_line
          + (newline_count == 0 ? 1u : newline_count);
-      if (!pp_process_include(
+      if (!pp_process_include(next,
          line + pos, length - pos, current_path, source_line, depth
       )) return false;
       pp_expansion_path = current_path;
@@ -1328,6 +1454,9 @@ static bool pp_process_line(
       return pp_emit_line_marker(resume_line, current_path, 2);
    }
 
+#ifdef CM1_SYSTEM_HEADERS
+   if (sdk_inside) return pp_emit_newlines(newline_count);
+#endif
    /* Leave unsupported active directives for the next compiler stage. */
    if (!pp_output_write(line, length)) return false;
    return pp_emit_newlines(newline_count);
@@ -1371,6 +1500,39 @@ static char pp_source_char(
       return '\n';
    }
    return c;
+}
+
+// A function-like macro invocation may cross physical lines without a
+// backslash. Do not join ordinary C declarations or preprocessing directives.
+static bool pp_open_call(const char *s, size_t n) {
+   size_t i = pp_skip_space(s, n, 0);
+   if (i == n || s[i] == '#') return false;
+   unsigned nesting = 0;
+   while (i < n) {
+      char c = s[i++];
+      if (c == '"' || c == '\'') {
+         while (i < n) {
+            char ch = s[i++];
+            if (ch == c) break;
+            if (ch == '\\' && i < n) i++;
+         }
+      } else if (nesting) {
+         if (c == '(') nesting++;
+         if (c == ')') nesting--;
+      } else if (pp_is_ident_start(c)) {
+         size_t start = i - 1;
+         while (i < n && pp_is_ident(s[i])) i++;
+         size_t next = pp_skip_space(s, n, i);
+         if (next < n && s[next] == '(') {
+            ptrdiff_t m = pp_find_macro(s + start, i - start);
+            if (m >= 0 && pp_macros[m].defined && pp_macros[m].function_like) {
+               nesting = 1;
+               i = next + 1;
+            }
+         }
+      }
+   }
+   return nesting != 0;
 }
 
 static bool pp_process_buffer(
@@ -1491,6 +1653,11 @@ static bool pp_process_buffer(
          }
          if (c == '\n') {
             newline_count++;
+            if (input_pos < input_length && pp_current_active(conditions, condition_count)
+                && pp_open_call(line, line_length)) {
+               if (!pp_line_char(line, &line_length, ' ')) return false;
+               continue;
+            }
             line_done = true;
             continue;
          }
@@ -1583,8 +1750,8 @@ static bool pp_process_fd(int fd, const char* path, size_t depth) {
  *
  * Object-like and function-like macros are recursively expanded. Function
  * macros support ordinary and variadic parameter substitution through
- * __VA_ARGS__. Stringizing (#), token pasting (##), and __VA_OPT__ are not
- * supported. On an I/O, syntax, nesting, or fixed-buffer-limit error, this
+ * __VA_ARGS__. Stringizing and token pasting use unexpanded arguments.
+ * __VA_OPT__ is not supported. On an I/O, syntax, nesting, or fixed-buffer-limit error, this
  * function returns zero and clears output_mem.
  */
 size_t preprocess(
@@ -1599,6 +1766,10 @@ size_t preprocess(
 
    memset(pp_macro_slots, 0, sizeof(pp_macro_slots));
    pp_macro_count = 0;
+   pp_macro_limit = 2048;
+#ifdef CM1_SYSTEM_HEADERS
+   sdk_recording = false;
+#endif
    pp_macro_mem_pos = 0;
    pp_file_mem_pos = PP_MACRO_STORAGE_LIMIT;
    pp_output_pos = 0;
@@ -1629,6 +1800,11 @@ size_t preprocess(
       );
    }
 
+   pp_search_index = 0;
+#ifdef CM1_SYSTEM_HEADERS
+   if (!pp_failed) sdk_begin();
+   if (sdk_active) sdk_reset();
+#endif
    if (!pp_failed) {
       if (gp_virtual_c) {
          if (pp_emit_line_marker(1, input_path, 0))
@@ -1640,6 +1816,9 @@ size_t preprocess(
       }
    }
 
+#ifdef CM1_SYSTEM_HEADERS
+   if (sdk_active && !pp_failed) sdk_import();
+#endif
    if (pp_failed) {
       pp_output_pos = 0;
       if (OUTPUT_LIMIT != 0) output_mem[0] = '\0';

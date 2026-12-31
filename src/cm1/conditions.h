@@ -111,6 +111,24 @@ static int64_t pp_expr_primary(struct pp_expr* expr) {
             expr->text + name_begin, name_end - name_begin
          );
       }
+      bool next = pp_text_equal(expr->text + begin, expr->pos - begin, "__has_include_next", 18);
+      if (next || pp_text_equal(expr->text + begin, expr->pos - begin, "__has_include", 13)) {
+         if (!pp_expr_match(expr, "(", 1)) { expr->error = true; return 0; }
+         pp_expr_space(expr);
+         size_t start = expr->pos;
+         if (start == expr->length || (expr->text[start] != '<' && expr->text[start] != '"')) {
+            expr->error = true;
+            return 0;
+         }
+         char close_char = expr->text[start] == '<' ? '>' : '"';
+         expr->pos++;
+         while (expr->pos < expr->length && expr->text[expr->pos] != close_char) expr->pos++;
+         if (expr->pos == expr->length) { expr->error = true; return 0; }
+         expr->pos++;
+         size_t length = expr->pos - start;
+         if (!pp_expr_match(expr, ")", 1)) { expr->error = true; return 0; }
+         return pp_has_include(expr->text + start, length, next);
+      }
       /* Undefined identifiers in a preprocessing expression have value zero. */
       return 0;
    }

@@ -46,7 +46,8 @@ one [embeddable library](#embedding).
   existing objects or both. Cross-link without installing a target SDK,
   or use `--` to run a host program directly from memory.
 * **Built-in C preprocessor.** Include headers, expand macros and pass
-  include paths and definitions with `-I` and `-D`.
+  include paths and definitions with `-I` and `-D`. Native builds can
+  [import and cache system headers](#native-c-headers) on macOS and Linux.
 * **C types and expressions.** Use structs, enums, pointers and arrays.
   CM1 evaluates constant expressions such as array bounds at compile time.
 * **Generated C bindings.** List the functions you want to call in a
@@ -369,14 +370,52 @@ information and require no VM runtime.
 
 Object and executable options also work with `cm1_compile()`. In-memory
 execution with `--` is specific to the two compiler CLIs. For C input, use
-`-I` and `-D` to add header directories and macro definitions. The headers in
-[`include/cm1`](include/cm1) provide a limited set of declarations. Supply
-additional declarations for external libraries and compile their implementations
-separately. Full SDK headers and arbitrary C extensions are outside the
-supported subset. CM1 accepts calls to declared variadic functions with
+`-I` and `-D` to add header directories and macro definitions.
+CM1 accepts calls to declared variadic functions with
 scalar trailing arguments. Variadic function definitions are unsupported.
 The maximum native frame size is just under 16 MiB. Windows ARM64 functions
 must be smaller than 1 MiB of machine code.
+
+### Native C headers
+
+Both `cm1` and `cp1-compile` use the same header search for `-o`, `-x` and
+`--`. Quoted includes first search the including file's directory. Explicit
+`-I` directories come next, followed by the target's system headers and
+[`include/cm1`](include/cm1). The bundled headers work even when the SDK,
+sysroot or individual system header is missing.
+
+* On macOS, CM1 checks `SDKROOT` and the Xcode and Command Line Tools SDKs.
+  Set `DEVELOPER_DIR` for a nonstandard Xcode installation.
+* On Linux, CM1 checks the matching architecture directory under
+  `/usr/include` and then `/usr/include` itself.
+* Windows targets, bytecode builds and the freestanding self-host tests use
+  the bundled headers. Cross-builds without a matching SDK also use them.
+
+Use `CM1_SYSROOT` to select a target root containing `usr/include`, or
+`CM1_SYSTEM_INCLUDE` for a colon-separated list of target include directories.
+The latter takes precedence. For example, with a Linux ARM64 sysroot installed
+under `/opt/linux-arm64`, run
+
+```sh
+CM1_SYSROOT=/opt/linux-arm64 bin/cm1 -target linux-arm64 -c main.c -o build/main.o
+```
+
+`CM1_HEADERS=auto` is the default. Use `CM1_HEADERS=bundled` for a portable
+build, or `CM1_HEADERS=system` to require system headers on macOS and Linux.
+CM1 can still supply compiler headers such as `stdbool.h` and `stdarg.h`.
+Use `CM1_HEADER_TRACE=1` to see the system files and cache hits.
+
+CM1 preprocesses headers itself and imports referenced declarations and
+their dependencies. It caches tokenized declarations and macro changes under
+`cp1-tmp/cm1-headers/`. A hit requires matching target macros, include
+paths and dependency metadata, including previously missing files. Set
+`CM1_HEADER_CACHE=0` to bypass this cache.
+
+The importer targets C and POSIX headers. It handles nested records, unions,
+integer bit-fields, aligned and packed records, and inline bodies in CM1's
+C subset. Packed bit-fields, calls through function pointers, Objective-C
+and arbitrary compiler extensions remain outside that subset. Importing a
+declaration does not add a library to the linker.
 
 ### CM1 bytecode
 

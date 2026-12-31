@@ -131,7 +131,17 @@ static Frame decode(Function *fn) {
         case OP(set_mem_ptr): case OP(copy_mem): ins->pops = 3; break;
         case OP(float_binary):
             ins->mode = READ(1); ins->arg = READ(1); ins->pops = 2; break;
-        case OP(mem_inc_dec_ptr): case OP(set_mem_int): case OP(set_mem_float):
+        case OP(set_mem_int):
+            ins->mode = READ(1);
+            if (ins->mode & 128) {
+                ins->arg = READ(1);
+                ins->count = READ(1);
+                if (!ins->count || ins->count + ins->arg > 64)
+                    native_error("Invalid bit-field storage");
+            }
+            ins->pops = (ins->mode & 64) ? 2 : 3;
+            break;
+        case OP(mem_inc_dec_ptr): case OP(set_mem_float):
             ins->mode = READ(1); ins->pops = 3; break;
         case OP(int_binary): case OP(push_mem_int): case OP(push_mem_float):
         case OP(mem_inc_dec_int): case OP(mem_inc_dec_float):
@@ -245,6 +255,28 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
         effective_address(slot); memory(true,AX,AX,0,width(kind)); extend(AX,kind); break;
     case OP(set_mem_ptr): case OP(set_mem_float): case OP(set_mem_int):
         if (ins->op == OP(set_mem_ptr)) kind = KIND(u64);
+        if (ins->mode & 128) {
+            // Evaluate the address and RHS once, then preserve adjacent bits.
+            uint64_t mask = (UINT64_MAX >> (64 - ins->count)) << ins->arg;
+            effective_address(slot); move(R11,AX);
+            memory(true,AX,R11,0,width(kind));
+            bool updating = (ins->mode & 64) != 0;
+            if (updating) store(AX,slot);
+            immediate(CX,~mask); arithmetic(7,KIND(u64));
+            store(AX,slot+8);
+            if (updating) {
+                load(AX,slot);
+                immediate(CX,1ULL << ins->arg);
+                arithmetic((ins->mode & 16) ? 0 : 1,KIND(u64));
+            } else {
+                load(AX,slot+16); immediate(CX,ins->arg); arithmetic(5,KIND(u64));
+            }
+            immediate(CX,mask); arithmetic(7,KIND(u64));
+            load(CX,slot+8); arithmetic(9,KIND(u64));
+            memory(false,AX,R11,0,width(kind));
+            if (updating && !(ins->mode & 32)) load(AX,slot);
+            break;
+        }
         effective_address(slot); load(CX,slot+16);
         memory(false,CX,AX,0,width(kind)); move(AX,CX); extend(AX,kind); break;
     case OP(addr_add): case OP(addr_sub): case OP(int_binary):

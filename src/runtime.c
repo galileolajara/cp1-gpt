@@ -123,7 +123,7 @@ int cp1_parse(Cp1Context *ctx, const char *path, const char *dest) {
     return run(ctx, 2, args, gp_parse_command, gp_explain, NULL);
 }
 int cm1_compile(Cp1Context *ctx, int n, const char *const *args) {
-    return run(ctx, n, args, gp_cm1_command, gp_explain, NULL);
+    return run(ctx, n, args, gp_cm1_command, gp_explain, gp_cache_finish);
 }
 int gp_meta_command(int n, char **args) {
     return run(NULL, n, (const char *const *)args, gp_run_meta, gp_explain_expansion, gp_cache_finish);

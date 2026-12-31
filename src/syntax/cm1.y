@@ -14,7 +14,7 @@
 %token F32_NUM F64_NUM INC DEC ALIGNOF TILDE BANG PERCENT LT LE GT GE EQ NE CARET PIPE.
 %token LAND LOR QUESTION ADD_ASSIGN SUB_ASSIGN MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN.
 %token SHL_ASSIGN SHR_ASSIGN AND_ASSIGN XOR_ASSIGN OR_ASSIGN SPACES LINE_INFO CONST.
-%token STATIC INLINE CHAR ELLIPSIS ALIGNED.
+%token STATIC INLINE CHAR ELLIPSIS ALIGNED PACKED.
 %include {
 #include "diagnostic.h"
 #define PATH(t) ((void *)&(t).ptr.path)
@@ -26,6 +26,7 @@
 // In a parameter list, prefer (void) over an unnamed void parameter.
 %nonassoc VOID.
 %nonassoc RPAREN RPAREN_THEN_CURLY.
+%right QUESTION COLON.
 %left LOR.
 %left LAND.
 %left PIPE.
@@ -61,6 +62,8 @@ decl ::= decl_preprocessor.
 decl_preprocessor ::= PREPROCESSOR(t).
 { cm1_act_decl_preprocessor(t.ptr.ptr, (size_t)t.ptr.ptr2); }
 
+decl_typedef_type ::= VOID(t).
+{ cm1_act_typedef_begin(t.ptr.ptr); }
 decl_typedef_type ::= TYPE(t).
 { cm1_act_typedef_begin(t.ptr.ptr); }
 decl_typedef_type ::= aggregate_space_id(t).
@@ -79,6 +82,20 @@ field_declarator ::= COMMA stars_for_ids(s) ID(i) array_dims(a).
    cm1_act_declarator_field(s.basic.id, i.basic.id, ARRAY_DIM_V(a), ARRAY_DIM_C(a), PATH(i));
    ARRAY_DIM_POP(a);
 }
+field_declarator_first ::= type(t) ID(i) COLON array_const_expr(n).
+{
+   cm1_act_declarator_begin(t.ptr.ptr, 0);
+   cm1_act_bit_field(i.basic.id, n.u64.u64, (size_t)t.ptr.ptr2, PATH(i));
+}
+field_declarator_first ::= type(t) COLON array_const_expr(n).
+{
+   cm1_act_declarator_begin(t.ptr.ptr, 0);
+   cm1_act_bit_field(UINT32_MAX, n.u64.u64, (size_t)t.ptr.ptr2, PATH(t));
+}
+field_declarator ::= COMMA stars_for_ids(s) ID(i) COLON array_const_expr(n).
+{ cm1_act_bit_field(i.basic.id, n.u64.u64, s.basic.id, PATH(i)); }
+field_declarator ::= COMMA COLON array_const_expr(n).
+{ cm1_act_bit_field(UINT32_MAX, n.u64.u64, 0, PATH(n)); }
 field_declarators ::= .
 field_declarators ::= field_declarators field_declarator.
 field ::= field_declarator_first field_declarators SEMICOLON.
@@ -86,10 +103,13 @@ fields ::= field.
 fields ::= fields field.
 aggregate_body ::= CLOSE_CURLY_BRACE.
 aggregate_body ::= fields CLOSE_CURLY_BRACE.
-aggregate_body_end ::= aggregate_body.
-{ cm1_act_aggregate_end(); }
-aggregate_body_end ::= aggregate_body ALIGNED(a).
-{ cm1_act_aggregate_align(a.basic.id, PATH(a)); if (!gp_failed) cm1_act_aggregate_end(); }
+record_layout ::= aggregate_body.
+record_layout ::= aggregate_body ALIGNED(a).
+{ cm1_act_aggregate_align(a.basic.id, PATH(a)); }
+record_layout ::= aggregate_body PACKED(a).
+{ cm1_act_aggregate_pack(PATH(a)); }
+aggregate_body_end ::= record_layout.
+{ if (!gp_failed) cm1_act_aggregate_end(); }
 
 aggregate_space_id ::= STRUCT_SPACE_ID.
 aggregate_space_id ::= UNION_SPACE_ID.
@@ -149,7 +169,7 @@ typedef_ids ::= typedef_ids COMMA stars_for_ids(s) ID(i).
 typedef_ids ::= typedef_ids COMMA stars_for_ids TYPE.
 decl_aggregate_typedef_begin ::= aggregate_keyword(k).
 { cm1_act_aggregate_begin(k.ptr.ptr, (size_t)k.ptr.ptr2, PATH(k), 1); }
-decl_aggregate ::= TYPEDEF decl_aggregate_typedef_begin OPEN_CURLY_BRACE aggregate_body typedef_ids SEMICOLON.
+decl_aggregate ::= TYPEDEF decl_aggregate_typedef_begin OPEN_CURLY_BRACE record_layout typedef_ids SEMICOLON.
 { cm1_act_aggregate_end(); }
 
 enum_space_id ::= ENUM_SPACE_ID.
@@ -345,6 +365,20 @@ array_const_expr(out) ::= SIZEOF LPAREN type(t) RPAREN.
 array_const_expr(out) ::= LPAREN array_const_expr(n) RPAREN. { out = n; }
 array_const_expr(out) ::= LPAREN type(t) RPAREN array_const_expr(n). [TILDE]
    { out = n; out.u64.u64 = cm1_act_constant_cast(t.ptr.ptr, (size_t)t.ptr.ptr2, n.u64.u64, PATH(t)); }
+array_const_expr(out) ::= array_const_expr(test) QUESTION array_const_expr(yes) COLON array_const_expr(no).
+   { if (test.u64.u64) out = yes; else out = no; }
+array_const_expr(out) ::= array_const_expr(a) LT array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 < (int64_t)b.u64.u64; }
+array_const_expr(out) ::= array_const_expr(a) LE array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 <= (int64_t)b.u64.u64; }
+array_const_expr(out) ::= array_const_expr(a) GT array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 > (int64_t)b.u64.u64; }
+array_const_expr(out) ::= array_const_expr(a) GE array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 >= (int64_t)b.u64.u64; }
+array_const_expr(out) ::= array_const_expr(a) EQ array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 == (int64_t)b.u64.u64; }
+array_const_expr(out) ::= array_const_expr(a) NE array_const_expr(b).
+   { out = a; out.u64.u64 = (int64_t)a.u64.u64 != (int64_t)b.u64.u64; }
 array_const_expr(out) ::= array_const_expr(a) PLUS array_const_expr(b).
    { out = a; out.u64.u64 = cm1_act_constant(a.u64.u64, 0, b.u64.u64, PATH(a)); }
 array_const_expr(out) ::= array_const_expr(a) MINUS array_const_expr(b).

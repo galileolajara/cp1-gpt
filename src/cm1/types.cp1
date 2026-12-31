@@ -9,8 +9,10 @@ enum 'type-kind[#void, #char, #i8, #u8, #i16, #u16, #i32, #u32, #i64, #u64, #f32
 // Wide aggregates use the field rows themselves as a chained hash table.
 // Both links store index + 1. The field order stays unchanged for layout.
 #linear-field-limit = 12
-struct 'field[name'id, declared-depth'stars, resolved-depth'stars, bucket'u16, next-field'u16, declared-type'type, resolved-type'type, offset'u32, array-dim-start'u32, dimension-count'u32, array-size'u32] {
+struct 'field[bit-start'u8, bit-width'u8, name'id, declared-depth'stars, resolved-depth'stars, bucket'u16, next-field'u16, declared-type'type, resolved-type'type, offset'u32, array-dim-start'u32, dimension-count'u32, array-size'u32] {
    copy-from(destination-value'this, source-value'field) {
+      destination-value.bit-start = source-value.bit-start
+      destination-value.bit-width = source-value.bit-width
       destination-value.name = source-value.name
       destination-value.declared-depth = source-value.declared-depth
       destination-value.resolved-depth = source-value.resolved-depth

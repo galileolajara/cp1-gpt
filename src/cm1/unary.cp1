@@ -42,6 +42,10 @@ emit-unary(node'expr, result-depth'stars&, stack-depth'stars&)'type {
                check-member(node.info, obj-type, object-depth, field-expr.field-name, field-expr.arrow)
                field' = obj-type.find-field(field-expr.field-name)
                if field != null {
+                  if field.bit-width != 0 {
+                     'c1.stdout{node ": Cannot take the address of a bit-field\n"}
+                     reject()
+                  }
                   if field.dimension-count != 0 {
                      'c1.stdout{node ": Taking the address of an array member is not supported\n"}
                      reject()

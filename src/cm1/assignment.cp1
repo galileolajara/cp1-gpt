@@ -83,6 +83,31 @@ emit-assign(node'expr, result-depth'stars&, stack-depth'stars&)'type {
                reject()
             }
             bc-push-i32(field.offset)
+            if field.bit-width != 0 {
+               type' = field.resolved-type
+               if expr.op != #set {
+                  bc-op(#dup-pair)
+                  bc-push-mem-arithmetic(type)
+                  extract-bits(field)
+               }
+               source' = expr.source-value.output(src-depth?, repr?)
+               if expr.op == #set {
+                  scalar-convert-assignment(source, src-depth, false, type, #0, node.info)
+               } else {
+                  if src-depth != #0 { invalid-assignment(node.info, expr.op, type, #0) }
+                  bc-arithmetic-compound(expr.op, type, source, node.info)
+               }
+               // The high bit selects a native masked store. The bytecode
+               // interpreter never sees this form.
+               bc-op(#set-mem-int)
+               bc-n8(0x80 | 'u8(type.kind))
+               bc-n8(field.bit-start)
+               bc-n8(field.bit-width)
+               extract-bits(field)
+               result-depth = #0
+               stack-depth = #0
+               return type
+            }
             return store-memory(expr, field.resolved-type, field.resolved-depth, true, result-depth, stack-depth)
          }
          unknown-member(target.info, owner, member.field-name)

@@ -368,6 +368,7 @@ int cm1_lexer_scan(struct _Tcm1_Tlexer* l) {
    ","                              { l->cursor = cursor; return CM1_TOKEN_COMMA; }
    "?"                              { l->cursor = cursor; return CM1_TOKEN_QUESTION; }
    ":"                              { l->cursor = cursor; return CM1_TOKEN_COLON; }
+   "__attribute__((packed))"        { l->cursor = cursor; return CM1_TOKEN_PACKED; }
    "__attribute__((aligned(" [0-9]+ ")))" { l->cursor = cursor; return CM1_TOKEN_ALIGNED; }
    "..."                            { l->cursor = cursor; return CM1_TOKEN_ELLIPSIS; }
    "."                              { l->cursor = cursor; return CM1_TOKEN_DOT; }

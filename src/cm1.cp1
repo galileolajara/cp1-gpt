@@ -90,6 +90,7 @@ clear-memory() {
    .array-dim-count = 0
    .field-count = 0
    .stored-field-count = 0
+   .field-bits = 0
    .field-offset = 0
    .field-max-size = 0
    .field-max-align = 0

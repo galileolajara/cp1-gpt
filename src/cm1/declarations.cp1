@@ -86,6 +86,7 @@ current-stars'stars
 #field-limit = 1024
 fields'field.[#field-limit]
 field-count'u16
+field-bits'u32
 field-offset'u32
 field-max-size'u32
 field-max-align'u32
@@ -95,6 +96,8 @@ field(type'type, stars'stars, name'id, array-dims'u32[], dimension-count'u32, lo
       reject()
    }
    field' = .fields[.field-count++]
+   field.bit-width = 0
+   field.bit-start = 0
    field.declared-type = type
    field.declared-depth = stars
    field.resolved-type = type.final-type(stars, field.resolved-depth)
@@ -118,9 +121,44 @@ field(type'type, stars'stars, name'id, array-dims'u32[], dimension-count'u32, lo
    } else {
       field-offset' = (.field-offset + (field-align - 1)) & (0xffffffff ^ (field-align - 1))
       .field-offset = field-offset + field-size
+      .field-bits = .field-offset * 8
       field.offset = field-offset
    }
 }
+// The POSIX targets are little-endian. A field can share an aligned
+// storage unit with a predecessor, but must fit entirely inside that unit.
+bit-field(name'id, width'u64, pointers'usz, location'line-info) @process @real-name(cm1_act_bit_field) {
+   type' = .declarator-type.final-type(#0, depth?)
+   if (||, !.native, native-windows-fields(), pointers != 0, depth != #0, !type.is-integer()) {
+      'c1.stdout{location ": Bit-fields require a native POSIX integer type\n"}
+      reject()
+   }
+   size' = type-storage-size(type, #0, location)
+   bits' = size * 8
+   if (width > bits) || (&&, width == 0, name != #nil) {
+      'c1.stdout{location ": Invalid bit-field width\n"}
+      reject()
+   }
+   cursor' = .field-bits
+   if .current-type.kind == #union { cursor = 0 }
+   start' = cursor % bits
+   if (width == 0) || ((start + width) > bits) {
+      if start != 0 { cursor += bits - start }
+      start = 0
+   }
+   if width != 0 {
+      field(type, #0, name, null, 0, location)
+      member' = .fields[.field-count - 1]
+      member.offset = (cursor - start) / 8
+      member.bit-start = start
+      member.bit-width = width
+   }
+   if .current-type.kind != #union {
+      .field-bits = cursor + 'u32(width)
+      .field-offset = (.field-bits + 7) / 8
+   }
+}
+native-windows-fields()'bool @real-name(gp_native_windows)
 aggregate-begin(type'type, is-union'bool, location'line-info, typedef'bool) @process @real-name(cm1_act_aggregate_begin) {
    if type == null {
       type = new-type()
@@ -167,6 +205,28 @@ aggregate-align(alignment'u32, location'line-info) @process @real-name(cm1_act_a
    }
    if alignment > .field-max-align { .field-max-align = alignment }
 }
+// Packed layout is specified after the closing brace, so replay offsets
+// using each member's unpadded size before publishing the type.
+aggregate-pack(location'line-info) @process @real-name(cm1_act_aggregate_pack) {
+   if !.native {
+      'c1.stdout{location ": Packed records require native compilation\n"}
+      reject()
+   }
+   .field-max-align = 1
+   .field-offset = 0
+   loop i' = 0; .field-count; i++ {
+      member' = .fields[i]
+      if member.bit-width != 0 {
+         'c1.stdout{location ": Packed bit-fields are unsupported\n"}
+         reject()
+      }
+      if .current-type.kind == #struct {
+         member.offset = .field-offset
+         if member.dimension-count != 0 { .field-offset += member.array-size }
+         else { .field-offset += type-storage-size(member.resolved-type, member.resolved-depth, location) }
+      }
+   }
+}
 aggregate-end() @process @real-name(cm1_act_aggregate_end) {
    field-count' = .field-count
    .field-count = 0
@@ -187,6 +247,7 @@ aggregate-end() @process @real-name(cm1_act_aggregate_end) {
    } else {
       type.size = (.field-offset + (.field-max-align - 1)) & (0xffffffff ^ (.field-max-align - 1))
    }
+   .field-bits = 0
    .field-offset = 0
    .field-max-size = 0
    .field-max-align = 0

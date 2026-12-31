@@ -93,6 +93,16 @@ emit-var(node'expr, result-depth'stars&, stack-depth'stars&)'type {
    return null
 }
 
+// Shift through a 64-bit value so signed fields are sign-extended from
+// the declared width even when the underlying integer is narrower.
+extract-bits(member'field) {
+   wide' = .builtin-by-kind['type-kind#u64]
+   bc-push-i32(64 - (member.bit-start + member.bit-width))
+   bc-int-binary(#shl, wide)
+   if member.resolved-type.is-signed-integer() { wide = .builtin-by-kind['type-kind#i64] }
+   bc-push-i32(64 - member.bit-width)
+   bc-int-binary(#shr, wide)
+}
 emit-field(node'expr, result-depth'stars&, stack-depth'stars&)'type {
    expr'expr-field = node
    type' = expr.obj.output(pointer-depth?, value-depth?)
@@ -113,6 +123,7 @@ emit-field(node'expr, result-depth'stars&, stack-depth'stars&)'type {
       } elif field.resolved-depth == #0 {
          if field-type.is-arithmetic() {
             bc-push-mem-arithmetic(field-type)
+            if field.bit-width != 0 { extract-bits(field) }
             result-depth = #0
             stack-depth = #0
             return field-type

@@ -276,6 +276,23 @@ static bool source_stamp(const struct stat *st, uint64_t *stamp) {
     return true;
 }
 
+// Reuse the compiler's owner-checked, descriptor-relative cache directory
+// and atomic publication for CM1. Never require a writable working tree.
+size_t gp_header_cache(uint64_t key, void *data, size_t size, bool save) {
+    char path[] = "cp1-tmp/cm1-headers";
+    int dir = cache_dir(path, save);
+    if (dir < 0) return 0;
+    char name[32];
+    snprintf(name, sizeof name, "%016llx.bin", (unsigned long long)key);
+    if (save) return write_entry(dir,name,data,size,false) ? size : 0;
+    return read_entry(dir,name,data,size);
+}
+
+bool gp_header_stamp(int fd, const char *path, uint64_t *stamp) {
+    struct stat st;
+    return !(fd < 0 ? stat(path,&st) : fstat(fd,&st)) && source_stamp(&st,stamp);
+}
+
 // Probe candidates in exactly the normal include order. Only a verified
 // image can bypass open(). On misses stamp the actual descriptor to avoid
 // attributing bytes to an earlier file replaced between stat and open.
