@@ -33,7 +33,7 @@ CM1_SNAPSHOT ?= bootstrap
 CM1_LINKER ?= clang
 
 .PHONY: all cp1-meta test native-test cm1-self-test cp1-self-test self-test update-bootstrap check-bootstrap isolated-test
-all: $(TOOLS)
+all: $(TOOLS) bin/cp1
 cp1-meta: bin/cp1-meta
 build lib bin:
 	mkdir -p $@
@@ -78,6 +78,9 @@ lib/libcp1.a: $(OBJECTS) | lib
 	$(AR) rcs $@.new $(OBJECTS)
 	mv $@.new $@
 bin/cp1-compile: build/cli.o
+# The short command follows the atomically replaced compiler.
+bin/cp1: bin/cp1-compile
+	ln -sf cp1-compile $@
 bin/cp1-parse: build/parse-cli.o
 bin/cp1-meta: build/meta-cli.o
 bin/cm1: build/cm1-cli.o

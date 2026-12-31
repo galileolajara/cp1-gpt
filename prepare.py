@@ -203,7 +203,7 @@ def compiler_sources():
         'frontend': ['src/cm1.cp1', 'src/intern.cp1', 'src/bytecode.cp1',
                      'src/sink.cp1', 'build/cm1/tokens.cp1', *sorted(Path('src/cm1').glob('*.cp1'))],
         'host': ['src/'+n+'.cp1' for n in
-                 ('options','files','arena','pipeline','bindings','diagnostics')],
+                 ('options','link','files','arena','pipeline','bindings','diagnostics')],
     }
 
 

@@ -70,6 +70,14 @@ def test_host_objects():
     for output in ('host.o', 'both.o', 'cm1.o'):
         assert Path(output).read_bytes() == Path('explicit.o').read_bytes(), output
 
+    # Both drivers must pass the same explicit target to the linker. An
+    # existing .obj is also a valid input regardless of its host format.
+    run(BIN/'cp1-compile', '-target', host_target(), '-x', 'direct', 'host.cp1')
+    run('./direct')
+    shutil.copyfile('explicit.o', 'explicit.obj')
+    run(BIN/'cm1', '-target', host_target(), '-x', 'linked', 'explicit.obj')
+    run('./linked')
+
 
 def check_emulator_host():
     if sys.platform != 'darwin' or platform.machine().lower() not in ('arm64', 'aarch64'):

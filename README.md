@@ -3,9 +3,10 @@
 ## CP1 and CM1
 
 **CP1** is a statically typed language that can produce C source, native
-object files, or both. For native objects, CP1 passes the generated C
+objects and executables. For native builds, CP1 passes the generated C
 directly to **CM1** in memory. CM1 compiles a subset of C to native
-object files or to bytecode for its embeddable interpreter.
+objects or to bytecode for its embeddable interpreter. Both tools use
+Clang for the final link when you request an executable.
 
 The two work together at compile time. To expand a native `meta` template,
 CP1 translates the generator to C and uses CM1 to run it. The resulting
@@ -18,7 +19,7 @@ one [embeddable library](#embedding).
 
 ## CP1 top features
 
-* **Native builds.** Use `-o` to compile a CP1 program to a
+* **Native builds.** Use `-x` to build an executable or `-o` to produce a
   [native object](#cm1-native-objects). Add `-c` to keep a copy of the C source.
 * **Methods and overloads.** Define [methods on structs](tests/cases/methods.cp1)
   and [overload functions](tests/cases/functions.cp1) by argument count.
@@ -114,8 +115,17 @@ bin/cp1-reuse --help
 bin/cp1-meta --help
 ```
 
-Choose the output files with `-o` and `-c`. Both object modes use the
-same in-memory C text. CP1 writes the program's C source only with `-c`.
+Use `-x` to compile and link a program in one command. The short command
+`bin/cp1` points to `bin/cp1-compile`. Add `-c` to save the generated C.
+
+```sh
+bin/cp1 -x build/example tests/cases/templates.cp1
+build/example
+bin/cp1-compile -x build/example -c build/example.c tests/cases/templates.cp1
+```
+
+Use `-o` for a native object. Both tools reject `-o` and `-x` together.
+CP1 feeds CM1 the same in-memory C text with or without `-c`.
 
 ```sh
 bin/cp1-compile -o build/example.o tests/cases/templates.cp1
@@ -139,7 +149,7 @@ bin/cp1-reuse tests/cases/templates.cp1 build/first.c tests/cases/reflection.cp1
 
 The compiler accepts multiple source paths, `-I dir`, `-Dkey=value`,
 `-g deps.d`, `-P`, `-w`, `-d prefix`, `-F comment` and `-G keyword`.
-With `-o`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
+With `-o` or `-x`, CP1 passes `-I` and `-D` to CM1 too. Use C macro names for
 definitions and `-I` for headers outside the working directory.
 The dependency file lists the requested outputs and their CP1 sources.
 `cp1-reuse` takes input/output pairs, runs them in order, continues after
@@ -235,17 +245,24 @@ be deleted. If the directory is unwritable, the original error is still reported
 
 ### CM1 native objects
 
-Both `cp1-compile` and `cm1` default to the host operating system and CPU
-architecture. To build and run a CP1 program on the host, use
+Use `cm1 -x` with one C source or one existing `.o` or `.obj` file.
+For C input, CM1 generates the object. For object input it skips compilation.
+These examples use the C file saved above.
 
 ```sh
-bin/cp1-compile -o build/methods.o tests/cases/methods.cp1
-clang build/methods.o -o build/methods
-build/methods
+bin/cm1 -x build/example build/example.c
+bin/cm1 -c build/example.c -o build/example.o
+bin/cm1 -x build/example build/example.o
 ```
 
-For an existing C file, use `bin/cm1 -c build/example.c -o build/example.o`.
-To cross-compile, pass `-target` with one of the following names.
+Both tools use `clang` on `PATH` only for the link step. They remove
+temporary objects after linking and replace the executable only after a
+successful link. To link multiple objects or add libraries, use `-o` and
+invoke your linker separately.
+
+Both tools default to the host operating system and CPU. Use `-target`
+to cross-compile. Linking with `-x` also requires a working linker and
+system libraries for the selected target.
 
 ```sh
 bin/cp1-compile -target linux-x64 -o build/methods-linux.o tests/cases/methods.cp1
@@ -263,8 +280,8 @@ LLVM backend, optimizer or VM runtime for these objects. Use a linker and
 libraries for the selected target. For Windows, use the Microsoft C ABI.
 Native objects contain no LTO bitcode or source-level debug information.
 
-The same command arguments work with `cm1_compile()`. Native mode accepts
-one C input and optional `-I` and `-D` arguments. The headers in
+The same command arguments work with `cm1_compile()`. For C input, use
+`-I` and `-D` to add header directories and macro definitions. The headers in
 [`include/cm1`](include/cm1) provide a limited set of declarations. Supply
 additional declarations for external libraries and compile their implementations
 separately. Full SDK headers and arbitrary C extensions are outside the

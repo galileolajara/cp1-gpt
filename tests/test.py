@@ -79,8 +79,8 @@ class Programs(DiagnosticCases, unittest.TestCase):
 
     def test_command_help(self):
         tools = {
-            'cm1': ('-target', '-c', '-o', '-I', '-D', 'config.cfg', 'output.cm1'),
-            'cp1-compile': ('-target', '-c', '-o', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
+            'cm1': ('-target', '-c', '-o', '-x', 'clang', 'input.o', '-I', '-D', 'config.cfg', 'output.cm1'),
+            'cp1-compile': ('-target', '-c', '-o', '-x', 'clang', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
             'cp1-parse': ('.cp1-b', '.cp1-h'),
             'cp1-reuse': ('output.c', '255'),
             'cp1-meta': ('output-prefix', 'stdout', 'generated.cp1'),
@@ -423,6 +423,63 @@ chmod +x "$target"
                 self.assertEqual(path.read_bytes(), b'previous')
         self.assertIn('distinct output paths', self.invoke(BIN/'cp1-compile', 'app.cp1',
                       '-c', 'app.o', '-o', 'app.o', status=1))
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_cm1_executables(self):
+        (self.work/'subdir/value.h').write_text('#define ANSWER VALUE\n')
+        (self.work/'app.c').write_text('#include "value.h"\nint main(void) { return ANSWER; }\n')
+        flags = ('-Isubdir', '-DVALUE=42')
+        self.invoke(BIN/'cm1', '-x', 'subdir/my app', 'app.c', *flags, helpers=True)
+        self.invoke('./subdir/my app', status=42)
+        self.assertFalse(list(self.work.rglob('*.o')))
+
+        # An existing object is a linker input. Leave the caller's bytes intact.
+        self.invoke(BIN/'cm1', '-c', 'app.c', '-o', '@my app.o', *flags)
+        obj = self.work/'@my app.o'
+        original = obj.read_bytes()
+        self.invoke(BIN/'cm1', '-x', 'program', obj.name, helpers=True)
+        self.invoke('./program', status=42)
+        self.assertEqual(obj.read_bytes(), original)
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_cp1_executables(self):
+        self.invoke(BIN/'cp1', '-x', 'program', 'methods.cp1', helpers=True)
+        self.invoke('./program')
+        self.assertFalse((self.work/'methods.c').exists())
+        self.assertFalse(list(self.work.rglob('*.o')))
+        self.invoke(BIN/'cp1-compile', '-x', 'program', '-c', 'methods.c',
+                    '-g', 'methods.d', 'methods.cp1', helpers=True)
+        self.invoke('./program')
+        self.assertEqual((self.work/'methods.d').read_text(), 'program methods.c: methods.cp1\n')
+        self.invoke(BIN/'cp1-compile', '-c', 'reference.c', 'methods.cp1')
+        self.assertEqual((self.work/'methods.c').read_bytes(), (self.work/'reference.c').read_bytes())
+        self.assertFalse(list(self.work.rglob('*.tmp.*')))
+
+    def test_link_errors(self):
+        program = self.work/'program'
+        program.write_bytes(b'previous')
+        for tool, source in [('cm1', 'twice.c'), ('cp1-compile', 'methods.cp1')]:
+            for flags, reason in [
+                    (['-x', 'program', '-o', 'app.o'], 'mutually exclusive'),
+                    (['-o', 'app.o', '-x', 'program'], 'mutually exclusive'),
+                    (['-x', 'program', '-x', 'other'], 'Repeated option'),
+                    (['-x'], 'Missing value'),
+                    (['-x', source], 'Input and output paths must differ'),
+                    (['-x', 'program'], 'Cannot start clang')]:
+                with self.subTest(tool=tool, flags=flags):
+                    log = self.invoke(BIN/tool, source, *flags, status=1)
+                    self.assertIn(reason, log)
+        for flag in ('-c', '-g'):
+            log = self.invoke(BIN/'cp1-compile', '-x', 'program', flag, 'program',
+                              'methods.cp1', status=1)
+            self.assertIn('distinct output path', log)
+        # The object compiles but has no main. A real link failure must
+        # preserve the last working executable and clean up the private files.
+        log = self.invoke(BIN/'cm1', '-x', 'program', 'twice.c', status=1, helpers=True)
+        self.assertIn('Linking with clang failed', log)
+        self.assertNotIn('previous', log)
+        self.assertEqual(program.read_bytes(), b'previous')
+        self.assertFalse((self.work/'app.o').exists())
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
     def test_cm1(self):

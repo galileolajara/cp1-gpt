@@ -19,5 +19,6 @@ extern ssize_t write(int fd, const void *buffer, size_t size);
 #ifdef __CM1_NATIVE__
 extern int fchdir(int fd);
 extern int mkstemp(char *name);
+extern int rmdir(const char *path);
 extern int getpid(void);
 #endif

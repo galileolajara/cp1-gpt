@@ -3,10 +3,14 @@ require "src/cli-help.cp1"
 main(count'cint, args'char[][])'cint {
    if help-requested(count, args) {
       'libc.printf("Usage: cm1 [-target OS-ARCH] -c input.c -o output.o [options]\n"
+                   "       cm1 [-target OS-ARCH] -x program input.c|input.o|input.obj [options]\n"
                    "       cm1 input.c config.cfg binding.c output.cm1 [options]\n\n"
-                   "Native objects\n"
+                   "Native objects and executables\n"
                    "  -c FILE          Compile one C source file using CM1's C subset.\n"
-                   "  -o FILE          Write a relocatable object for linking.\n")
+                   "  -o FILE          Write a relocatable object for linking.\n"
+                   "  -x FILE          Link an executable with clang. CM1 compiles .c inputs\n"
+                   "                   first. Existing .o and .obj files go straight to clang.\n"
+                   "                   The -o and -x options are mutually exclusive.\n")
       print-targets()
       'libc.printf("\nBytecode and C bindings\n"
                    "  Start config.cfg with CM1 or C, then list one function name per line.\n"
@@ -19,7 +23,9 @@ main(count'cint, args'char[][])'cint {
                    "  -Dname=value     Define a preprocessor macro.\n"
                    "  -h, --help       Show this help and exit.\n\n"
                    "Examples\n"
+                   "  cm1 -x main main.c\n"
                    "  cm1 -c main.c -o main.o\n"
+                   "  cm1 -x main main.o\n"
                    "  cm1 -target windows-arm64 -c main.c -o main.obj\n"
                    "  printf 'CM1\\ntwice\\n' > math.cfg\n"
                    "  cm1 math.c math.cfg binding.c math.cm1\n")

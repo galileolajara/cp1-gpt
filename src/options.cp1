@@ -36,6 +36,11 @@ using 'engine {
    same-path(a'char[], b'char[])'bool {
       return (&&, a != null, b != null, 'c.strcmp(a, b) == 0)
    }
+   native-destination(object'char[], executable'char[])'char[] {
+      if executable == null { return object }
+      if object != null { fail("-o and -x are mutually exclusive") }
+      return executable
+   }
    // Configuration names are views into the workspace until bytecode emission.
    cm1-config(path'char[], names'char[][], count'u32&)'bool {
       cfg'char[] = load(path, len?)
@@ -69,10 +74,11 @@ using 'engine {
       native' = (&&, n > 0, args[0][0] == ''-) || (&&, n > 1, args[1][0] == ''-)
       source'char[] = null
       object'char[] = null
+      executable'char[] = null
       target'char[] = null
       first' = 0
       if !native {
-         if n < 4 { fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
+         if n < 4 { fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program input.c|input.o\n    or cm1 input.c config.cfg output.c output.cm1 [-I dir] [-Dname=value]") }
          if 'c.strcmp(args[2], args[3]) == 0 { fail("CM1 requires two distinct output paths") }
          first = 4
       }
@@ -82,7 +88,7 @@ using 'engine {
          arg' = args[i++]
          if native {
             if arg[0] != ''- {
-               if source != null { fail("Expected a single C source") }
+               if source != null { fail("Expected a single input file") }
                source = arg
                continue
             }
@@ -93,6 +99,10 @@ using 'engine {
             }
             if arg[1] == ''o {
                object = output-option(arg, object, n, args, i)
+               continue
+            }
+            if arg[1] == ''x {
+               executable = output-option(arg, executable, n, args, i)
                continue
             }
          }
@@ -109,12 +119,22 @@ using 'engine {
       }
       add-include(directory(true))
       if native {
-         if (source == null) || (object == null) {
-            fail("Usage: cm1 [-target <macos|linux|windows>-<x64|arm64>] -c input.c -o output.o [-I dir] [-Dname=value]")
+         destination' = native-destination(object, executable)
+         if (source == null) || (destination == null) {
+            fail("Usage: cm1 [-target os-arch] -c input.c -o output.o\n    or cm1 [-target os-arch] -x program input.c|input.o [-I dir] [-Dname=value]")
          }
-         if 'c.strcmp(source, object) == 0 { fail("Input and output paths must differ") }
+         if same-path(source, destination) { fail("Input and output paths must differ") }
+         if executable != null {
+            suffix' = 'c.strrchr(source, ''.)
+            if same-path(suffix, ".o") || same-path(suffix, ".obj") {
+               link-program(executable, target, source)
+               return
+            }
+            if !same-path(suffix, ".c") { fail("-x expects a .c, .o or .obj input file") }
+         }
          native-build(source, target, null, 0, .includes, .include-path-count, defs, dc)
-         save(object, .cm1-output.data, .cm1-output.len)
+         if executable != null { link-program(executable, target, null)
+         } else { save(object, .cm1-output.data, .cm1-output.len) }
          return
       }
       names'char[][] = reserve(8192 * 'ref['usz])
@@ -142,6 +162,7 @@ using 'engine {
       dc' = 'u16(0)
       c-output'char[] = null
       object'char[] = null
+      executable'char[] = null
       target'char[] = null
       debug'char[] = null
       comment'char[] = null
@@ -162,6 +183,8 @@ using 'engine {
             c-output = output-option(arg, c-output, n, args, i)
          } elif arg[1] == ''o {
             object = output-option(arg, object, n, args, i)
+         } elif arg[1] == ''x {
+            executable = output-option(arg, executable, n, args, i)
          } else {
             opt' = arg[1]
             if (&&, opt != ''I, opt != ''D, opt != ''g, opt != ''d, opt != ''F, opt != ''G) {
@@ -185,16 +208,18 @@ using 'engine {
             } else { keyword = value }
          }
       }
-      if (count == 0) || (&&, c-output == null, object == null) {
-         fail("Usage: cp1-compile [-c output.c] [-o output.o] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P]")
+      destination' = native-destination(object, executable)
+      if (count == 0) || (&&, c-output == null, destination == null) {
+         fail("Usage: cp1-compile [-c output.c] [-o output.o | -x program] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P]")
       }
-      if (target != null) && (object == null) { fail("-target requires -o") }
+      if (target != null) && (destination == null) { fail("-target requires -o or -x") }
       if same-path(c-output, object) { fail("-c and -o require distinct output paths") }
-      if same-path(deps, c-output) || same-path(deps, object) {
+      if same-path(c-output, executable) { fail("-c and -x require distinct output paths") }
+      if same-path(deps, c-output) || same-path(deps, destination) {
          fail("-g requires a distinct output path")
       }
       loop i' = 0; count; i++ {
-         if (||, same-path(paths[i], object), same-path(paths[i], c-output), same-path(paths[i], deps)) {
+         if (||, same-path(paths[i], destination), same-path(paths[i], c-output), same-path(paths[i], deps)) {
             fail("Input and output paths must differ")
          }
       }
@@ -202,21 +227,22 @@ using 'engine {
       if deps != null {
          .deps-cap = 256 * 1024
          .deps = reserve(.deps-cap)
-         if object == null { .deps-len = format(.deps, .deps-cap, "%s:", c-output)
-         } elif c-output == null { .deps-len = format(.deps, .deps-cap, "%s:", object)
-         } else { .deps-len = format(.deps, .deps-cap, "%s %s:", object, c-output) }
+         if destination == null { .deps-len = format(.deps, .deps-cap, "%s:", c-output)
+         } elif c-output == null { .deps-len = format(.deps, .deps-cap, "%s:", destination)
+         } else { .deps-len = format(.deps, .deps-cap, "%s %s:", destination, c-output) }
       }
       mark' = .used
       if !compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false) { return }
       out' = .jobs[0].generated
-      if object != null {
+      if destination != null {
          // Release CP1's scratch space. Only the generated text must survive
          // into CM1. The optional C destination is never opened for reading.
          out.data = keep(mark, out.data, out.len)
          .includes[.include-path-count - 1] = directory(true)
          native-build("<generated C>", target, out.data, out.len, .includes, .include-path-count, defs, dc)
+         if executable != null { link-program(executable, target, null) }
       }
-      if c-output != null { publish(c-output, out.data, out.len, null, 0, object == null) }
+      if c-output != null { publish(c-output, out.data, out.len, null, 0, destination == null) }
       if object != null { save(object, .cm1-output.data, .cm1-output.len) }
       if deps != null {
          .deps[.deps-len++] = ''\n
