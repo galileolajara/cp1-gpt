@@ -1,5 +1,5 @@
-/* Only the standalone compiler drivers opt in. The public compile functions
- * never interpret application arguments or call the generated program. */
+/* CLI execution is independent of any @compile generators that run while
+ * compiling the program. Each mapping owns its own entry and lifetime. */
 static int run_argc;
 static char **run_argv;
 
@@ -40,7 +40,12 @@ static void *host_import(const char *name) {
     return address;
 }
 
-static void prepare_execution(unsigned entry, bool saved) {
+typedef struct {
+    uint8_t *base, *entry;
+    size_t size;
+} MappedProgram;
+
+static MappedProgram map_program(unsigned entry, bool saved) {
     // For -- alone, lay out the live sections without a file header,
     // process startup shim, loader metadata or signature. For -x plus --,
     // reuse the file writer's relative displacements and section addresses.
@@ -84,7 +89,13 @@ static void prepare_execution(unsigned entry, bool saved) {
         native_error("Cannot make generated code executable");
     }
     __builtin___clear_cache((char *)base + text, (char *)base + text + code->len);
-    run_main = (int (*)(int, char **, char **))(base + text + entry);
+    MappedProgram program = {base, base + text + entry, size};
+    return program;
+}
+
+static void prepare_execution(unsigned entry, bool saved) {
+    MappedProgram program = map_program(entry, saved);
+    run_main = (int (*)(int, char **, char **))program.entry;
 }
 
 // Enter main only after output publication and compiler/cache cleanup. Keep

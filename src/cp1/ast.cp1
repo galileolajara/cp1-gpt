@@ -1,6 +1,9 @@
 'c = 'libc
 'c1 = 'libcp1
 using 'cp1 {
+// The original JavaScript flag occupies one byte in both parser images.
+// Preserve its first two values when selecting a third execution backend.
+enum 'template-backend[#bytecode, #js, #compiled]'u8
 // The parser retains source structure for serialization. Only the compiler
 // needs resolved types, file IDs and the expressions used for C emission.
 meta #build-ast {
@@ -407,7 +410,7 @@ meta #build-ast {
          line-count'u32,
          with-reflection'bool,
          no-cache'bool,
-         js'bool,
+         backend'template-backend,
 #  if .compile {
          file'file,
 #  }

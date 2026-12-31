@@ -35,6 +35,7 @@
 %token SPACE_OR_EQUAL SPACE_XOR_EQUAL BASE EXCLAMATION LOOP LOOP_WITH_SEMICOLON IF.
 %token SPACE_ELIF SPACE_ELSE SWITCH SPACE_AT_FALL_THROUGH CASE DEFAULT CONTINUE BREAK.
 %token RETURN SPACE_AT_EXTERN SPACE_AT_ALIGNED SPACE_AT_SOA_FIELD AT.
+%token SPACE_AT_COMPILE.
 %include {
 #include "diagnostic.h"
 extern uint8_t meta_is_js;
@@ -148,10 +149,19 @@ decl_template_inst ::= HASH_ID(name) TEMPLATE_JSON(json).
    { cp1_act_decl_template_inst(name.basic.id, json.basic.row, json.basic.col); }
 
 decl ::= decl_template_inst.
+// id is the cache opt-out, id2 is the template backend (bytecode 0,
+// QuickJS 1, compiled CP1 2), id3 enables JavaScript reflection. Select
+// the block scanner before it consumes the opening brace.
 meta_reflection(l) ::= .
    { l.basic.id = 0; l.basic.id2 = 0; l.basic.id3 = 0; meta_is_js = 0; }
 meta_reflection(l) ::= SPACE_AT_NO_CACHE.
    { l.basic.id = 1; l.basic.id2 = 0; l.basic.id3 = 0; meta_is_js = 0; }
+meta_reflection(l) ::= SPACE_AT_COMPILE.
+   { l.basic.id = 0; l.basic.id2 = 2; l.basic.id3 = 0; meta_is_js = 0; }
+meta_reflection(l) ::= SPACE_AT_COMPILE SPACE_AT_NO_CACHE.
+   { l.basic.id = 1; l.basic.id2 = 2; l.basic.id3 = 0; meta_is_js = 0; }
+meta_reflection(l) ::= SPACE_AT_NO_CACHE SPACE_AT_COMPILE.
+   { l.basic.id = 1; l.basic.id2 = 2; l.basic.id3 = 0; meta_is_js = 0; }
 meta_reflection(l) ::= SPACE_AT_JS.
    { l.basic.id = 0; l.basic.id2 = 1; l.basic.id3 = 0; meta_is_js = 1; }
 meta_reflection(l) ::= SPACE_AT_JS SPACE_AT_NO_CACHE.

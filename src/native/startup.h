@@ -170,16 +170,19 @@ static unsigned runtime_library(const char *name) {
     return 0;
 }
 
+static void prepare_local_slot(LinkSymbol *s) {
+    if (!s->indirect) return;
+    s->slot = space_for(writable, 8);
+    add_fix(DATA, s->slot, PTR64, s, 0);
+}
+
 static void prepare_imports(void) {
     pad_to(writable, 8);
     for (unsigned i = 0; i < name_count(); i++) {
         LinkSymbol *s = link_name(i);
         if (!s->referenced) continue;
         if (s->section) {
-            if (s->indirect) {
-                s->slot = space_for(writable, 8);
-                add_fix(DATA, s->slot, PTR64, s, 0);
-            }
+            prepare_local_slot(s);
             continue;
         }
         if (platform == WINDOWS && !strncmp(s->name, "__imp_", 6)) {

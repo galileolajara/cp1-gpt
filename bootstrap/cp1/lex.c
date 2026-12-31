@@ -991,22 +991,22 @@ yy51:
 			case 34: goto yy402;
 			case 35: goto yy404;
 			case 36: goto yy410;
-			case 37: goto yy436;
-			case 38: goto yy438;
-			case 39: goto yy440;
-			case 40: goto yy442;
-			case 41: goto yy444;
-			case 42: goto yy446;
-			case 43: goto yy450;
-			case 44: goto yy458;
-			case 45: goto yy460;
-			case 46: goto yy488;
-			case 47: goto yy490;
-			case 48: goto yy492;
-			case 49: goto yy512;
-			case 50: goto yy533;
-			case 51: goto yy544;
-			default: goto yy614;
+			case 37: goto yy437;
+			case 38: goto yy439;
+			case 39: goto yy441;
+			case 40: goto yy443;
+			case 41: goto yy445;
+			case 42: goto yy447;
+			case 43: goto yy451;
+			case 44: goto yy459;
+			case 45: goto yy461;
+			case 46: goto yy490;
+			case 47: goto yy492;
+			case 48: goto yy494;
+			case 49: goto yy515;
+			case 50: goto yy537;
+			case 51: goto yy549;
+			default: goto yy619;
 		}
 yy52:
 		++YYCURSOR;
@@ -8417,43 +8417,44 @@ yy311:
 yy312:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy415;
+			case 'm': goto yy415;
+			case 'n': goto yy416;
 			default: goto yy51;
 		}
 yy313:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '1': goto yy416;
+			case '1': goto yy417;
 			default: goto yy51;
 		}
 yy314:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy417;
+			case 'c': goto yy418;
 			default: goto yy51;
 		}
 yy315:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy418;
+			case 'n': goto yy419;
 			default: goto yy51;
 		}
 yy316:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy419;
+			case 't': goto yy420;
 			default: goto yy51;
 		}
 yy317:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy420;
+			case 'l': goto yy421;
 			default: goto yy51;
 		}
 yy318:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy421;
+			case 'l': goto yy422;
 			default: goto yy51;
 		}
 yy319:
@@ -8462,69 +8463,69 @@ yy319:
 yy320:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'i': goto yy422;
+			case 'i': goto yy423;
 			default: goto yy51;
 		}
 yy321:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy423;
+			case 't': goto yy424;
 			default: goto yy51;
 		}
 yy322:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy424;
+			case '-': goto yy425;
 			default: goto yy51;
 		}
 yy323:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy425;
+			case 'e': goto yy426;
 			default: goto yy51;
 		}
 yy324:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'o': goto yy426;
+			case 'o': goto yy427;
 			default: goto yy51;
 		}
 yy325:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy427;
-			case 'f': goto yy428;
+			case 'a': goto yy428;
+			case 'f': goto yy429;
 			default: goto yy51;
 		}
 yy326:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy429;
+			case 'a': goto yy430;
 			default: goto yy51;
 		}
 yy327:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'r': goto yy430;
+			case 'r': goto yy431;
 			default: goto yy51;
 		}
 yy328:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case '\n':
-			case ' ': goto yy431;
+			case ' ': goto yy432;
 			default: goto yy51;
 		}
 yy329:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'f': goto yy433;
+			case 'f': goto yy434;
 			default: goto yy51;
 		}
 yy330:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy434;
+			case 'e': goto yy435;
 			default: goto yy51;
 		}
 yy331:
@@ -9516,28 +9517,28 @@ yy355:
 		yyaccept = 11;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy435;
+			case 'e': goto yy436;
 			default: goto yy88;
 		}
 yy356:
 		yyaccept = 11;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'l': goto yy437;
+			case 'l': goto yy438;
 			default: goto yy88;
 		}
 yy357:
 		yyaccept = 11;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'r': goto yy439;
+			case 'r': goto yy440;
 			default: goto yy88;
 		}
 yy358:
 		yyaccept = 11;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 't': goto yy441;
+			case 't': goto yy442;
 			default: goto yy88;
 		}
 yy359:
@@ -10048,7 +10049,7 @@ yy373:
 		yyaccept = 11;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 's': goto yy443;
+			case 's': goto yy444;
 			default: goto yy88;
 		}
 yy374:
@@ -10430,7 +10431,7 @@ yy389:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'k': goto yy445;
+			case 'k': goto yy446;
 			default: goto yy29;
 		}
 yy390:
@@ -10509,14 +10510,14 @@ yy392:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'i': goto yy447;
+			case 'i': goto yy448;
 			default: goto yy29;
 		}
 yy393:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'u': goto yy448;
+			case 'u': goto yy449;
 			default: goto yy29;
 		}
 yy394:
@@ -10595,21 +10596,21 @@ yy396:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy449;
+			case 'e': goto yy450;
 			default: goto yy29;
 		}
 yy397:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'r': goto yy451;
+			case 'r': goto yy452;
 			default: goto yy29;
 		}
 yy398:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'u': goto yy452;
+			case 'u': goto yy453;
 			default: goto yy29;
 		}
 yy399:
@@ -10832,28 +10833,28 @@ yy405:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'i': goto yy453;
+			case 'i': goto yy454;
 			default: goto yy29;
 		}
 yy406:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'r': goto yy454;
+			case 'r': goto yy455;
 			default: goto yy29;
 		}
 yy407:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'c': goto yy455;
+			case 'c': goto yy456;
 			default: goto yy29;
 		}
 yy408:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'c': goto yy456;
+			case 'c': goto yy457;
 			default: goto yy29;
 		}
 yy409:
@@ -10932,143 +10933,149 @@ yy411:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'n': goto yy457;
+			case 'n': goto yy458;
 			default: goto yy29;
 		}
 yy412:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'g': goto yy459;
+			case 'g': goto yy460;
 			default: goto yy29;
 		}
 yy413:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'g': goto yy461;
+			case 'g': goto yy462;
 			default: goto yy51;
 		}
 yy414:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy462;
+			case 'e': goto yy463;
 			default: goto yy51;
 		}
 yy415:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 's': goto yy463;
+			case 'p': goto yy464;
 			default: goto yy51;
 		}
 yy416:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy464;
+			case 's': goto yy465;
 			default: goto yy51;
 		}
 yy417:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy465;
+			case '-': goto yy466;
 			default: goto yy51;
 		}
 yy418:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy466;
+			case 'l': goto yy467;
 			default: goto yy51;
 		}
 yy419:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy467;
+			case 't': goto yy468;
 			default: goto yy51;
 		}
 yy420:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy468;
+			case 'e': goto yy469;
 			default: goto yy51;
 		}
 yy421:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'i': goto yy469;
+			case 'l': goto yy470;
 			default: goto yy51;
 		}
 yy422:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy470;
+			case 'i': goto yy471;
 			default: goto yy51;
 		}
 yy423:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy471;
+			case 'n': goto yy472;
 			default: goto yy51;
 		}
 yy424:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'b': goto yy472;
-			case 'c': goto yy473;
-			case 'd': goto yy474;
-			case 'n': goto yy475;
+			case 'a': goto yy473;
 			default: goto yy51;
 		}
 yy425:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'r': goto yy476;
+			case 'b': goto yy474;
+			case 'c': goto yy475;
+			case 'd': goto yy476;
+			case 'n': goto yy477;
 			default: goto yy51;
 		}
 yy426:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy477;
+			case 'r': goto yy478;
 			default: goto yy51;
 		}
 yy427:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy478;
+			case 'c': goto yy479;
 			default: goto yy51;
 		}
 yy428:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy479;
+			case 'l': goto yy480;
 			default: goto yy51;
 		}
 yy429:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy480;
+			case 'l': goto yy481;
 			default: goto yy51;
 		}
 yy430:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy481;
+			case '-': goto yy482;
 			default: goto yy51;
 		}
 yy431:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '\n':
-			case ' ': goto yy431;
-			default: goto yy432;
+			case '-': goto yy483;
+			default: goto yy51;
 		}
 yy432:
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_BOOL_AND_AND_SPACE; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case '\n':
+			case ' ': goto yy432;
+			default: goto yy433;
+		}
 yy433:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_ELIF; }
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_BOOL_AND_AND_SPACE; }
 yy434:
 		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_ELSE; }
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_ELIF; }
 yy435:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_ELSE; }
+yy436:
 		yyaccept = 37;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11136,11 +11143,11 @@ yy435:
 			case 'x':
 			case 'y':
 			case 'z': goto yy87;
-			default: goto yy436;
+			default: goto yy437;
 		}
-yy436:
-		{ l->cursor = cursor; return CP1_TOKEN_BASE; }
 yy437:
+		{ l->cursor = cursor; return CP1_TOKEN_BASE; }
+yy438:
 		yyaccept = 38;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11208,11 +11215,11 @@ yy437:
 			case 'x':
 			case 'y':
 			case 'z': goto yy87;
-			default: goto yy438;
+			default: goto yy439;
 		}
-yy438:
-		{ l->cursor = cursor; return CP1_TOKEN_BOOL; }
 yy439:
+		{ l->cursor = cursor; return CP1_TOKEN_BOOL; }
+yy440:
 		yyaccept = 39;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11280,11 +11287,11 @@ yy439:
 			case 'x':
 			case 'y':
 			case 'z': goto yy87;
-			default: goto yy440;
+			default: goto yy441;
 		}
-yy440:
-		{ l->cursor = cursor; return CP1_TOKEN_CHAR; }
 yy441:
+		{ l->cursor = cursor; return CP1_TOKEN_CHAR; }
+yy442:
 		yyaccept = 40;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11352,11 +11359,11 @@ yy441:
 			case 'x':
 			case 'y':
 			case 'z': goto yy87;
-			default: goto yy442;
+			default: goto yy443;
 		}
-yy442:
-		{ l->cursor = cursor; return CP1_TOKEN_INTC; }
 yy443:
+		{ l->cursor = cursor; return CP1_TOKEN_INTC; }
+yy444:
 		yyaccept = 41;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11424,11 +11431,11 @@ yy443:
 			case 'x':
 			case 'y':
 			case 'z': goto yy87;
-			default: goto yy444;
+			default: goto yy445;
 		}
-yy444:
-		{ l->cursor = cursor; return CP1_TOKEN_THIS; }
 yy445:
+		{ l->cursor = cursor; return CP1_TOKEN_THIS; }
+yy446:
 		yyaccept = 42;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11496,25 +11503,25 @@ yy445:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy446;
+			default: goto yy447;
 		}
-yy446:
-		{ l->cursor = cursor; return CP1_TOKEN_BREAK; }
 yy447:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
-		switch (yych) {
-			case 'n': goto yy482;
-			default: goto yy29;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_BREAK; }
 yy448:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'l': goto yy483;
+			case 'n': goto yy484;
 			default: goto yy29;
 		}
 yy449:
+		yyaccept = 7;
+		yych = *(YYMARKER = ++YYCURSOR);
+		switch (yych) {
+			case 'l': goto yy485;
+			default: goto yy29;
+		}
+yy450:
 		yyaccept = 43;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11582,53 +11589,53 @@ yy449:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy450;
+			default: goto yy451;
 		}
-yy450:
-		{ l->cursor = cursor; return CP1_TOKEN_FALSE; }
 yy451:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
-		switch (yych) {
-			case 't': goto yy484;
-			default: goto yy29;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_FALSE; }
 yy452:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'd': goto yy485;
+			case 't': goto yy486;
 			default: goto yy29;
 		}
 yy453:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'r': goto yy486;
+			case 'd': goto yy487;
 			default: goto yy29;
 		}
 yy454:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'n': goto yy487;
+			case 'r': goto yy488;
 			default: goto yy29;
 		}
 yy455:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 't': goto yy489;
+			case 'n': goto yy489;
 			default: goto yy29;
 		}
 yy456:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'h': goto yy491;
+			case 't': goto yy491;
 			default: goto yy29;
 		}
 yy457:
+		yyaccept = 7;
+		yych = *(YYMARKER = ++YYCURSOR);
+		switch (yych) {
+			case 'h': goto yy493;
+			default: goto yy29;
+		}
+yy458:
 		yyaccept = 44;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11696,11 +11703,11 @@ yy457:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy458;
+			default: goto yy459;
 		}
-yy458:
-		{ l->cursor = cursor; return CP1_TOKEN_UNION; }
 yy459:
+		{ l->cursor = cursor; return CP1_TOKEN_UNION; }
+yy460:
 		yyaccept = 45;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -11768,233 +11775,167 @@ yy459:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy460;
+			default: goto yy461;
 		}
-yy460:
-		{ l->cursor = cursor; return CP1_TOKEN_USING; }
 yy461:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'n': goto yy493;
-			default: goto yy51;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_USING; }
 yy462:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CASE; }
-yy463:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 't': goto yy494;
-			default: goto yy51;
-		}
-yy464:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 'n': goto yy495;
 			default: goto yy51;
 		}
-yy465:
+yy463:
 		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_DECL; }
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CASE; }
+yy464:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'i': goto yy496;
+			default: goto yy51;
+		}
+yy465:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 't': goto yy497;
+			default: goto yy51;
+		}
 yy466:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy496;
+			case 'n': goto yy498;
 			default: goto yy51;
 		}
 yy467:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'r': goto yy497;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_DECL; }
 yy468:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy498;
+			case '-': goto yy499;
 			default: goto yy51;
 		}
 yy469:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy499;
+			case 'r': goto yy500;
 			default: goto yy51;
 		}
 yy470:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case '-': goto yy501;
+			default: goto yy51;
+		}
+yy471:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'n': goto yy502;
+			default: goto yy51;
+		}
+yy472:
 		++YYCURSOR;
 		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_MAIN; }
-yy471:
+yy473:
 		++YYCURSOR;
 		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_META; }
-yy472:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'o': goto yy500;
-			default: goto yy51;
-		}
-yy473:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'a': goto yy501;
-			default: goto yy51;
-		}
 yy474:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy502;
+			case 'o': goto yy503;
 			default: goto yy51;
 		}
 yy475:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy503;
+			case 'a': goto yy504;
 			default: goto yy51;
 		}
 yy476:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy504;
+			case 'e': goto yy505;
 			default: goto yy51;
 		}
 yy477:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy505;
+			case 'a': goto yy506;
 			default: goto yy51;
 		}
 yy478:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case '-': goto yy506;
+			case 'l': goto yy507;
 			default: goto yy51;
 		}
 yy479:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy507;
+			case 'e': goto yy508;
 			default: goto yy51;
 		}
 yy480:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'f': goto yy508;
+			case '-': goto yy509;
 			default: goto yy51;
 		}
 yy481:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy509;
+			case 'e': goto yy510;
 			default: goto yy51;
 		}
 yy482:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
+		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'u': goto yy510;
-			default: goto yy29;
+			case 'f': goto yy511;
+			default: goto yy51;
 		}
 yy483:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
+		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy511;
-			default: goto yy29;
+			case 'a': goto yy512;
+			default: goto yy51;
 		}
 yy484:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case ' ': goto yy513;
+			case 'u': goto yy513;
 			default: goto yy29;
 		}
 yy485:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy514;
+			case 't': goto yy514;
 			default: goto yy29;
 		}
 yy486:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy515;
+			case ' ': goto yy516;
 			default: goto yy29;
 		}
 yy487:
-		yyaccept = 46;
+		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case '-': goto yy106;
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '_':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z': goto yy28;
-			default: goto yy488;
+			case 'e': goto yy517;
+			default: goto yy29;
 		}
 yy488:
-		{ l->cursor = cursor; return CP1_TOKEN_RETURN; }
+		yyaccept = 7;
+		yych = *(YYMARKER = ++YYCURSOR);
+		switch (yych) {
+			case 'e': goto yy518;
+			default: goto yy29;
+		}
 yy489:
-		yyaccept = 47;
+		yyaccept = 46;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
 			case '-': goto yy106;
@@ -12064,9 +12005,9 @@ yy489:
 			default: goto yy490;
 		}
 yy490:
-		{ l->cursor = cursor; return CP1_TOKEN_STRUCT; }
+		{ l->cursor = cursor; return CP1_TOKEN_RETURN; }
 yy491:
-		yyaccept = 48;
+		yyaccept = 47;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
 			case '-': goto yy106;
@@ -12136,114 +12077,192 @@ yy491:
 			default: goto yy492;
 		}
 yy492:
-		{ l->cursor = cursor; return CP1_TOKEN_SWITCH; }
+		{ l->cursor = cursor; return CP1_TOKEN_STRUCT; }
 yy493:
-		yych = *++YYCURSOR;
+		yyaccept = 48;
+		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy516;
-			default: goto yy51;
+			case '-': goto yy106;
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '_':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z': goto yy28;
+			default: goto yy494;
 		}
 yy494:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CONST; }
+		{ l->cursor = cursor; return CP1_TOKEN_SWITCH; }
 yy495:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy517;
+			case 'e': goto yy519;
 			default: goto yy51;
 		}
 yy496:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy518;
+			case 'l': goto yy520;
 			default: goto yy51;
 		}
 yy497:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'n': goto yy519;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CONST; }
 yy498:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy520;
+			case 'a': goto yy521;
 			default: goto yy51;
 		}
 yy499:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy521;
+			case 'c': goto yy522;
 			default: goto yy51;
 		}
 yy500:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'd': goto yy522;
+			case 'n': goto yy523;
 			default: goto yy51;
 		}
 yy501:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy523;
+			case 't': goto yy524;
 			default: goto yy51;
 		}
 yy502:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy524;
+			case 'e': goto yy525;
 			default: goto yy51;
 		}
 yy503:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'm': goto yy525;
+			case 'd': goto yy526;
 			default: goto yy51;
 		}
 yy504:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'o': goto yy526;
+			case 'c': goto yy527;
 			default: goto yy51;
 		}
 yy505:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 's': goto yy527;
+			case 'c': goto yy528;
 			default: goto yy51;
 		}
 yy506:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy528;
+			case 'm': goto yy529;
 			default: goto yy51;
 		}
 yy507:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'c': goto yy529;
+			case 'o': goto yy530;
 			default: goto yy51;
 		}
 yy508:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'i': goto yy530;
+			case 's': goto yy531;
 			default: goto yy51;
 		}
 yy509:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'r': goto yy531;
+			case 'n': goto yy532;
 			default: goto yy51;
 		}
 yy510:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'c': goto yy533;
+			default: goto yy51;
+		}
+yy511:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'i': goto yy534;
+			default: goto yy51;
+		}
+yy512:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'r': goto yy535;
+			default: goto yy51;
+		}
+yy513:
 		yyaccept = 7;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'e': goto yy532;
+			case 'e': goto yy536;
 			default: goto yy29;
 		}
-yy511:
+yy514:
 		yyaccept = 49;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -12311,122 +12330,128 @@ yy511:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy512;
-		}
-yy512:
-		{ l->cursor = cursor; return CP1_TOKEN_DEFAULT; }
-yy513:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case ' ': goto yy513;
-			case '"': goto yy534;
-			default: goto yy51;
-		}
-yy514:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
-		switch (yych) {
-			case ' ': goto yy535;
-			default: goto yy29;
+			default: goto yy515;
 		}
 yy515:
-		yyaccept = 7;
-		yych = *(YYMARKER = ++YYCURSOR);
-		switch (yych) {
-			case ' ': goto yy536;
-			default: goto yy29;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_DEFAULT; }
 yy516:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'd': goto yy537;
+			case ' ': goto yy516;
+			case '"': goto yy538;
 			default: goto yy51;
 		}
 yy517:
-		yych = *++YYCURSOR;
+		yyaccept = 7;
+		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'm': goto yy538;
-			default: goto yy51;
+			case ' ': goto yy539;
+			default: goto yy29;
 		}
 yy518:
-		yych = *++YYCURSOR;
+		yyaccept = 7;
+		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case 'o': goto yy539;
-			default: goto yy51;
+			case ' ': goto yy540;
+			default: goto yy29;
 		}
 yy519:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_EXTERN; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'd': goto yy541;
+			default: goto yy51;
+		}
 yy520:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'h': goto yy540;
+			case 'e': goto yy542;
 			default: goto yy51;
 		}
 yy521:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_INLINE; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'm': goto yy543;
+			default: goto yy51;
+		}
 yy522:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'y': goto yy541;
+			case 'o': goto yy544;
 			default: goto yy51;
 		}
 yy523:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'h': goto yy542;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_EXTERN; }
 yy524:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy543;
+			case 'h': goto yy545;
 			default: goto yy51;
 		}
 yy525:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'e': goto yy545;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_INLINE; }
 yy526:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy546;
+			case 'y': goto yy546;
 			default: goto yy51;
 		}
 yy527:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 's': goto yy547;
+			case 'h': goto yy547;
 			default: goto yy51;
 		}
 yy528:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy548;
+			case 'l': goto yy548;
 			default: goto yy51;
 		}
 yy529:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy549;
+			case 'e': goto yy550;
 			default: goto yy51;
 		}
 yy530:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy550;
+			case 'a': goto yy551;
 			default: goto yy51;
 		}
 yy531:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'g': goto yy551;
+			case 's': goto yy552;
 			default: goto yy51;
 		}
 yy532:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'a': goto yy553;
+			default: goto yy51;
+		}
+yy533:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 't': goto yy554;
+			default: goto yy51;
+		}
+yy534:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy555;
+			default: goto yy51;
+		}
+yy535:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'g': goto yy556;
+			default: goto yy51;
+		}
+yy536:
 		yyaccept = 50;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
@@ -12494,11 +12519,11 @@ yy532:
 			case 'x':
 			case 'y':
 			case 'z': goto yy28;
-			default: goto yy533;
+			default: goto yy537;
 		}
-yy533:
+yy537:
 		{ l->cursor = cursor; return CP1_TOKEN_CONTINUE; }
-yy534:
+yy538:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x01:
@@ -12627,10 +12652,10 @@ yy534:
 			case '~':
 			case 0x7F:
 				yyt1 = YYCURSOR;
-				goto yy552;
+				goto yy557;
 			case '"':
 				yyt1 = YYCURSOR;
-				goto yy553;
+				goto yy558;
 			case 0xC2:
 			case 0xC3:
 			case 0xC4:
@@ -12662,10 +12687,10 @@ yy534:
 			case 0xDE:
 			case 0xDF:
 				yyt1 = YYCURSOR;
-				goto yy554;
+				goto yy559;
 			case 0xE0:
 				yyt1 = YYCURSOR;
-				goto yy555;
+				goto yy560;
 			case 0xE1:
 			case 0xE2:
 			case 0xE3:
@@ -12682,111 +12707,114 @@ yy534:
 			case 0xEE:
 			case 0xEF:
 				yyt1 = YYCURSOR;
-				goto yy556;
+				goto yy561;
 			case 0xF0:
 				yyt1 = YYCURSOR;
-				goto yy557;
+				goto yy562;
 			case 0xF1:
 			case 0xF2:
 			case 0xF3:
 				yyt1 = YYCURSOR;
-				goto yy558;
+				goto yy563;
 			case 0xF4:
 				yyt1 = YYCURSOR;
-				goto yy559;
-			default: goto yy51;
-		}
-yy535:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case '"': goto yy560;
-			case '<': goto yy561;
-			case '[': goto yy562;
-			default: goto yy51;
-		}
-yy536:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case ' ': goto yy536;
-			case '"': goto yy563;
-			default: goto yy51;
-		}
-yy537:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_ALIGNED; }
-yy538:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'e': goto yy564;
+				goto yy564;
 			default: goto yy51;
 		}
 yy539:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'u': goto yy565;
+			case '"': goto yy565;
+			case '<': goto yy566;
+			case '[': goto yy567;
 			default: goto yy51;
 		}
 yy540:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'r': goto yy566;
+			case ' ': goto yy540;
+			case '"': goto yy568;
 			default: goto yy51;
 		}
 yy541:
 		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_BODY; }
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_ALIGNED; }
 yy542:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_COMPILE; }
+yy543:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy567;
+			case 'e': goto yy569;
 			default: goto yy51;
 		}
-yy543:
+yy544:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'u': goto yy570;
+			default: goto yy51;
+		}
+yy545:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'r': goto yy571;
+			default: goto yy51;
+		}
+yy546:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_BODY; }
+yy547:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy572;
+			default: goto yy51;
+		}
+yy548:
 		yyaccept = 51;
 		yych = *(YYMARKER = ++YYCURSOR);
 		switch (yych) {
-			case '(': goto yy568;
-			default: goto yy544;
-		}
-yy544:
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_DECL; }
-yy545:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_NAME; }
-yy546:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'd': goto yy569;
-			default: goto yy51;
-		}
-yy547:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_PROCESS; }
-yy548:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'm': goto yy570;
-			default: goto yy51;
+			case '(': goto yy573;
+			default: goto yy549;
 		}
 yy549:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'i': goto yy571;
-			default: goto yy51;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_DECL; }
 yy550:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'l': goto yy572;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_NAME; }
 yy551:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 's': goto yy573;
+			case 'd': goto yy574;
 			default: goto yy51;
 		}
 yy552:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_PROCESS; }
+yy553:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'm': goto yy575;
+			default: goto yy51;
+		}
+yy554:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'i': goto yy576;
+			default: goto yy51;
+		}
+yy555:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'l': goto yy577;
+			default: goto yy51;
+		}
+yy556:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 's': goto yy578;
+			default: goto yy51;
+		}
+yy557:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x01:
@@ -12913,8 +12941,8 @@ yy552:
 			case '|':
 			case '}':
 			case '~':
-			case 0x7F: goto yy552;
-			case '"': goto yy553;
+			case 0x7F: goto yy557;
+			case '"': goto yy558;
 			case 0xC2:
 			case 0xC3:
 			case 0xC4:
@@ -12944,8 +12972,8 @@ yy552:
 			case 0xDC:
 			case 0xDD:
 			case 0xDE:
-			case 0xDF: goto yy554;
-			case 0xE0: goto yy555;
+			case 0xDF: goto yy559;
+			case 0xE0: goto yy560;
 			case 0xE1:
 			case 0xE2:
 			case 0xE3:
@@ -12960,315 +12988,18 @@ yy552:
 			case 0xEC:
 			case 0xED:
 			case 0xEE:
-			case 0xEF: goto yy556;
-			case 0xF0: goto yy557;
+			case 0xEF: goto yy561;
+			case 0xF0: goto yy562;
 			case 0xF1:
 			case 0xF2:
-			case 0xF3: goto yy558;
-			case 0xF4: goto yy559;
-			default: goto yy51;
-		}
-yy553:
-		++YYCURSOR;
-		lex_part_1 = yyt1;
-		{ l->cursor = cursor; return CP1_TOKEN_IMPORT; }
-yy554:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy552;
-			default: goto yy51;
-		}
-yy555:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy554;
-			default: goto yy51;
-		}
-yy556:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy554;
-			default: goto yy51;
-		}
-yy557:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy556;
+			case 0xF3: goto yy563;
+			case 0xF4: goto yy564;
 			default: goto yy51;
 		}
 yy558:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy556;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		lex_part_1 = yyt1;
+		{ l->cursor = cursor; return CP1_TOKEN_IMPORT; }
 yy559:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -13287,1307 +13018,217 @@ yy559:
 			case 0x8C:
 			case 0x8D:
 			case 0x8E:
-			case 0x8F: goto yy556;
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy557;
 			default: goto yy51;
 		}
 yy560:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case '\t':
-			case '\v':
-			case '\f':
-			case '\r':
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case ' ':
-			case '!':
-			case '#':
-			case '$':
-			case '%':
-			case '&':
-			case '\'':
-			case '(':
-			case ')':
-			case '*':
-			case '+':
-			case ',':
-			case '-':
-			case '.':
-			case '/':
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case ':':
-			case ';':
-			case '<':
-			case '=':
-			case '>':
-			case '?':
-			case '@':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '[':
-			case '\\':
-			case ']':
-			case '^':
-			case '_':
-			case '`':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z':
-			case '{':
-			case '|':
-			case '}':
-			case '~':
-			case 0x7F: goto yy560;
-			case '"': goto yy574;
-			case 0xC2:
-			case 0xC3:
-			case 0xC4:
-			case 0xC5:
-			case 0xC6:
-			case 0xC7:
-			case 0xC8:
-			case 0xC9:
-			case 0xCA:
-			case 0xCB:
-			case 0xCC:
-			case 0xCD:
-			case 0xCE:
-			case 0xCF:
-			case 0xD0:
-			case 0xD1:
-			case 0xD2:
-			case 0xD3:
-			case 0xD4:
-			case 0xD5:
-			case 0xD6:
-			case 0xD7:
-			case 0xD8:
-			case 0xD9:
-			case 0xDA:
-			case 0xDB:
-			case 0xDC:
-			case 0xDD:
-			case 0xDE:
-			case 0xDF: goto yy575;
-			case 0xE0: goto yy576;
-			case 0xE1:
-			case 0xE2:
-			case 0xE3:
-			case 0xE4:
-			case 0xE5:
-			case 0xE6:
-			case 0xE7:
-			case 0xE8:
-			case 0xE9:
-			case 0xEA:
-			case 0xEB:
-			case 0xEC:
-			case 0xED:
-			case 0xEE:
-			case 0xEF: goto yy577;
-			case 0xF0: goto yy578;
-			case 0xF1:
-			case 0xF2:
-			case 0xF3: goto yy579;
-			case 0xF4: goto yy580;
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy559;
 			default: goto yy51;
 		}
 yy561:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case '\t':
-			case '\v':
-			case '\f':
-			case '\r':
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case ' ':
-			case '!':
-			case '"':
-			case '#':
-			case '$':
-			case '%':
-			case '&':
-			case '\'':
-			case '(':
-			case ')':
-			case '*':
-			case '+':
-			case ',':
-			case '-':
-			case '.':
-			case '/':
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case ':':
-			case ';':
-			case '<':
-			case '=':
-			case '?':
-			case '@':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '[':
-			case '\\':
-			case ']':
-			case '^':
-			case '_':
-			case '`':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z':
-			case '{':
-			case '|':
-			case '}':
-			case '~':
-			case 0x7F: goto yy561;
-			case '>': goto yy581;
-			case 0xC2:
-			case 0xC3:
-			case 0xC4:
-			case 0xC5:
-			case 0xC6:
-			case 0xC7:
-			case 0xC8:
-			case 0xC9:
-			case 0xCA:
-			case 0xCB:
-			case 0xCC:
-			case 0xCD:
-			case 0xCE:
-			case 0xCF:
-			case 0xD0:
-			case 0xD1:
-			case 0xD2:
-			case 0xD3:
-			case 0xD4:
-			case 0xD5:
-			case 0xD6:
-			case 0xD7:
-			case 0xD8:
-			case 0xD9:
-			case 0xDA:
-			case 0xDB:
-			case 0xDC:
-			case 0xDD:
-			case 0xDE:
-			case 0xDF: goto yy582;
-			case 0xE0: goto yy583;
-			case 0xE1:
-			case 0xE2:
-			case 0xE3:
-			case 0xE4:
-			case 0xE5:
-			case 0xE6:
-			case 0xE7:
-			case 0xE8:
-			case 0xE9:
-			case 0xEA:
-			case 0xEB:
-			case 0xEC:
-			case 0xED:
-			case 0xEE:
-			case 0xEF: goto yy584;
-			case 0xF0: goto yy585;
-			case 0xF1:
-			case 0xF2:
-			case 0xF3: goto yy586;
-			case 0xF4: goto yy587;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy559;
 			default: goto yy51;
 		}
 yy562:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case '\t':
-			case '\n':
-			case '\v':
-			case '\f':
-			case '\r':
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case ' ':
-			case '!':
-			case '"':
-			case '#':
-			case '$':
-			case '%':
-			case '&':
-			case '\'':
-			case '(':
-			case ')':
-			case '*':
-			case '+':
-			case ',':
-			case '-':
-			case '.':
-			case '/':
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case ':':
-			case ';':
-			case '<':
-			case '=':
-			case '>':
-			case '?':
-			case '@':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '[':
-			case '\\':
-			case '^':
-			case '_':
-			case '`':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z':
-			case '{':
-			case '|':
-			case '}':
-			case '~':
-			case 0x7F: goto yy562;
-			case ']': goto yy588;
-			case 0xC2:
-			case 0xC3:
-			case 0xC4:
-			case 0xC5:
-			case 0xC6:
-			case 0xC7:
-			case 0xC8:
-			case 0xC9:
-			case 0xCA:
-			case 0xCB:
-			case 0xCC:
-			case 0xCD:
-			case 0xCE:
-			case 0xCF:
-			case 0xD0:
-			case 0xD1:
-			case 0xD2:
-			case 0xD3:
-			case 0xD4:
-			case 0xD5:
-			case 0xD6:
-			case 0xD7:
-			case 0xD8:
-			case 0xD9:
-			case 0xDA:
-			case 0xDB:
-			case 0xDC:
-			case 0xDD:
-			case 0xDE:
-			case 0xDF: goto yy589;
-			case 0xE0: goto yy590;
-			case 0xE1:
-			case 0xE2:
-			case 0xE3:
-			case 0xE4:
-			case 0xE5:
-			case 0xE6:
-			case 0xE7:
-			case 0xE8:
-			case 0xE9:
-			case 0xEA:
-			case 0xEB:
-			case 0xEC:
-			case 0xED:
-			case 0xEE:
-			case 0xEF: goto yy591;
-			case 0xF0: goto yy592;
-			case 0xF1:
-			case 0xF2:
-			case 0xF3: goto yy593;
-			case 0xF4: goto yy594;
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy561;
 			default: goto yy51;
 		}
 yy563:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case '\t':
-			case '\v':
-			case '\f':
-			case '\r':
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case ' ':
-			case '!':
-			case '#':
-			case '$':
-			case '%':
-			case '&':
-			case '\'':
-			case '(':
-			case ')':
-			case '*':
-			case '+':
-			case ',':
-			case '-':
-			case '.':
-			case '/':
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case ':':
-			case ';':
-			case '<':
-			case '=':
-			case '>':
-			case '?':
-			case '@':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '[':
-			case '\\':
-			case ']':
-			case '^':
-			case '_':
-			case '`':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z':
-			case '{':
-			case '|':
-			case '}':
-			case '~':
-			case 0x7F:
-				yyt1 = YYCURSOR;
-				goto yy595;
-			case '"':
-				yyt1 = YYCURSOR;
-				goto yy596;
-			case 0xC2:
-			case 0xC3:
-			case 0xC4:
-			case 0xC5:
-			case 0xC6:
-			case 0xC7:
-			case 0xC8:
-			case 0xC9:
-			case 0xCA:
-			case 0xCB:
-			case 0xCC:
-			case 0xCD:
-			case 0xCE:
-			case 0xCF:
-			case 0xD0:
-			case 0xD1:
-			case 0xD2:
-			case 0xD3:
-			case 0xD4:
-			case 0xD5:
-			case 0xD6:
-			case 0xD7:
-			case 0xD8:
-			case 0xD9:
-			case 0xDA:
-			case 0xDB:
-			case 0xDC:
-			case 0xDD:
-			case 0xDE:
-			case 0xDF:
-				yyt1 = YYCURSOR;
-				goto yy597;
-			case 0xE0:
-				yyt1 = YYCURSOR;
-				goto yy598;
-			case 0xE1:
-			case 0xE2:
-			case 0xE3:
-			case 0xE4:
-			case 0xE5:
-			case 0xE6:
-			case 0xE7:
-			case 0xE8:
-			case 0xE9:
-			case 0xEA:
-			case 0xEB:
-			case 0xEC:
-			case 0xED:
-			case 0xEE:
-			case 0xEF:
-				yyt1 = YYCURSOR;
-				goto yy599;
-			case 0xF0:
-				yyt1 = YYCURSOR;
-				goto yy600;
-			case 0xF1:
-			case 0xF2:
-			case 0xF3:
-				yyt1 = YYCURSOR;
-				goto yy601;
-			case 0xF4:
-				yyt1 = YYCURSOR;
-				goto yy602;
-			default: goto yy51;
-		}
-yy564:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CP1_NAME; }
-yy565:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'n': goto yy603;
-			default: goto yy51;
-		}
-yy566:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'o': goto yy604;
-			default: goto yy51;
-		}
-yy567:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_CACHE; }
-yy568:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case '\t':
-			case '\n':
-			case '\v':
-			case '\f':
-			case '\r':
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case ' ':
-			case '!':
-			case '"':
-			case '#':
-			case '$':
-			case '%':
-			case '&':
-			case '\'':
-			case '(':
-			case '*':
-			case '+':
-			case ',':
-			case '-':
-			case '.':
-			case '/':
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-			case ':':
-			case ';':
-			case '<':
-			case '=':
-			case '>':
-			case '?':
-			case '@':
-			case 'A':
-			case 'B':
-			case 'C':
-			case 'D':
-			case 'E':
-			case 'F':
-			case 'G':
-			case 'H':
-			case 'I':
-			case 'J':
-			case 'K':
-			case 'L':
-			case 'M':
-			case 'N':
-			case 'O':
-			case 'P':
-			case 'Q':
-			case 'R':
-			case 'S':
-			case 'T':
-			case 'U':
-			case 'V':
-			case 'W':
-			case 'X':
-			case 'Y':
-			case 'Z':
-			case '[':
-			case '\\':
-			case ']':
-			case '^':
-			case '_':
-			case '`':
-			case 'a':
-			case 'b':
-			case 'c':
-			case 'd':
-			case 'e':
-			case 'f':
-			case 'g':
-			case 'h':
-			case 'i':
-			case 'j':
-			case 'k':
-			case 'l':
-			case 'm':
-			case 'n':
-			case 'o':
-			case 'p':
-			case 'q':
-			case 'r':
-			case 's':
-			case 't':
-			case 'u':
-			case 'v':
-			case 'w':
-			case 'x':
-			case 'y':
-			case 'z':
-			case '{':
-			case '|':
-			case '}':
-			case '~':
-			case 0x7F: goto yy568;
-			case ')': goto yy605;
-			case 0xC2:
-			case 0xC3:
-			case 0xC4:
-			case 0xC5:
-			case 0xC6:
-			case 0xC7:
-			case 0xC8:
-			case 0xC9:
-			case 0xCA:
-			case 0xCB:
-			case 0xCC:
-			case 0xCD:
-			case 0xCE:
-			case 0xCF:
-			case 0xD0:
-			case 0xD1:
-			case 0xD2:
-			case 0xD3:
-			case 0xD4:
-			case 0xD5:
-			case 0xD6:
-			case 0xD7:
-			case 0xD8:
-			case 0xD9:
-			case 0xDA:
-			case 0xDB:
-			case 0xDC:
-			case 0xDD:
-			case 0xDE:
-			case 0xDF: goto yy606;
-			case 0xE0: goto yy607;
-			case 0xE1:
-			case 0xE2:
-			case 0xE3:
-			case 0xE4:
-			case 0xE5:
-			case 0xE6:
-			case 0xE7:
-			case 0xE8:
-			case 0xE9:
-			case 0xEA:
-			case 0xEB:
-			case 0xEC:
-			case 0xED:
-			case 0xEE:
-			case 0xEF: goto yy608;
-			case 0xF0: goto yy609;
-			case 0xF1:
-			case 0xF2:
-			case 0xF3: goto yy610;
-			case 0xF4: goto yy611;
-			default: goto yy51;
-		}
-yy569:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case '-': goto yy612;
-			default: goto yy51;
-		}
-yy570:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'e': goto yy613;
-			default: goto yy51;
-		}
-yy571:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'o': goto yy615;
-			default: goto yy51;
-		}
-yy572:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'd': goto yy616;
-			default: goto yy51;
-		}
-yy573:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_VAR_ARGS; }
-yy574:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
-yy575:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy560;
-			default: goto yy51;
-		}
-yy576:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy575;
-			default: goto yy51;
-		}
-yy577:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy575;
-			default: goto yy51;
-		}
-yy578:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy577;
-			default: goto yy51;
-		}
-yy579:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy577;
-			default: goto yy51;
-		}
-yy580:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F: goto yy577;
-			default: goto yy51;
-		}
-yy581:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
-yy582:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x80:
@@ -14656,9 +13297,1197 @@ yy582:
 			case 0xBF: goto yy561;
 			default: goto yy51;
 		}
+yy564:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy561;
+			default: goto yy51;
+		}
+yy565:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x01:
+			case 0x02:
+			case 0x03:
+			case 0x04:
+			case 0x05:
+			case 0x06:
+			case 0x07:
+			case 0x08:
+			case '\t':
+			case '\v':
+			case '\f':
+			case '\r':
+			case 0x0E:
+			case 0x0F:
+			case 0x10:
+			case 0x11:
+			case 0x12:
+			case 0x13:
+			case 0x14:
+			case 0x15:
+			case 0x16:
+			case 0x17:
+			case 0x18:
+			case 0x19:
+			case 0x1A:
+			case 0x1B:
+			case 0x1C:
+			case 0x1D:
+			case 0x1E:
+			case 0x1F:
+			case ' ':
+			case '!':
+			case '#':
+			case '$':
+			case '%':
+			case '&':
+			case '\'':
+			case '(':
+			case ')':
+			case '*':
+			case '+':
+			case ',':
+			case '-':
+			case '.':
+			case '/':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case ':':
+			case ';':
+			case '<':
+			case '=':
+			case '>':
+			case '?':
+			case '@':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '[':
+			case '\\':
+			case ']':
+			case '^':
+			case '_':
+			case '`':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z':
+			case '{':
+			case '|':
+			case '}':
+			case '~':
+			case 0x7F: goto yy565;
+			case '"': goto yy579;
+			case 0xC2:
+			case 0xC3:
+			case 0xC4:
+			case 0xC5:
+			case 0xC6:
+			case 0xC7:
+			case 0xC8:
+			case 0xC9:
+			case 0xCA:
+			case 0xCB:
+			case 0xCC:
+			case 0xCD:
+			case 0xCE:
+			case 0xCF:
+			case 0xD0:
+			case 0xD1:
+			case 0xD2:
+			case 0xD3:
+			case 0xD4:
+			case 0xD5:
+			case 0xD6:
+			case 0xD7:
+			case 0xD8:
+			case 0xD9:
+			case 0xDA:
+			case 0xDB:
+			case 0xDC:
+			case 0xDD:
+			case 0xDE:
+			case 0xDF: goto yy580;
+			case 0xE0: goto yy581;
+			case 0xE1:
+			case 0xE2:
+			case 0xE3:
+			case 0xE4:
+			case 0xE5:
+			case 0xE6:
+			case 0xE7:
+			case 0xE8:
+			case 0xE9:
+			case 0xEA:
+			case 0xEB:
+			case 0xEC:
+			case 0xED:
+			case 0xEE:
+			case 0xEF: goto yy582;
+			case 0xF0: goto yy583;
+			case 0xF1:
+			case 0xF2:
+			case 0xF3: goto yy584;
+			case 0xF4: goto yy585;
+			default: goto yy51;
+		}
+yy566:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x01:
+			case 0x02:
+			case 0x03:
+			case 0x04:
+			case 0x05:
+			case 0x06:
+			case 0x07:
+			case 0x08:
+			case '\t':
+			case '\v':
+			case '\f':
+			case '\r':
+			case 0x0E:
+			case 0x0F:
+			case 0x10:
+			case 0x11:
+			case 0x12:
+			case 0x13:
+			case 0x14:
+			case 0x15:
+			case 0x16:
+			case 0x17:
+			case 0x18:
+			case 0x19:
+			case 0x1A:
+			case 0x1B:
+			case 0x1C:
+			case 0x1D:
+			case 0x1E:
+			case 0x1F:
+			case ' ':
+			case '!':
+			case '"':
+			case '#':
+			case '$':
+			case '%':
+			case '&':
+			case '\'':
+			case '(':
+			case ')':
+			case '*':
+			case '+':
+			case ',':
+			case '-':
+			case '.':
+			case '/':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case ':':
+			case ';':
+			case '<':
+			case '=':
+			case '?':
+			case '@':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '[':
+			case '\\':
+			case ']':
+			case '^':
+			case '_':
+			case '`':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z':
+			case '{':
+			case '|':
+			case '}':
+			case '~':
+			case 0x7F: goto yy566;
+			case '>': goto yy586;
+			case 0xC2:
+			case 0xC3:
+			case 0xC4:
+			case 0xC5:
+			case 0xC6:
+			case 0xC7:
+			case 0xC8:
+			case 0xC9:
+			case 0xCA:
+			case 0xCB:
+			case 0xCC:
+			case 0xCD:
+			case 0xCE:
+			case 0xCF:
+			case 0xD0:
+			case 0xD1:
+			case 0xD2:
+			case 0xD3:
+			case 0xD4:
+			case 0xD5:
+			case 0xD6:
+			case 0xD7:
+			case 0xD8:
+			case 0xD9:
+			case 0xDA:
+			case 0xDB:
+			case 0xDC:
+			case 0xDD:
+			case 0xDE:
+			case 0xDF: goto yy587;
+			case 0xE0: goto yy588;
+			case 0xE1:
+			case 0xE2:
+			case 0xE3:
+			case 0xE4:
+			case 0xE5:
+			case 0xE6:
+			case 0xE7:
+			case 0xE8:
+			case 0xE9:
+			case 0xEA:
+			case 0xEB:
+			case 0xEC:
+			case 0xED:
+			case 0xEE:
+			case 0xEF: goto yy589;
+			case 0xF0: goto yy590;
+			case 0xF1:
+			case 0xF2:
+			case 0xF3: goto yy591;
+			case 0xF4: goto yy592;
+			default: goto yy51;
+		}
+yy567:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x01:
+			case 0x02:
+			case 0x03:
+			case 0x04:
+			case 0x05:
+			case 0x06:
+			case 0x07:
+			case 0x08:
+			case '\t':
+			case '\n':
+			case '\v':
+			case '\f':
+			case '\r':
+			case 0x0E:
+			case 0x0F:
+			case 0x10:
+			case 0x11:
+			case 0x12:
+			case 0x13:
+			case 0x14:
+			case 0x15:
+			case 0x16:
+			case 0x17:
+			case 0x18:
+			case 0x19:
+			case 0x1A:
+			case 0x1B:
+			case 0x1C:
+			case 0x1D:
+			case 0x1E:
+			case 0x1F:
+			case ' ':
+			case '!':
+			case '"':
+			case '#':
+			case '$':
+			case '%':
+			case '&':
+			case '\'':
+			case '(':
+			case ')':
+			case '*':
+			case '+':
+			case ',':
+			case '-':
+			case '.':
+			case '/':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case ':':
+			case ';':
+			case '<':
+			case '=':
+			case '>':
+			case '?':
+			case '@':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '[':
+			case '\\':
+			case '^':
+			case '_':
+			case '`':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z':
+			case '{':
+			case '|':
+			case '}':
+			case '~':
+			case 0x7F: goto yy567;
+			case ']': goto yy593;
+			case 0xC2:
+			case 0xC3:
+			case 0xC4:
+			case 0xC5:
+			case 0xC6:
+			case 0xC7:
+			case 0xC8:
+			case 0xC9:
+			case 0xCA:
+			case 0xCB:
+			case 0xCC:
+			case 0xCD:
+			case 0xCE:
+			case 0xCF:
+			case 0xD0:
+			case 0xD1:
+			case 0xD2:
+			case 0xD3:
+			case 0xD4:
+			case 0xD5:
+			case 0xD6:
+			case 0xD7:
+			case 0xD8:
+			case 0xD9:
+			case 0xDA:
+			case 0xDB:
+			case 0xDC:
+			case 0xDD:
+			case 0xDE:
+			case 0xDF: goto yy594;
+			case 0xE0: goto yy595;
+			case 0xE1:
+			case 0xE2:
+			case 0xE3:
+			case 0xE4:
+			case 0xE5:
+			case 0xE6:
+			case 0xE7:
+			case 0xE8:
+			case 0xE9:
+			case 0xEA:
+			case 0xEB:
+			case 0xEC:
+			case 0xED:
+			case 0xEE:
+			case 0xEF: goto yy596;
+			case 0xF0: goto yy597;
+			case 0xF1:
+			case 0xF2:
+			case 0xF3: goto yy598;
+			case 0xF4: goto yy599;
+			default: goto yy51;
+		}
+yy568:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x01:
+			case 0x02:
+			case 0x03:
+			case 0x04:
+			case 0x05:
+			case 0x06:
+			case 0x07:
+			case 0x08:
+			case '\t':
+			case '\v':
+			case '\f':
+			case '\r':
+			case 0x0E:
+			case 0x0F:
+			case 0x10:
+			case 0x11:
+			case 0x12:
+			case 0x13:
+			case 0x14:
+			case 0x15:
+			case 0x16:
+			case 0x17:
+			case 0x18:
+			case 0x19:
+			case 0x1A:
+			case 0x1B:
+			case 0x1C:
+			case 0x1D:
+			case 0x1E:
+			case 0x1F:
+			case ' ':
+			case '!':
+			case '#':
+			case '$':
+			case '%':
+			case '&':
+			case '\'':
+			case '(':
+			case ')':
+			case '*':
+			case '+':
+			case ',':
+			case '-':
+			case '.':
+			case '/':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case ':':
+			case ';':
+			case '<':
+			case '=':
+			case '>':
+			case '?':
+			case '@':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '[':
+			case '\\':
+			case ']':
+			case '^':
+			case '_':
+			case '`':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z':
+			case '{':
+			case '|':
+			case '}':
+			case '~':
+			case 0x7F:
+				yyt1 = YYCURSOR;
+				goto yy600;
+			case '"':
+				yyt1 = YYCURSOR;
+				goto yy601;
+			case 0xC2:
+			case 0xC3:
+			case 0xC4:
+			case 0xC5:
+			case 0xC6:
+			case 0xC7:
+			case 0xC8:
+			case 0xC9:
+			case 0xCA:
+			case 0xCB:
+			case 0xCC:
+			case 0xCD:
+			case 0xCE:
+			case 0xCF:
+			case 0xD0:
+			case 0xD1:
+			case 0xD2:
+			case 0xD3:
+			case 0xD4:
+			case 0xD5:
+			case 0xD6:
+			case 0xD7:
+			case 0xD8:
+			case 0xD9:
+			case 0xDA:
+			case 0xDB:
+			case 0xDC:
+			case 0xDD:
+			case 0xDE:
+			case 0xDF:
+				yyt1 = YYCURSOR;
+				goto yy602;
+			case 0xE0:
+				yyt1 = YYCURSOR;
+				goto yy603;
+			case 0xE1:
+			case 0xE2:
+			case 0xE3:
+			case 0xE4:
+			case 0xE5:
+			case 0xE6:
+			case 0xE7:
+			case 0xE8:
+			case 0xE9:
+			case 0xEA:
+			case 0xEB:
+			case 0xEC:
+			case 0xED:
+			case 0xEE:
+			case 0xEF:
+				yyt1 = YYCURSOR;
+				goto yy604;
+			case 0xF0:
+				yyt1 = YYCURSOR;
+				goto yy605;
+			case 0xF1:
+			case 0xF2:
+			case 0xF3:
+				yyt1 = YYCURSOR;
+				goto yy606;
+			case 0xF4:
+				yyt1 = YYCURSOR;
+				goto yy607;
+			default: goto yy51;
+		}
+yy569:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_CP1_NAME; }
+yy570:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'n': goto yy608;
+			default: goto yy51;
+		}
+yy571:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'o': goto yy609;
+			default: goto yy51;
+		}
+yy572:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_CACHE; }
+yy573:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x01:
+			case 0x02:
+			case 0x03:
+			case 0x04:
+			case 0x05:
+			case 0x06:
+			case 0x07:
+			case 0x08:
+			case '\t':
+			case '\n':
+			case '\v':
+			case '\f':
+			case '\r':
+			case 0x0E:
+			case 0x0F:
+			case 0x10:
+			case 0x11:
+			case 0x12:
+			case 0x13:
+			case 0x14:
+			case 0x15:
+			case 0x16:
+			case 0x17:
+			case 0x18:
+			case 0x19:
+			case 0x1A:
+			case 0x1B:
+			case 0x1C:
+			case 0x1D:
+			case 0x1E:
+			case 0x1F:
+			case ' ':
+			case '!':
+			case '"':
+			case '#':
+			case '$':
+			case '%':
+			case '&':
+			case '\'':
+			case '(':
+			case '*':
+			case '+':
+			case ',':
+			case '-':
+			case '.':
+			case '/':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case ':':
+			case ';':
+			case '<':
+			case '=':
+			case '>':
+			case '?':
+			case '@':
+			case 'A':
+			case 'B':
+			case 'C':
+			case 'D':
+			case 'E':
+			case 'F':
+			case 'G':
+			case 'H':
+			case 'I':
+			case 'J':
+			case 'K':
+			case 'L':
+			case 'M':
+			case 'N':
+			case 'O':
+			case 'P':
+			case 'Q':
+			case 'R':
+			case 'S':
+			case 'T':
+			case 'U':
+			case 'V':
+			case 'W':
+			case 'X':
+			case 'Y':
+			case 'Z':
+			case '[':
+			case '\\':
+			case ']':
+			case '^':
+			case '_':
+			case '`':
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+			case 'h':
+			case 'i':
+			case 'j':
+			case 'k':
+			case 'l':
+			case 'm':
+			case 'n':
+			case 'o':
+			case 'p':
+			case 'q':
+			case 'r':
+			case 's':
+			case 't':
+			case 'u':
+			case 'v':
+			case 'w':
+			case 'x':
+			case 'y':
+			case 'z':
+			case '{':
+			case '|':
+			case '}':
+			case '~':
+			case 0x7F: goto yy573;
+			case ')': goto yy610;
+			case 0xC2:
+			case 0xC3:
+			case 0xC4:
+			case 0xC5:
+			case 0xC6:
+			case 0xC7:
+			case 0xC8:
+			case 0xC9:
+			case 0xCA:
+			case 0xCB:
+			case 0xCC:
+			case 0xCD:
+			case 0xCE:
+			case 0xCF:
+			case 0xD0:
+			case 0xD1:
+			case 0xD2:
+			case 0xD3:
+			case 0xD4:
+			case 0xD5:
+			case 0xD6:
+			case 0xD7:
+			case 0xD8:
+			case 0xD9:
+			case 0xDA:
+			case 0xDB:
+			case 0xDC:
+			case 0xDD:
+			case 0xDE:
+			case 0xDF: goto yy611;
+			case 0xE0: goto yy612;
+			case 0xE1:
+			case 0xE2:
+			case 0xE3:
+			case 0xE4:
+			case 0xE5:
+			case 0xE6:
+			case 0xE7:
+			case 0xE8:
+			case 0xE9:
+			case 0xEA:
+			case 0xEB:
+			case 0xEC:
+			case 0xED:
+			case 0xEE:
+			case 0xEF: goto yy613;
+			case 0xF0: goto yy614;
+			case 0xF1:
+			case 0xF2:
+			case 0xF3: goto yy615;
+			case 0xF4: goto yy616;
+			default: goto yy51;
+		}
+yy574:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case '-': goto yy617;
+			default: goto yy51;
+		}
+yy575:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy618;
+			default: goto yy51;
+		}
+yy576:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'o': goto yy620;
+			default: goto yy51;
+		}
+yy577:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'd': goto yy621;
+			default: goto yy51;
+		}
+yy578:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_VAR_ARGS; }
+yy579:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
+yy580:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy565;
+			default: goto yy51;
+		}
+yy581:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy580;
+			default: goto yy51;
+		}
+yy582:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy580;
+			default: goto yy51;
+		}
 yy583:
 		yych = *++YYCURSOR;
 		switch (yych) {
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
 			case 0xA0:
 			case 0xA1:
 			case 0xA2:
@@ -14765,57 +14594,28 @@ yy584:
 yy585:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy584;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy582;
 			default: goto yy51;
 		}
 yy586:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
+yy587:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x80:
@@ -14881,33 +14681,46 @@ yy586:
 			case 0xBC:
 			case 0xBD:
 			case 0xBE:
-			case 0xBF: goto yy584;
-			default: goto yy51;
-		}
-yy587:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F: goto yy584;
+			case 0xBF: goto yy566;
 			default: goto yy51;
 		}
 yy588:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy587;
+			default: goto yy51;
+		}
 yy589:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -14974,12 +14787,28 @@ yy589:
 			case 0xBC:
 			case 0xBD:
 			case 0xBE:
-			case 0xBF: goto yy562;
+			case 0xBF: goto yy587;
 			default: goto yy51;
 		}
 yy590:
 		yych = *++YYCURSOR;
 		switch (yych) {
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
 			case 0xA0:
 			case 0xA1:
 			case 0xA2:
@@ -15086,57 +14915,28 @@ yy591:
 yy592:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy591;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy589;
 			default: goto yy51;
 		}
 yy593:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_INCLUDE; }
+yy594:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x80:
@@ -15202,10 +15002,47 @@ yy593:
 			case 0xBC:
 			case 0xBD:
 			case 0xBE:
-			case 0xBF: goto yy591;
+			case 0xBF: goto yy567;
 			default: goto yy51;
 		}
-yy594:
+yy595:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy594;
+			default: goto yy51;
+		}
+yy596:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x80:
@@ -15223,10 +15060,201 @@ yy594:
 			case 0x8C:
 			case 0x8D:
 			case 0x8E:
-			case 0x8F: goto yy591;
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy594;
 			default: goto yy51;
 		}
-yy595:
+yy597:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy596;
+			default: goto yy51;
+		}
+yy598:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy596;
+			default: goto yy51;
+		}
+yy599:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy596;
+			default: goto yy51;
+		}
+yy600:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x01:
@@ -15353,8 +15381,8 @@ yy595:
 			case '|':
 			case '}':
 			case '~':
-			case 0x7F: goto yy595;
-			case '"': goto yy596;
+			case 0x7F: goto yy600;
+			case '"': goto yy601;
 			case 0xC2:
 			case 0xC3:
 			case 0xC4:
@@ -15384,8 +15412,8 @@ yy595:
 			case 0xDC:
 			case 0xDD:
 			case 0xDE:
-			case 0xDF: goto yy597;
-			case 0xE0: goto yy598;
+			case 0xDF: goto yy602;
+			case 0xE0: goto yy603;
 			case 0xE1:
 			case 0xE2:
 			case 0xE3:
@@ -15400,315 +15428,18 @@ yy595:
 			case 0xEC:
 			case 0xED:
 			case 0xEE:
-			case 0xEF: goto yy599;
-			case 0xF0: goto yy600;
+			case 0xEF: goto yy604;
+			case 0xF0: goto yy605;
 			case 0xF1:
 			case 0xF2:
-			case 0xF3: goto yy601;
-			case 0xF4: goto yy602;
-			default: goto yy51;
-		}
-yy596:
-		++YYCURSOR;
-		lex_part_1 = yyt1;
-		{ l->cursor = cursor; return CP1_TOKEN_REQUIRE; }
-yy597:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy595;
-			default: goto yy51;
-		}
-yy598:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy597;
-			default: goto yy51;
-		}
-yy599:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy597;
-			default: goto yy51;
-		}
-yy600:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy599;
+			case 0xF3: goto yy606;
+			case 0xF4: goto yy607;
 			default: goto yy51;
 		}
 yy601:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy599;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		lex_part_1 = yyt1;
+		{ l->cursor = cursor; return CP1_TOKEN_REQUIRE; }
 yy602:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -15727,24 +15458,216 @@ yy602:
 			case 0x8C:
 			case 0x8D:
 			case 0x8E:
-			case 0x8F: goto yy599;
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy600;
 			default: goto yy51;
 		}
 yy603:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy617;
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy602;
 			default: goto yy51;
 		}
 yy604:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'u': goto yy618;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy602;
 			default: goto yy51;
 		}
 yy605:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_DECL_STR; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy604;
+			default: goto yy51;
+		}
 yy606:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -15811,237 +15734,45 @@ yy606:
 			case 0xBC:
 			case 0xBD:
 			case 0xBE:
-			case 0xBF: goto yy568;
+			case 0xBF: goto yy604;
 			default: goto yy51;
 		}
 yy607:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy606;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy604;
 			default: goto yy51;
 		}
 yy608:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy606;
+			case 't': goto yy622;
 			default: goto yy51;
 		}
 yy609:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy608;
+			case 'u': goto yy623;
 			default: goto yy51;
 		}
 yy610:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy608;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_DECL_STR; }
 yy611:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -16060,85 +15791,382 @@ yy611:
 			case 0x8C:
 			case 0x8D:
 			case 0x8E:
-			case 0x8F: goto yy608;
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy573;
 			default: goto yy51;
 		}
 yy612:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'b': goto yy619;
-			case 'c': goto yy620;
-			case 'g': goto yy621;
-			case 'i': goto yy622;
-			case 'm': goto yy623;
-			case 's': goto yy624;
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy611;
 			default: goto yy51;
 		}
 yy613:
-		yyaccept = 52;
-		yych = *(YYMARKER = ++YYCURSOR);
+		yych = *++YYCURSOR;
 		switch (yych) {
-			case '(': goto yy625;
-			default: goto yy614;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy611;
+			default: goto yy51;
 		}
 yy614:
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REAL_NAME; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy613;
+			default: goto yy51;
+		}
 yy615:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy626;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy613;
 			default: goto yy51;
 		}
 yy616:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_SOA_FIELD; }
-yy617:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_DONT_COUNT; }
-yy618:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'g': goto yy627;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy613;
 			default: goto yy51;
+		}
+yy617:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'b': goto yy624;
+			case 'c': goto yy625;
+			case 'g': goto yy626;
+			case 'i': goto yy627;
+			case 'm': goto yy628;
+			case 's': goto yy629;
+			default: goto yy51;
+		}
+yy618:
+		yyaccept = 52;
+		yych = *(YYMARKER = ++YYCURSOR);
+		switch (yych) {
+			case '(': goto yy630;
+			default: goto yy619;
 		}
 yy619:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'o': goto yy628;
-			default: goto yy51;
-		}
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REAL_NAME; }
 yy620:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'o': goto yy629;
+			case 'n': goto yy631;
 			default: goto yy51;
 		}
 yy621:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'e': goto yy630;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_SOA_FIELD; }
 yy622:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'f': goto yy631;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_DONT_COUNT; }
 yy623:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy632;
+			case 'g': goto yy632;
 			default: goto yy51;
 		}
 yy624:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy633;
-			case 't': goto yy634;
+			case 'o': goto yy633;
 			default: goto yy51;
 		}
 yy625:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'o': goto yy634;
+			default: goto yy51;
+		}
+yy626:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy635;
+			default: goto yy51;
+		}
+yy627:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'f': goto yy636;
+			default: goto yy51;
+		}
+yy628:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'a': goto yy637;
+			default: goto yy51;
+		}
+yy629:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy638;
+			case 't': goto yy639;
+			default: goto yy51;
+		}
+yy630:
 		yych = *++YYCURSOR;
 		switch (yych) {
 			case 0x01:
@@ -16266,8 +16294,8 @@ yy625:
 			case '|':
 			case '}':
 			case '~':
-			case 0x7F: goto yy625;
-			case ')': goto yy635;
+			case 0x7F: goto yy630;
+			case ')': goto yy640;
 			case 0xC2:
 			case 0xC3:
 			case 0xC4:
@@ -16297,8 +16325,8 @@ yy625:
 			case 0xDC:
 			case 0xDD:
 			case 0xDE:
-			case 0xDF: goto yy636;
-			case 0xE0: goto yy637;
+			case 0xDF: goto yy641;
+			case 0xE0: goto yy642;
 			case 0xE1:
 			case 0xE2:
 			case 0xE3:
@@ -16313,365 +16341,68 @@ yy625:
 			case 0xEC:
 			case 0xED:
 			case 0xEE:
-			case 0xEF: goto yy638;
-			case 0xF0: goto yy639;
+			case 0xEF: goto yy643;
+			case 0xF0: goto yy644;
 			case 0xF1:
 			case 0xF2:
-			case 0xF3: goto yy640;
-			case 0xF4: goto yy641;
-			default: goto yy51;
-		}
-yy626:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REFLECTION; }
-yy627:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'h': goto yy642;
-			default: goto yy51;
-		}
-yy628:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'o': goto yy643;
-			default: goto yy51;
-		}
-yy629:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'm': goto yy644;
-			default: goto yy51;
-		}
-yy630:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 't': goto yy645;
+			case 0xF3: goto yy645;
+			case 0xF4: goto yy646;
 			default: goto yy51;
 		}
 yy631:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case '-': goto yy646;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REFLECTION; }
 yy632:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy647;
+			case 'h': goto yy647;
 			default: goto yy51;
 		}
 yy633:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy648;
+			case 'o': goto yy648;
 			default: goto yy51;
 		}
 yy634:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy649;
+			case 'm': goto yy649;
 			default: goto yy51;
 		}
 yy635:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REAL_NAME_STR; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 't': goto yy650;
+			default: goto yy51;
+		}
 yy636:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy625;
+			case '-': goto yy651;
 			default: goto yy51;
 		}
 yy637:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy636;
+			case 't': goto yy652;
 			default: goto yy51;
 		}
 yy638:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy636;
+			case 't': goto yy653;
 			default: goto yy51;
 		}
 yy639:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy638;
+			case 'a': goto yy654;
 			default: goto yy51;
 		}
 yy640:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 0x80:
-			case 0x81:
-			case 0x82:
-			case 0x83:
-			case 0x84:
-			case 0x85:
-			case 0x86:
-			case 0x87:
-			case 0x88:
-			case 0x89:
-			case 0x8A:
-			case 0x8B:
-			case 0x8C:
-			case 0x8D:
-			case 0x8E:
-			case 0x8F:
-			case 0x90:
-			case 0x91:
-			case 0x92:
-			case 0x93:
-			case 0x94:
-			case 0x95:
-			case 0x96:
-			case 0x97:
-			case 0x98:
-			case 0x99:
-			case 0x9A:
-			case 0x9B:
-			case 0x9C:
-			case 0x9D:
-			case 0x9E:
-			case 0x9F:
-			case 0xA0:
-			case 0xA1:
-			case 0xA2:
-			case 0xA3:
-			case 0xA4:
-			case 0xA5:
-			case 0xA6:
-			case 0xA7:
-			case 0xA8:
-			case 0xA9:
-			case 0xAA:
-			case 0xAB:
-			case 0xAC:
-			case 0xAD:
-			case 0xAE:
-			case 0xAF:
-			case 0xB0:
-			case 0xB1:
-			case 0xB2:
-			case 0xB3:
-			case 0xB4:
-			case 0xB5:
-			case 0xB6:
-			case 0xB7:
-			case 0xB8:
-			case 0xB9:
-			case 0xBA:
-			case 0xBB:
-			case 0xBC:
-			case 0xBD:
-			case 0xBE:
-			case 0xBF: goto yy638;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REAL_NAME_STR; }
 yy641:
 		yych = *++YYCURSOR;
 		switch (yych) {
@@ -16690,171 +16421,468 @@ yy641:
 			case 0x8C:
 			case 0x8D:
 			case 0x8E:
-			case 0x8F: goto yy638;
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy630;
 			default: goto yy51;
 		}
 yy642:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_FALL_THROUGH; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy641;
+			default: goto yy51;
+		}
 yy643:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy650;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy641;
 			default: goto yy51;
 		}
 yy644:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'p': goto yy651;
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy643;
 			default: goto yy51;
 		}
 yy645:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_GET; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F:
+			case 0x90:
+			case 0x91:
+			case 0x92:
+			case 0x93:
+			case 0x94:
+			case 0x95:
+			case 0x96:
+			case 0x97:
+			case 0x98:
+			case 0x99:
+			case 0x9A:
+			case 0x9B:
+			case 0x9C:
+			case 0x9D:
+			case 0x9E:
+			case 0x9F:
+			case 0xA0:
+			case 0xA1:
+			case 0xA2:
+			case 0xA3:
+			case 0xA4:
+			case 0xA5:
+			case 0xA6:
+			case 0xA7:
+			case 0xA8:
+			case 0xA9:
+			case 0xAA:
+			case 0xAB:
+			case 0xAC:
+			case 0xAD:
+			case 0xAE:
+			case 0xAF:
+			case 0xB0:
+			case 0xB1:
+			case 0xB2:
+			case 0xB3:
+			case 0xB4:
+			case 0xB5:
+			case 0xB6:
+			case 0xB7:
+			case 0xB8:
+			case 0xB9:
+			case 0xBA:
+			case 0xBB:
+			case 0xBC:
+			case 0xBD:
+			case 0xBE:
+			case 0xBF: goto yy643;
+			default: goto yy51;
+		}
 yy646:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'b': goto yy652;
-			case 'e': goto yy653;
+			case 0x80:
+			case 0x81:
+			case 0x82:
+			case 0x83:
+			case 0x84:
+			case 0x85:
+			case 0x86:
+			case 0x87:
+			case 0x88:
+			case 0x89:
+			case 0x8A:
+			case 0x8B:
+			case 0x8C:
+			case 0x8D:
+			case 0x8E:
+			case 0x8F: goto yy643;
 			default: goto yy51;
 		}
 yy647:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_FALL_THROUGH; }
+yy648:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'h': goto yy654;
+			case 'l': goto yy655;
 			default: goto yy51;
 		}
-yy648:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_SET; }
 yy649:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy655;
+			case 'p': goto yy656;
 			default: goto yy51;
 		}
 yy650:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 's': goto yy656;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_GET; }
 yy651:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'a': goto yy657;
+			case 'b': goto yy657;
+			case 'e': goto yy658;
 			default: goto yy51;
 		}
 yy652:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy658;
+			case 'h': goto yy659;
 			default: goto yy51;
 		}
 yy653:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_SET; }
+yy654:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'l': goto yy659;
-			case 'n': goto yy660;
+			case 't': goto yy660;
 			default: goto yy51;
 		}
-yy654:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_MATH; }
 yy655:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy661;
+			case 's': goto yy661;
 			default: goto yy51;
 		}
 yy656:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_BOOLS; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'a': goto yy662;
+			default: goto yy51;
+		}
 yy657:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'r': goto yy662;
+			case 'e': goto yy663;
 			default: goto yy51;
 		}
 yy658:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'g': goto yy663;
+			case 'l': goto yy664;
+			case 'n': goto yy665;
 			default: goto yy51;
 		}
 yy659:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 's': goto yy664;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_MATH; }
 yy660:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'd': goto yy665;
+			case 'e': goto yy666;
 			default: goto yy51;
 		}
 yy661:
-		yych = *++YYCURSOR;
-		switch (yych) {
-			case 'm': goto yy666;
-			default: goto yy51;
-		}
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_BOOLS; }
 yy662:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy667;
+			case 'r': goto yy667;
 			default: goto yy51;
 		}
 yy663:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'i': goto yy668;
+			case 'g': goto yy668;
 			default: goto yy51;
 		}
 yy664:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy669;
+			case 's': goto yy669;
 			default: goto yy51;
 		}
 yy665:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_IF_END; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'd': goto yy670;
+			default: goto yy51;
+		}
 yy666:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'e': goto yy670;
+			case 'm': goto yy671;
 			default: goto yy51;
 		}
 yy667:
-		++YYCURSOR;
-		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_COMPARE; }
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy672;
+			default: goto yy51;
+		}
 yy668:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy671;
+			case 'i': goto yy673;
 			default: goto yy51;
 		}
 yy669:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy674;
+			default: goto yy51;
+		}
+yy670:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_IF_END; }
+yy671:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'e': goto yy675;
+			default: goto yy51;
+		}
+yy672:
+		++YYCURSOR;
+		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_COMPARE; }
+yy673:
+		yych = *++YYCURSOR;
+		switch (yych) {
+			case 'n': goto yy676;
+			default: goto yy51;
+		}
+yy674:
 		++YYCURSOR;
 		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_IF_ELSE; }
-yy670:
+yy675:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 'n': goto yy672;
+			case 'n': goto yy677;
 			default: goto yy51;
 		}
-yy671:
+yy676:
 		++YYCURSOR;
 		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_IF_BEGIN; }
-yy672:
+yy677:
 		yych = *++YYCURSOR;
 		switch (yych) {
-			case 't': goto yy673;
+			case 't': goto yy678;
 			default: goto yy51;
 		}
-yy673:
+yy678:
 		++YYCURSOR;
 		{ l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_STATEMENT; }
 	}

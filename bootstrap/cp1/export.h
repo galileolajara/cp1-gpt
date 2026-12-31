@@ -90,7 +90,7 @@ void cp1_act_decl_import(_Tcp1_Tinclude _Lpath_0, uint32_t _Lrow_1, uint32_t _Lc
 void cp1_act_decl_include_begin(_Tcp1_Tinclude _Linc_0, uint32_t _Lrow_1, uint32_t _Lcol_2);
 void cp1_act_decl_include_end();
 void cp1_act_decl_struct_end(uint32_t _Lrow_0, uint32_t _Lcol_1);
-void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, bool _Ljs_3, bool _Lwith_reflection_4);
+void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, uint8_t _Lbackend_3, bool _Lwith_reflection_4);
 void cp1_act_decl_template_inst(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, uint32_t _Lcol_2);
 void cp1_act_decl_var_as_farg(uint32_t _Lrow_0, uint32_t _Lcol_1);
 void cp1_act_decl_var_as_fvar();
@@ -363,4 +363,5 @@ static char *const token_names[] = {
     "'@aligned'",
     "'@soa-field'",
     "'@'",
+    "'@compile'",
 };

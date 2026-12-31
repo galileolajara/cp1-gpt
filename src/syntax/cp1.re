@@ -147,6 +147,7 @@ int cp1_lexer_scan(struct _Tcp1_Tlexer* l) {
    spaces "@overload-if-end"        { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_IF_END; }
    spaces "@overload-statement"     { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_OVERLOAD_STATEMENT; }
    spaces "@no-cache"               { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_NO_CACHE; }
+   spaces "@compile"                { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_COMPILE; }
    spaces "@js"                     { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_JS; }
    spaces "@reflection"             { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_REFLECTION; }
    spaces "@soa-field"              { l->cursor = cursor; return CP1_TOKEN_SPACE_AT_SOA_FIELD; }

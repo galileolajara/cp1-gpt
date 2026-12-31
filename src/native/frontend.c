@@ -14,6 +14,7 @@
 enum Platform { NONE, DARWIN, LINUX, WINDOWS };
 static enum Platform platform;
 static bool arm;
+static bool compiling_meta;
 bool gp_native_mode(void) { return platform != NONE; }
 bool gp_native_windows(void) { return platform == WINDOWS; }
 bool gp_native_unsigned_char(void) { return arm && platform == LINUX; }
@@ -120,6 +121,8 @@ static void compile_object(char *source, char **includes, uint8_t include_count,
     if (gp_failed) return;
     lower_program();
 }
+
+#include "meta.h"
 
 /* Standalone CM1 supplies a file path and CP1 supplies its generated buffer.
  * Clear both the borrowed input and the target on every exit, including a

@@ -35,6 +35,7 @@ using 'engine {
       if status != 0 { fail("JavaScript template failed") }
    }
    expand-native(path'char[], data'char[], len'usz) @real-name(gp_expand_native)
+   expand-compiled(path'char[], data'char[], len'usz) @real-name(gp_expand_compiled)
    include <stdio.h> {
       format(dst'char[], limit'usz, fmt'char[])'cint @var-args @no-decl(snprintf)
    }
@@ -177,7 +178,7 @@ using 'engine {
       return 12
    }
    consume(job'job, require'bool, mark'usz) {
-      // Reclaiming the VM workspace also invalidates its generated C.
+      // Reclaiming the generator workspace also invalidates its generated C.
       frame' = .history[.history-len - 1]
       frame.stage.data = null
       job.virtual-path = job.name
@@ -188,7 +189,7 @@ using 'engine {
       frame.stage.len = job.source.len
       frame.suffix = ".cp1"
       read-generated(job.name, 'c.strlen(job.name), true, require)
-      // Both backends emit XXXXXXXX instead of the code checksum for
+      // All backends emit XXXXXXXX instead of the code checksum for
       // per-invocation opt-outs. Admit only successfully parsed output.
       if frame.reusable {
          expected'char[13]
@@ -211,7 +212,7 @@ using 'engine {
       consume(job, require, mark)
    }
    // cp1-meta reads a file. An embedded template supplies its source in memory.
-   run-meta(path'char[], data'char[], len'u32) {
+   run-meta(path'char[], data'char[], len'u32, compiled'bool) {
       if (.depth + 1) >= #depth-limit { fail("Template expansion exceeds 16 levels. Check for recursive template calls") }
       mark' = .used
       .depth++
@@ -234,14 +235,15 @@ using 'engine {
          frame.stage.len = child.generated.len
          frame.suffix = ".c"
       }
-      reset-vm()
-      expand-native(path, code, child.generated.len)
+      reset-bindings()
+      if compiled { expand-compiled(path, code, child.generated.len)
+      } else { expand-native(path, code, child.generated.len) }
    }
-   meta-end(data'char[], len'u32, require'bool) @process @real-name(gp_meta_end) {
+   meta-end(data'char[], len'u32, require'bool, compiled'bool) @process @real-name(gp_meta_end) {
       mark' = .used
       parent' = .jobs[.depth]
       trace-program(data, len, ".cp1")
-      run-meta(parent.name, data, len)
+      run-meta(parent.name, data, len, compiled)
       consume(parent, require, mark)
    }
 }

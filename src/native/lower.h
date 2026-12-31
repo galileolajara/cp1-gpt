@@ -1,5 +1,7 @@
 #include "frame.h"
 
+static Symbol *checked_division, *meta_enter, *meta_leave;
+
 /* Decode the existing CM1 instruction stream while the frontend still owns
  * full C types. Track the stack height at every branch target. A linear
  * count is insufficient for short-circuiting, switch dispatch and loops. */
@@ -197,7 +199,12 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
     unsigned spill;
     if (is_call(ins->op)) {
         Signature callee = signature(&functions[ins->arg],ins->count,ins->extra);
+        // Guard calls between template functions at the points where the
+        // arguments and return value are safely in the caller's frame.
+        bool guarded = compiling_meta && functions[ins->arg]._Mcode;
+        if (guarded) call_symbol(meta_enter);
         outgoing(&callee,symbols + ins->arg,slot,frame->locals + ins->temp);
+        if (guarded) call_symbol(meta_leave);
         return;
     }
     switch (ins->op) {
@@ -242,7 +249,14 @@ static void lower_instruction(Frame *frame, Signature *sig, Instruction *ins) {
         memory(false,CX,AX,0,width(kind)); move(AX,CX); extend(AX,kind); break;
     case OP(addr_add): case OP(addr_sub): case OP(int_binary):
         load(AX,slot); load(CX,slot+8);
-        if (ins->op == OP(int_binary)) arithmetic(ins->mode >> 4,kind);
+        if (compiling_meta && ins->op == OP(int_binary) && (ins->mode >> 4 == 3 || ins->mode >> 4 == 4)) {
+            extend(AX,kind); extend(CX,kind);
+            if (!arm) { move(DI,AX); move(SI,CX); }
+            unsigned mode = (ins->mode >> 4 == 4) | (signed_kind(kind) << 1) | ((width(kind) == 4) << 2);
+            immediate(DX,mode);
+            call_symbol(checked_division);
+            extend(AX,kind);
+        } else if (ins->op == OP(int_binary)) arithmetic(ins->mode >> 4,kind);
         else arithmetic(ins->op == OP(addr_sub),KIND(u64));
         break;
     case OP(ineg): case OP(logical_not): case OP(bit_not):
@@ -298,7 +312,8 @@ static void lower_program(void) {
     scratch = NULL;
     local_offsets = NULL;
     symbol_count = 0;
-    symbols = grow(NULL,(function_count + global_count + 3) * sizeof(Symbol));
+    unsigned extra = 1 + (platform == WINDOWS ? 2 : 0) + (compiling_meta ? 3 : 0);
+    symbols = grow(NULL,(function_count + global_count + extra) * sizeof(Symbol));
     for (unsigned i = 0; i < function_count; i++) {
         Function *f = functions + i;
         Symbol *s = symbol(identifier(f->_Mname),f->_Mcode ? TEXT : UNDEF,0,f->_Minternal);
@@ -319,6 +334,11 @@ static void lower_program(void) {
     literal_pool->size = pool_size;
     literal_pool->used = pool_size != 0;
     append(&sections[DATA].bytes,pool,pool_size);
+    if (compiling_meta) {
+        checked_division = symbol("$meta.divide",UNDEF,0,false);
+        meta_enter = symbol("$meta.enter",UNDEF,0,false);
+        meta_leave = symbol("$meta.leave",UNDEF,0,false);
+    }
     if (platform == WINDOWS) {
         probe_stack = symbol("__chkstk",UNDEF,0,false);
         probe_stack->function = true;

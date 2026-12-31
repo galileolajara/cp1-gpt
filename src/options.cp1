@@ -298,7 +298,7 @@ using 'engine {
       if (n < 1) || (n > 2) { fail("Usage: cp1-meta input.cp1 [output-prefix]") }
       if 'c.strlen(args[0]) > 255 { fail("Input path exceeds 255 bytes") }
       add-include(directory(false))
-      run-meta(args[0], null, 0)
+      run-meta(args[0], null, 0, false)
       if n == 1 {
          if !write-all(#out, .result, .result-len) { io-error("Cannot write meta output", error-code()) }
       } else {

@@ -96,16 +96,19 @@ expand(template'template-code-data, instance'template-inst-data) {
    // The original directory key concatenates -D values. Also record their
    // boundaries so e.g. -Da=1 -Db=2 and -Da=1b=2 cannot share a result.
    context = crc32c(context, .definition-lengths, .definition-count * 'u16['usz])
+   // The attribute isn't part of the body CRC. Switching backends must
+   // re-expand the template even when the argument and source are identical.
+   if template.backend == #compiled { context = crc32c(context, "@compile"#) }
    if meta-begin(template.file.path(), template.name.str(), template.row,
                  instance.arg-crc32c, template.code-crc32c, context,
-                 template.js, template.no-cache, instance.require) { return }
+                 template.backend == #js, template.no-cache, instance.require) { return }
    .script-length = 0
    if .script-capacity == 0 {
       .script-capacity = 4096
       'c.malloc-arr(.script-buffer, .script-capacity)
    }
    emit-lines(template, true)
-   if template.js { expand-js(template, instance) } else { expand-native(template, instance) }
+   if template.backend == #js { expand-js(template, instance) } else { expand-native(template, instance) }
 }
 
 // Keep the namespace's declaration list for reflection. Ordinary resolution

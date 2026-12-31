@@ -150,7 +150,7 @@ emit-lines(template'template-code-data, preamble'bool) {
       } elif !preamble {
          if tag == 2 {
             jscode{"    " line, len}
-         } elif template.js {
+         } elif template.backend == #js {
             if tag == 1 {
                jscode{"O(String.raw`" line, len "`);\n"}
             } elif len == 0 {
@@ -363,7 +363,7 @@ expand-native(template'template-code-data, instance'template-inst-data) {
    '= return
    '= }
    }
-   meta-end(.script-buffer, .script-length, instance.require)
+   meta-end(.script-buffer, .script-length, instance.require, template.backend == #compiled)
 }
 }
 using 'libcp1 {

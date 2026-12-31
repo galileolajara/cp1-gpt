@@ -8,10 +8,11 @@ directly to **CM1** in memory. CM1 compiles a subset of C to native
 objects or to bytecode for its embeddable interpreter. Both tools use
 CM1's built-in linker to generate executables for macOS, Linux and Windows.
 
-The two work together at compile time. To expand a native `meta` template,
-CP1 translates the generator to C and uses CM1 to run it. The resulting
-CP1 source becomes part of the program. You can also use CM1 independently
-to call bytecode functions from a C program.
+The two work together at compile time. CP1 translates a CP1 `meta` generator
+to C and uses CM1 to run it as bytecode by default. Add [`@compile`](#running-templates-as-native-code)
+to run the generator as native code in memory. The resulting CP1 source
+becomes part of the program. You can also use CM1 independently to call
+bytecode functions from a C program.
 
 The CP1 compiler, parser, metaprogram runner and CM1 compiler are available
 as [standalone commands](#commands). The compilers and parser also share
@@ -211,6 +212,42 @@ stdout. The second writes it to `build/generated.cp1`, appending `.cp1` to
 the supplied prefix as in the original runner. For a regular CP1 program
 containing `meta` blocks, `cp1-compile` already runs those blocks automatically.
 
+### Running templates as native code
+
+Add `@compile` to a CP1 template to have CM1 compile, link and run the
+generator in memory. The attribute applies only to that template. For
+example, save this as `answer.cp1` and run `bin/cp1-compile answer.cp1 --`.
+
+```cp1
+meta #answer @compile {
+#  total' = 0
+#  loop i' = 0; 50000; i++ {
+#     total += i
+#  }
+#  if total == 1249975000 {
+   value()'cint { return 42 }
+#  }
+}
+#answer{}
+main()'cint { return value() - 42 }
+```
+
+The generator runs on the host CPU even when `-target` selects a different
+platform for the program. CM1 releases the generator's code and globals
+after each expansion. It uses the same `O`, `L`, `R`, `D` and `D-is` bindings
+and `-D` definitions as the interpreter. Only use trusted templates. Native
+code runs inside the compiler process.
+
+Bytecode usually costs less to start for small generators. Try `@compile`
+for loops and other computation-heavy work. A [result cache](#template-result-cache)
+hit skips both compilation and execution. To run the generator every time,
+use `meta #answer @compile @no-cache {` or `meta #answer @no-cache @compile {`.
+The per-call form is `#answer{.no-cache = true}`.
+
+Use `@js` for QuickJS templates. Only those templates accept `@reflection`,
+and they cannot also use `@compile`. Reflection includes declarations emitted
+by earlier CP1 templates with either backend.
+
 ### Parser cache
 
 CP1 automatically uses `cp1-tmp/<build-checksum>/` in the working directory.
@@ -243,7 +280,8 @@ control. You can delete it between builds to force a fresh parse. Copy any
 CP1 saves successfully parsed template output in `cp1-tmp/<checksum>/`.
 The directory checksum includes the compiler build and the ordered `-D`
 definitions. A native template named `emit` in `src/player.cp1` with empty
-arguments produces `src/player.cp1-emit-00000000.cp1.cp1`. Its JavaScript
+arguments produces `src/player.cp1-emit-00000000.cp1.cp1`. Adding or removing
+`@compile` invalidates that result while keeping its path. Its JavaScript
 counterpart ends in `.js.cp1`. The eight digits identify the arguments.
 
 The file contains readable generated CP1, its parsed image encoded in a
@@ -441,7 +479,9 @@ int main(void) {
   frame slots and branch destinations. [abi.h](src/native/abi.h) assigns
   arguments and results to registers or stack locations. [machine.h](src/native/machine.h)
   encodes CPU instructions and [object.h](src/native/object.h) writes the
-  sections, symbols and relocations.
+  sections, symbols and relocations. [meta.h](src/native/meta.h) links
+  compiled templates to the built-ins in [bindings.cp1](src/bindings.cp1)
+  and shares the [in-memory loader](src/native/execute.h) with `--`.
 * [src/returns.py](src/returns.py) follows direct calls across the generated
   compiler modules. It inserts ordinary returns after `fail` and `reject`,
   and checks the job's failure flag before using a fallible call's result.
@@ -574,6 +614,13 @@ to alternate runs between builds. The CM1 comparison uses the `cm1` executable
 next to the baseline compiler when available. Add `--warm` to reuse the
 same files across separate compiler processes. The benchmark builds and runs
 each warm-up program outside the timed samples.
+
+Run `python3 tests/benchmark_meta.py` after `make` to compare bytecode and
+`@compile` using the embedded compiler. It times complete `cp1_compile`
+calls, alternating backend order across fresh directories. The first call
+uses an empty `cp1-tmp`. Repeated calls reuse parser images and, for the
+cacheable case, the template result. It compares generated C byte for byte
+and runs the program outside the timed interval.
 
 To compare the compiler APIs with a saved release library, run
 

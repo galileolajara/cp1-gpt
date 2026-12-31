@@ -617,8 +617,9 @@ chmod +x "$target"
         # The capacity sweep deliberately exercises the nested compiler on
         # every call. The session tests cache hits separately afterwards.
         source = (self.work/'templates.cp1').read_text()
+        uncached = re.sub(r'(?m)^(meta #\S+) \{', r'\1 @no-cache {', source)
         (self.work/'uncached.cp1').write_text(
-            re.sub(r'(?m)^(meta #\S+) \{', r'\1 @no-cache {', source))
+            uncached.replace('meta #last ', 'meta #last @compile '))
         shutil.copy(HERE/'session.cp1', self.work)
         shutil.copy(ROOT/'src/api.cp1', self.work)
         self.invoke(BIN/'cp1-compile', '-c', 'host.c', 'session.cp1', 'api.cp1')
@@ -643,9 +644,14 @@ chmod +x "$target"
         self.execute('middle.c')
 
     def test_many_meta(self):
-        (self.work/'many.cp1').write_text(many_templates(32))
+        source = many_templates(32)
+        (self.work/'many.cp1').write_text(source)
         self.invoke(BIN/'cp1-reuse', 'many.cp1', 'a.c', 'many.cp1', 'b.c')
         self.assertEqual((self.work/'a.c').read_bytes(), (self.work/'b.c').read_bytes())
+        (self.work/'many.cp1').write_text(source.replace('@no-cache', '@no-cache @compile'))
+        self.invoke(BIN/'cp1-reuse', 'many.cp1', 'c.c', 'many.cp1', 'd.c')
+        for output in ('c.c', 'd.c'):
+            self.assertEqual((self.work/output).read_bytes(), (self.work/'a.c').read_bytes())
         self.execute('a.c')
         # Every template in this fixture explicitly opts out of result caching.
         self.assertEqual(sorted(p.name for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()),
@@ -1060,6 +1066,131 @@ main() {
     def test_mixed_templates(self):
         shutil.copy(FIXTURES/'meta.cp1', self.work)
         self.compile('meta.cp1', '-Dmode=checked')
+
+    def test_compiled_bindings(self):
+        source = self.work/'meta.cp1'
+        text = (FIXTURES/'meta.cp1').read_text().replace('^  second', '#  L()\n^  second')
+        command = (BIN/'cp1-compile', '-Dmode=checked', 'meta.cp1')
+        source.write_text(text)
+        self.invoke(*command, '-c', 'vm.c', '--')
+        source.write_text(text.replace('meta #native {', 'meta #native @compile @no-cache {'))
+        self.invoke(*command, '-c', 'host.c', '-x', 'host', '--')
+        self.assertEqual((self.work/'vm.c').read_bytes(), (self.work/'host.c').read_bytes())
+        self.invoke('./host')
+        # Even with a foreign output format, generators must run on the host.
+        self.invoke(*command, '-target', 'windows-arm64', '-o', 'program.obj')
+        self.assertEqual((self.work/'program.obj').read_bytes()[:2], b'\x64\xaa')
+
+    def test_compiled_nested(self):
+        # The standalone runner interprets the outermost program. Its CP1
+        # templates can still use native code at every level of expansion.
+        (self.work/'generator.cp1').write_text("""O(str'char @const[], len'u32)
+meta #outer @compile {
+^  meta #inner @no-cache @compile {
+^     check(a'i32, b'i32)'i32 { return (a / b) + (a % b) }
+^  }
+^  #inner{}
+#  if (check(9, 4) == 3) && (check(-9, 4) == -3) {
+   value()'cint { return 42 }
+#  }
+}
+#outer{}
+main() {
+   if value() == 42 { O("ok"#) }
+}
+""")
+        for _ in range(2):
+            self.assertEqual(self.invoke(BIN/'cp1-meta', 'generator.cp1'), 'ok')
+            # The inner opt-out must propagate to the outer generator.
+            self.assertFalse(list((self.work/'cp1-tmp').rglob('*.cp1.cp1')))
+
+    def test_compiled_cache(self):
+        source = self.work/'switch.cp1'
+        body = """meta #emit {
+   value()'cint { return 42 }
+}
+#emit{}
+main()'cint { return value() - 42 }
+"""
+        command = (BIN/'cp1-compile', '-c', 'app.c', 'switch.cp1')
+        source.write_text(body)
+        self.invoke(*command)
+        result, = (self.work/'cp1-tmp').glob('*/switch.cp1-*.cp1.cp1')
+        expected = (self.work/'app.c').read_bytes()
+        os.utime(result, (1, 1))
+        native = body.replace('meta #emit {', 'meta #emit @compile {')
+        for text in (native, body, native):
+            source.write_text(text)
+            self.invoke(*command)
+            self.assertNotEqual(result.stat().st_mtime, 1)
+            os.utime(result, (1, 1))
+            self.invoke(*command)
+            self.assertEqual(result.stat().st_mtime, 1)
+            self.assertEqual((self.work/'app.c').read_bytes(), expected)
+        # Neither opt-out form should write a new result.
+        result.unlink()
+        for text in (native.replace('@compile', '@compile @no-cache'),
+                     native.replace('#emit{}', '#emit{.no-cache = true}')):
+            source.write_text(text)
+            self.invoke(*command)
+            self.assertEqual((self.work/'app.c').read_bytes(), expected)
+            self.assertFalse(list((self.work/'cp1-tmp').glob('*/switch.cp1-*.cp1*')))
+
+    def test_compiled_reflection(self):
+        # A dependency of the native generator changes its output. The
+        # reflecting template must see that change, including on a cache hit.
+        (self.work/'observe.cp1').write_text("""meta #first @compile {
+^  require "helper.cp1"
+#  if helper() == 42 {
+   struct 'extra[x'i32]
+#  }
+}
+#first{}
+meta #second @js @reflection {
+#  print("inspected")
+   value()'i32 { return ${"extra" in cp1_refl.root.types ? 42 : 41} }
+}
+#second{}
+main()'cint { return value() - 42 }
+""")
+        command = (BIN/'cp1-compile', '-c', 'out.c', 'observe.cp1')
+        for value in (41, 42):
+            (self.work/'helper.cp1').write_text(f"helper()'i32 {{ return {value} }}\n")
+            self.assertEqual(self.invoke(*command), 'inspected\n')
+            self.assertEqual(self.invoke(*command), '')
+            self.invoke(BIN/'cm1', 'out.c', '--', status=(value - 42) % 256)
+
+    def test_compiled_errors(self):
+        source = self.work/'bad.cp1'
+        for attributes in ('@js @compile', '@compile @js', '@compile @reflection',
+                           '@compile @compile'):
+            source.write_text(f'meta #bad {attributes} {{\n}}\n#bad{{}}\n')
+            log = self.invoke(BIN/'cp1-compile', '-c', 'bad.c', 'bad.cp1', status=1)
+            self.assertIn('syntax error', log)
+        source.write_text("""meta #bad @compile {
+^  forbidden() @real-name(exit)
+#  forbidden()
+}
+#bad{}
+""")
+        (self.work/'recur.cp1').write_text("""meta #bad @compile {
+^  recur(i'i32)'i32 { return recur(i + 1) }
+#  if recur(0) == 0 { L() }
+}
+#bad{}
+""")
+        division = (self.work/'division.cp1').read_text()
+        (self.work/'div.cp1').write_text(division.replace('#broken {', '#broken @compile {'))
+        templates = (self.work/'templates.cp1').read_text()
+        (self.work/'ok.cp1').write_text(templates.replace('meta #make {', 'meta #make @compile {'))
+        log = self.invoke(BIN/'cp1-reuse', 'div.cp1', 'bad.c', 'bad.cp1', 'bad.c',
+                          'recur.cp1', 'bad.c', 'ok.cp1', 'good.c', status=3)
+        self.assertIn('Division by zero in CM1 template', log)
+        self.assertIn("Unsupported meta function 'exit'", log)
+        self.assertIn('CM1 call depth exceeds 256', log)
+        self.assertEqual(log.count('while expanding template'), 3)
+        self.assertFalse((self.work/'bad.c').exists())
+        self.execute('good.c')
 
     def test_options(self):
         code = self.compile('control.cp1', '-P', '-w', '-F', 'mark', '-G', 'static')

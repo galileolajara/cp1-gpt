@@ -164,7 +164,7 @@ static void apply_fixes(uint64_t base) {
 #include "macho.h"
 #include "execute.h"
 
-static Buffer link_image(char **paths, unsigned count, bool save) {
+static LinkSymbol *collect_inputs(char **paths, unsigned count) {
     memset(heads, 0, sizeof(heads));
     memset(&names_in_link, 0, sizeof(Buffer));
     memset(&fixups, 0, sizeof(Buffer));
@@ -174,6 +174,11 @@ static Buffer link_image(char **paths, unsigned count, bool save) {
     LinkSymbol *entry = intern_link(platform == DARWIN ? "_main" : "main", false);
     if (entry->section != TEXT || entry->value >= code->len) native_error("Missing entry point 'main'");
     pad_to(code, 16);
+    return entry;
+}
+
+static Buffer link_image(char **paths, unsigned count, bool save) {
+    LinkSymbol *entry = collect_inputs(paths, count);
     start_pc = code->len;
     if (save) {
         if (platform == DARWIN) start_pc = entry->value;

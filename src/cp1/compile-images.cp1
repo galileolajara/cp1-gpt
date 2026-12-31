@@ -421,7 +421,7 @@ read-dependencies(reader'rdr, file-id'file, require'bool) {
       definition.row = reader.n()
       definition.line-count = reader.n()
       definition.no-cache = reader.b()
-      definition.js = reader.b()
+      definition.backend = 'template-backend(reader.n1())
       definition.with-reflection = reader.b()
       definition.code-len = reader.n()
       definition.code-crc32c = reader.n4()

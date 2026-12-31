@@ -351,6 +351,7 @@ typedef uint8_t _Tcp1_Texpr_state;
 typedef uint8_t _Tcp1_Tinclude_error;
 typedef uint32_t _Tcp1_Ttemplate_inst;
 typedef uint32_t _Tcp1_Ttemplate_code;
+typedef uint8_t _Tcp1_Ttemplate_backend;
 typedef int _Tposix_Tfd;
 struct _Tcp1_Tstmt;
 struct _Tcp1_Tstmt {
@@ -794,7 +795,7 @@ uint32_t _Mrow;
 uint32_t _Mline_count;
 bool _Mwith_reflection;
 bool _Mno_cache;
-bool _Mjs;
+_Tcp1_Ttemplate_backend _Mbackend;
 };
 struct _Tcp1_Talias;
 struct _Tcp1_Talias {
@@ -1173,7 +1174,7 @@ _Tcp1_Texpr_i cp1_act_expr_str(_Tcp1_Texpr_i _Lprev_0, bool _Lmacro_1);
 _Tcp1_Texpr_i cp1_act_expr_unary(_Tcp1_Texpr_i _Lexpr_0, _Tcp1_Tunary _Ltype_1);
 void cp1_act_decl_import(_Tcp1_Tinclude _Lpath_0, uint32_t _Lrow_1, uint32_t _Lcol_2, bool _Lrequire_3);
 void cp1_act_decl_template_inst(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, uint32_t _Lcol_2);
-void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, bool _Ljs_3, bool _Lwith_reflection_4);
+void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, uint8_t _Lbackend_3, bool _Lwith_reflection_4);
 void cp1_act_type_info_begin(bool _Lconst_0);
 void cp1_act_type_info_finalize();
 void cp1_act_type_info_arr(_Tcp1_Texpr_i* _Lexpressions_0, uint8_t _Lexpression_count_1);
@@ -3325,7 +3326,7 @@ memcpy(_Larg_8, _Larg_buf_4, _Larg_len_5);
 _Tcp1_Gtemplate_instances[(((uint32_t)(_Tcp1_Ginstance_count)) - 1)]._Marg = _Larg_8;
 }
 }
-void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, bool _Ljs_3, bool _Lwith_reflection_4) {
+void cp1_act_decl_template_code(_Tcp1_Tid _Lname_0, uint32_t _Lrow_1, bool _Lno_cache_2, uint8_t _Lbackend_3, bool _Lwith_reflection_4) {
 _Tcp1_Tat _Lat_5;
 _Tcp1_Ttemplate_code _Li_6;
 struct _Tcp1_Ttemplate_code_data* _Ldefinition_7;
@@ -3349,7 +3350,7 @@ memcpy(_Lcode_9, _Tcp1_Gstring_buf, _Lcode_len_8);
 (*_Ldefinition_7)._Mrow = _Lrow_1;
 (*_Ldefinition_7)._Mline_count = _Tcp1_Gtemplate_line_count;
 (*_Ldefinition_7)._Mno_cache = _Lno_cache_2;
-(*_Ldefinition_7)._Mjs = _Ljs_3;
+(*_Ldefinition_7)._Mbackend = ((_Tcp1_Ttemplate_backend)(_Lbackend_3));
 (*_Ldefinition_7)._Mwith_reflection = _Lwith_reflection_4;
 GP_TRY((void)0, _Tcp1_Fregister_template_1,_Li_6);
 }
@@ -6420,7 +6421,7 @@ GP_TRY((void)0, _Tcp1_Tid_Fwr_3,(*_Ldefinition_3)._Mname, _Lwriter_0, _Lheader_1
 GP_TRY((void)0, _Tcp1_Twtr_Fn_2,_Lwriter_0, (*_Ldefinition_3)._Mrow);
 GP_TRY((void)0, _Tcp1_Twtr_Fn_2,_Lwriter_0, (*_Ldefinition_3)._Mline_count);
 GP_TRY((void)0, _Tcp1_Twtr_Fb_2,_Lwriter_0, (*_Ldefinition_3)._Mno_cache);
-GP_TRY((void)0, _Tcp1_Twtr_Fb_2,_Lwriter_0, (*_Ldefinition_3)._Mjs);
+GP_TRY((void)0, _Tcp1_Twtr_Fn1_2,_Lwriter_0, ((uint8_t)((*_Ldefinition_3)._Mbackend)));
 GP_TRY((void)0, _Tcp1_Twtr_Fb_2,_Lwriter_0, (*_Ldefinition_3)._Mwith_reflection);
 GP_TRY((void)0, _Tcp1_Twtr_Fn_2,_Lwriter_0, (*_Ldefinition_3)._Mcode_len);
 GP_TRY((void)0, _Tcp1_Twtr_Fn4_2,_Lwriter_0, (*_Ldefinition_3)._Mcode_crc32c);

@@ -12,7 +12,9 @@ using 'engine {
    result-cap'usz
    enum 'builtin[#output, #line, #render, #define, #matches, #count]'u8
    bindings'builtin['builtin#count]
-   reset-vm() {
+   // Both execution modes share the result and definition buffers. Only
+   // bytecode uses the indexed bindings and global cell table.
+   reset-bindings() {
       loop i' = 0; 'base('builtin#count); i++ { .bindings[i] = #count }
       .definitions = null
       .global-count = 0
@@ -29,7 +31,7 @@ using 'engine {
       if i >= .global-count { fail("Invalid CM1 global index") }
       return .globals[i]
    }
-   define(k'char[], n'u32, v'char[], len'u32) {
+   define(k'char[], n'u32, v'char[], len'u32) @process @real-name(gp_meta_define) {
       d'definition = alloc('definition['usz])
       d.key = 'c.memcpy(reserve(n), k, n)
       d.key-size = n
@@ -46,11 +48,11 @@ using 'engine {
       }
       return null
    }
-   matches(k'char[], n'u32, v'char[], len'u32)'bool {
+   matches(k'char[], n'u32, v'char[], len'u32)'bool @process @real-name(gp_meta_matches) {
       d' = lookup(k, n)
       return (d != null) && (d.size == len) && ('c.memcmp(d.value, v, len) == 0)
    }
-   append(text'char[], len'u32) {
+   append(text'char[], len'u32) @process @real-name(gp_meta_append) {
       if (.result-len + len) >= .result-cap {
          loop (.result-len + len) >= .result-cap { .result-cap *= 2 }
          .result = resize(.result, .result-cap)
@@ -58,7 +60,7 @@ using 'engine {
       'c.memcpy(&.result[.result-len], text, len)
       .result-len += len
    }
-   render(text'char[], len'u32) {
+   render(text'char[], len'u32) @process @real-name(gp_meta_render) {
       start' = 'u32(0)
       loop i' = 'u32(0); (i + 1) < len; i++ {
          if (text[i] != ''$) || (text[i + 1] != ''{) { continue }

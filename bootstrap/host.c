@@ -1,4 +1,4 @@
-#define GP_BUILD_CRC32C 0x605fe12cu
+#define GP_BUILD_CRC32C 0x1481fc76u
 #include "src/returns.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -112,9 +112,9 @@ struct _Tengine_Texpansion _Tengine_Ghistory[_Tengine_Cdepth_limit];
 struct _Tengine_Tsite _Tengine_Gcurrent;
 void* _Tengine_Gglobals[65536];
 uint32_t _Tengine_Gglobal_count;
-_Tengine_Tbuiltin _Tengine_Gbindings[_Tengine_Tbuiltin_Ccount];
-size_t _Tengine_Gresult_cap;
 struct _Tengine_Tdefinition* _Tengine_Gdefinitions;
+size_t _Tengine_Gresult_cap;
+_Tengine_Tbuiltin _Tengine_Gbindings[_Tengine_Tbuiltin_Ccount];
 void gp_cm1_c(void* _Ldata_0, size_t _Llen_1);
 void gp_cm1_bytecode(void* _Ldata_0, size_t _Llen_1, void* _Lextra_2, size_t _Lsize_3);
 void gp_cm1_command(int _Ln_0, char** _Largs_1);
@@ -136,9 +136,13 @@ void gp_compiled(void* _Ldata_0, size_t _Llen_1);
 bool gp_meta_begin(char* _Lpath_0, char* _Lname_1, uint32_t _Lrow_2, uint32_t _Larg_3, uint32_t _Lcode_4, uint32_t _Lcontext_5, bool _Ljs_6, bool _Lno_cache_7, bool _Lrequire_8);
 uint32_t gp_hex(char* _Lbuf_0, uint32_t _Lcrc_1);
 void gp_js_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2);
-void gp_meta_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2);
+void gp_meta_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2, bool _Lcompiled_3);
 void cp1_meta_global(uint32_t _Li_0, uint32_t _Lsize_1);
 void* gp_cell(uint16_t _Li_0);
+void gp_meta_define(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3);
+bool gp_meta_matches(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3);
+void gp_meta_append(char* _Ltext_0, uint32_t _Llen_1);
+void gp_meta_render(char* _Ltext_0, uint32_t _Llen_1);
 void cp1_meta_bind(uint16_t _Lindex_0, uint32_t _Lop_1);
 void gp_invoke(uint16_t _Lindex_0);
 void gp_js_result(char* _Ltext_0, size_t _Llen_1);
@@ -169,7 +173,7 @@ void _Tengine_Fbegin_compilation_0();
 void _Tengine_Fdependency_1(char* _Lpath_0);
 bool gp_backend(char** _Lpaths_0, uint16_t _Lcount_1, char** _Ldefines_2, uint16_t _Ldefs_3, bool _Lwatermark_4, bool _Lall_5, char* _Ldebug_6, char* _Lcomment_7, char* _Lkeyword_8, bool _Lnative_9);
 void* _Tengine_Fkeep_3(size_t _Lmark_0, void* _Ldata_1, size_t _Lsize_2);
-void _Tengine_Frun_meta_3(char* _Lpath_0, char* _Ldata_1, uint32_t _Llen_2);
+void _Tengine_Frun_meta_4(char* _Lpath_0, char* _Ldata_1, uint32_t _Llen_2, bool _Lcompiled_3);
 bool _Tengine_Fwrite_all_3(_Tposix_Tfd _Lfd_0, uint8_t* _Ldata_1, size_t _Llen_2);
 void _Tengine_Fio_error_2(char* _Laction_0, int _Lcode_1);
 #define _Tengine_Ferror_code_0() errno
@@ -188,13 +192,10 @@ void _Tengine_Funtrace_0();
 void _Tengine_Ftrace_program_3(char* _Ldata_0, size_t _Llen_1, char* _Lextension_2);
 void _Tengine_Fexpand_js_3(char* _Lpath_0, char* _Ldata_1, size_t _Llen_2);
 void _Tengine_Fconsume_3(struct _Tengine_Tjob* _Ljob_0, bool _Lrequire_1, size_t _Lmark_2);
-void _Tengine_Fappend_2(char* _Ltext_0, uint32_t _Llen_1);
+struct _Tengine_Tdefinition* _Tengine_Flookup_2(char* _Lk_0, uint32_t _Ln_1);
 uint32_t gp_pop_size();
 char* gp_pop_text();
-void _Tengine_Frender_2(char* _Ltext_0, uint32_t _Llen_1);
 void gp_push_result(bool _Lvalue_0);
-bool _Tengine_Fmatches_4(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3);
-void _Tengine_Fdefine_4(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3);
 int _Tengine_Freport_site_3(char* _Ldest_0, size_t _Lcap_1, char* _Lmsg_2);
 void _Tengine_Fsave_expansion_3(struct _Tengine_Texpansion* _Lframe_0, struct _Tengine_Tsite* _Ltarget_1, uint32_t _Lkey_2);
 char* gp_js_stack(char* _Lmessage_0, char* _Lname_1, char* _Lsaved_2);
@@ -202,7 +203,8 @@ void gp_native_link(char* _Lsource_0, char* _Ltarget_1, void* _Ldata_2, size_t _
 uint8_t* _Tengine_Fload_2(char* _Lpath_0, size_t* _Llen_1);
 bool gp_same_output(char* _Lpath_0, void* _Ldata_1, size_t _Lsize_2, void* _Lextra_3, size_t _Lextra_size_4);
 #define _Tlibc_Fmemset_arr_2(dst, c) memset(dst, 0, (c) * sizeof(dst[0]))
-void _Tengine_Freset_vm_0();
+void _Tengine_Freset_bindings_0();
+void gp_expand_compiled(char* _Lpath_0, char* _Ldata_1, size_t _Llen_2);
 void gp_expand_native(char* _Lpath_0, char* _Ldata_1, size_t _Llen_2);
 char* _Tengine_Fclone_1(char* _Ls_0);
 _Tposix_Tfd gp_open_source(char* _Lpath_0, char* _Lcandidate_1, bool _Lbody_2, uint32_t _Lbuild_3, uint64_t* _Lstamp_4, void* _Lbuffer_5, size_t _Lcapacity_6, size_t* _Llength_7, uint32_t* _Lchecksum_8);
@@ -214,7 +216,6 @@ _Tposix_Tfd gp_open_source(char* _Lpath_0, char* _Lcandidate_1, bool _Lbody_2, u
 #endif
 int cp1_qjs(char* _Lpath_0, char* _Ldata_1, size_t _Llen_2);
 void gp_write_result(char* _Lpath_0, uint32_t _Lkey_1, uint32_t _Lcontext_2, bool _Lbody_3, void* _Ldata_4, size_t _Lsize_5, void* _Limage_6, size_t _Llength_7);
-struct _Tengine_Tdefinition* _Tengine_Flookup_2(char* _Lk_0, uint32_t _Ln_1);
 size_t _Tengine_Fexcerpt_2(char* _Ldest_0, size_t _Lcap_1);
 bool _Tengine_Fwrite_debug_2(char* _Lpath_0, struct _Tengine_Tspan* _Lbytes_1);
 void gp_cm1_c(void* _Ldata_0, size_t _Llen_1) {
@@ -590,7 +591,7 @@ if(strlen(_Largs_1[0]) > 255) {
 GP_RETURN((void)0, gp_fail,"Input path exceeds 255 bytes");
 }
 GP_TRY((void)0, _Tengine_Fadd_include_1,gp_directory(false));
-GP_TRY((void)0, _Tengine_Frun_meta_3,_Largs_1[0], NULL, 0);
+GP_TRY((void)0, _Tengine_Frun_meta_4,_Largs_1[0], NULL, 0, false);
 if(_Ln_0 == 1) {
 if(!_Tengine_Fwrite_all_3(_Tposix_Tfd_Cout, _Tengine_Gresult, _Tengine_Gresult_len)) {
 GP_TRY((void)0, _Tengine_Fio_error_2,"Cannot write meta output", _Tengine_Ferror_code_0());
@@ -696,8 +697,8 @@ void* _Lbuffer_1;
 _Tengine_Gimage_limit = _Lsize_0;
 _Lbuffer_1 = ((void*)(GP_VALUE(0, _Tengine_Freserve_1,_Lsize_0)));
 _Tengine_Gimage_offset = (_Tengine_Gused - _Lsize_0);
-void* ret_45_7 = _Lbuffer_1;
-return ret_45_7;
+void* ret_46_7 = _Lbuffer_1;
+return ret_46_7;
 }
 size_t gp_grow_image(size_t _Lpos_0, size_t _Lsize_1) {
 size_t _Lstart_2;
@@ -716,8 +717,8 @@ _Lextra_5 = _Lneeded_4;
 }
 GP_TRY(0, _Tengine_Fadvance_1,_Lextra_5);
 _Tengine_Gimage_limit = (_Tengine_Gused - _Tengine_Gimage_offset);
-size_t ret_60_7 = _Lstart_2 + _Tengine_Gimage_limit;
-return ret_60_7;
+size_t ret_61_7 = _Lstart_2 + _Tengine_Gimage_limit;
+return ret_61_7;
 }
 void gp_save_image(bool _Lheader_0, void* _Ldata_1, size_t _Llen_2) {
 if(_Llen_2 > _Tengine_Gimage_limit) {
@@ -743,8 +744,8 @@ uint8_t* _Lcopy_6;
 (*_Ljob_4)._Mvirtual_path = NULL;
 gp_location(_Lpath_0, 1, 1);
 if((*_Ljob_4)._Mimage._Mdata != NULL) {
-void* ret_98_38 = (*_Ljob_4)._Mimage._Mdata;
-return ret_98_38;
+void* ret_99_38 = (*_Ljob_4)._Mimage._Mdata;
+return ret_99_38;
 }
 _Lsize_5 = ((size_t)((*_Ljob_4)._Msource._Mlen));
 _Lcopy_6 = ((uint8_t*)(GP_VALUE(0, gp_alloc,_Lsize_5 + 64)));
@@ -758,8 +759,8 @@ GP_TRY(0, gp_parser,_Lpath_0, &_Lcopy_6[1], _Lsize_5, 2);
 (*_Ljob_4)._Mimage._Mlen = _Tengine_Gheader._Mlen;
 (*_Ljob_4)._Mimage._Mdata = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Tengine_Gheader._Mdata, _Tengine_Gheader._Mlen);
 }
-void* ret_111_10 = (*_Ljob_4)._Mimage._Mdata;
-return ret_111_10;
+void* ret_112_10 = (*_Ljob_4)._Mimage._Mdata;
+return ret_112_10;
 } else {
 uint64_t _Lstamp_7[7] = {0};
 void* _Lbuffer_8;
@@ -779,8 +780,8 @@ if(_Llength_9 != 0) {
 if(_Tengine_Gdepth == 0) {
 GP_TRY(0, _Tengine_Fdependency_1,_Tengine_Gcurrent._Mpath);
 }
-void* ret_126_13 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Lbuffer_8, _Llength_9);
-return ret_126_13;
+void* ret_127_13 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Lbuffer_8, _Llength_9);
+return ret_127_13;
 }
 _Ldata_12 = ((uint8_t*)(GP_VALUE(0, _Tengine_Fread_input_2,_Lfd_10, &_Lsize_11)));
 if(_Tengine_Gdepth == 0) {
@@ -790,11 +791,11 @@ GP_TRY(0, gp_parser,_Lpath_0, _Ldata_12, _Lsize_11, 0);
 (*_Lchecksum_2) = gp_store_images(_Lpath_0, _Lrequire_1, _Lstamp_7, _Tengine_Gbody._Mdata, _Tengine_Gbody._Mlen, _Tengine_Gheader._Mdata, _Tengine_Gheader._Mlen);
 }
 if(_Lrequire_1) {
-void* ret_134_20 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Tengine_Gbody._Mdata, _Tengine_Gbody._Mlen);
-return ret_134_20;
+void* ret_135_20 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Tengine_Gbody._Mdata, _Tengine_Gbody._Mlen);
+return ret_135_20;
 }
-void* ret_135_7 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Tengine_Gheader._Mdata, _Tengine_Gheader._Mlen);
-return ret_135_7;
+void* ret_136_7 = GP_VALUE(0, _Tengine_Fkeep_3,_Lmark_3, _Tengine_Gheader._Mdata, _Tengine_Gheader._Mlen);
+return ret_136_7;
 }
 void gp_compiled(void* _Ldata_0, size_t _Llen_1) {
 _Tengine_Gjobs[_Tengine_Gdepth]._Mgenerated._Mdata = _Ldata_0;
@@ -814,8 +815,8 @@ if(((_Ln_10 < 0) || (_Ln_10 >= 256))) {
 GP_RETURN(0, gp_fail,"Generated template file name exceeds 255 bytes");
 }
 if(_Lno_cache_7) {
-bool ret_153_21 = false;
-return ret_153_21;
+bool ret_154_21 = false;
+return ret_154_21;
 }
 _Lframe_11 = ((struct _Tengine_Texpansion*)((&_Tengine_Ghistory[(_Tengine_Ghistory_len - 1)])));
 _Lext_12 = ((char*)("cp1"));
@@ -824,8 +825,8 @@ _Lext_12 = "js";
 }
 _Ln_10 = snprintf((*_Lframe_11)._Mcache_path, 544, "%s-%s-%08x.%s.cp1", _Lpath_0, _Lname_1, _Larg_3, _Lext_12);
 if(((_Ln_10 < 0) || (_Ln_10 >= 544))) {
-bool ret_158_34 = false;
-return ret_158_34;
+bool ret_159_34 = false;
+return ret_159_34;
 }
 (*_Lframe_11)._Mcache_key = _Tengine_Gtemplate_key;
 if(_Tengine_Gdepth != 0) {
@@ -835,27 +836,27 @@ if(_Tengine_Gdepth != 0) {
 (*_Lframe_11)._Mcontext = crc32c(crc32c(_Lcontext_5, &_Lcode_4, 4), &_Lrow_2, 4);
 (*_Lframe_11)._Mreusable = true;
 if(gp_room() < 32) {
-bool ret_164_24 = false;
-return ret_164_24;
+bool ret_165_24 = false;
+return ret_165_24;
 }
 _Lbuffer_13 = ((void*)((void*)(&_Tengine_Gstart._Mbytes[(_Tengine_Gused + 16)])));
 _Llen_14 = ((size_t)(gp_read_result((*_Lframe_11)._Mcache_path, (*_Lframe_11)._Mcache_key, (*_Lframe_11)._Mcontext, _Lrequire_8, _Lbuffer_13, gp_room() - 32)));
 if(_Llen_14 == 0) {
-bool ret_167_21 = false;
-return ret_167_21;
+bool ret_168_21 = false;
+return ret_168_21;
 }
 (*_Ljob_9)._Mvirtual_path = (*_Ljob_9)._Mname;
 (*_Ljob_9)._Mimage._Mdata = GP_VALUE(0, _Tengine_Fkeep_3,_Tengine_Gused, _Lbuffer_13, _Llen_14);
 (*_Ljob_9)._Mimage._Mlen = _Llen_14;
 GP_TRY(0, _Tcp1_Fread_4,(*_Ljob_9)._Mname, strlen((*_Ljob_9)._Mname), true, _Lrequire_8);
 _Tengine_Funtrace_0();
-bool ret_173_7 = true;
-return ret_173_7;
+bool ret_174_7 = true;
+return ret_174_7;
 }
 uint32_t gp_hex(char* _Lbuf_0, uint32_t _Lcrc_1) {
 snprintf(_Lbuf_0, 13, "// %08x ", _Lcrc_1);
-int32_t ret_177_7 = 12;
-return ret_177_7;
+int32_t ret_178_7 = 12;
+return ret_178_7;
 }
 void gp_js_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2) {
 struct _Tengine_Tjob* _Ljob_3;
@@ -866,14 +867,14 @@ _Tengine_Ftrace_program_3(_Ldata_0, _Llen_1, ".js");
 GP_TRY((void)0, _Tengine_Fexpand_js_3,(*_Ljob_3)._Mname, _Ldata_0, _Llen_1);
 GP_TRY((void)0, _Tengine_Fconsume_3,_Ljob_3, _Lrequire_2, _Lmark_4);
 }
-void gp_meta_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2) {
-size_t _Lmark_3;
-struct _Tengine_Tjob* _Lparent_4;
-_Lmark_3 = ((size_t)(_Tengine_Gused));
-_Lparent_4 = ((struct _Tengine_Tjob*)((&_Tengine_Gjobs[_Tengine_Gdepth])));
+void gp_meta_end(char* _Ldata_0, uint32_t _Llen_1, bool _Lrequire_2, bool _Lcompiled_3) {
+size_t _Lmark_4;
+struct _Tengine_Tjob* _Lparent_5;
+_Lmark_4 = ((size_t)(_Tengine_Gused));
+_Lparent_5 = ((struct _Tengine_Tjob*)((&_Tengine_Gjobs[_Tengine_Gdepth])));
 _Tengine_Ftrace_program_3(_Ldata_0, _Llen_1, ".cp1");
-GP_TRY((void)0, _Tengine_Frun_meta_3,(*_Lparent_4)._Mname, _Ldata_0, _Llen_1);
-GP_TRY((void)0, _Tengine_Fconsume_3,_Lparent_4, _Lrequire_2, _Lmark_3);
+GP_TRY((void)0, _Tengine_Frun_meta_4,(*_Lparent_5)._Mname, _Ldata_0, _Llen_1, _Lcompiled_3);
+GP_TRY((void)0, _Tengine_Fconsume_3,_Lparent_5, _Lrequire_2, _Lmark_4);
 }
 void cp1_meta_global(uint32_t _Li_0, uint32_t _Lsize_1) {
 if(_Li_0 >= 65536) {
@@ -886,8 +887,69 @@ void* gp_cell(uint16_t _Li_0) {
 if(_Li_0 >= _Tengine_Gglobal_count) {
 GP_RETURN(0, gp_fail,"Invalid CM1 global index");
 }
-void* ret_30_7 = _Tengine_Gglobals[_Li_0];
-return ret_30_7;
+void* ret_32_7 = _Tengine_Gglobals[_Li_0];
+return ret_32_7;
+}
+void gp_meta_define(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3) {
+struct _Tengine_Tdefinition* _Ld_4;
+_Ld_4 = ((struct _Tengine_Tdefinition*)(GP_VALUE((void)0, gp_alloc,sizeof(struct _Tengine_Tdefinition))));
+(*_Ld_4)._Mkey = memcpy(GP_VALUE((void)0, _Tengine_Freserve_1,_Ln_1), _Lk_0, _Ln_1);
+(*_Ld_4)._Mkey_size = _Ln_1;
+(*_Ld_4)._Mvalue = memcpy(GP_VALUE((void)0, _Tengine_Freserve_1,_Llen_3), _Lv_2, _Llen_3);
+(*_Ld_4)._Msize = _Llen_3;
+(*_Ld_4)._Mnext = _Tengine_Gdefinitions;
+_Tengine_Gdefinitions = _Ld_4;
+}
+bool gp_meta_matches(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3) {
+struct _Tengine_Tdefinition* _Ld_4;
+_Ld_4 = ((struct _Tengine_Tdefinition*)(_Tengine_Flookup_2(_Lk_0, _Ln_1)));
+bool ret_53_7 = ((_Ld_4 != NULL) && ((*_Ld_4)._Msize == _Llen_3) && (memcmp((*_Ld_4)._Mvalue, _Lv_2, _Llen_3) == 0));
+return ret_53_7;
+}
+void gp_meta_append(char* _Ltext_0, uint32_t _Llen_1) {
+if((_Tengine_Gresult_len + _Llen_1) >= _Tengine_Gresult_cap) {
+while((_Tengine_Gresult_len + _Llen_1) >= _Tengine_Gresult_cap) {
+_Tengine_Gresult_cap *= 2;
+continue_0:;
+}
+break_0:;
+_Tengine_Gresult = GP_VALUE((void)0, gp_resize,_Tengine_Gresult, _Tengine_Gresult_cap);
+}
+memcpy(&_Tengine_Gresult[_Tengine_Gresult_len], _Ltext_0, _Llen_1);
+_Tengine_Gresult_len += _Llen_1;
+}
+void gp_meta_render(char* _Ltext_0, uint32_t _Llen_1) {
+uint32_t _Lstart_2;
+_Lstart_2 = ((uint32_t)(((uint32_t)(0))));
+uint32_t _Li_3;
+_Li_3 = ((uint32_t)(((uint32_t)(0))));
+while((_Li_3 + 1) < _Llen_1) {
+uint32_t _Lend_4;
+struct _Tengine_Tdefinition* _Ld_5;
+if(((_Ltext_0[_Li_3] != '$') || (_Ltext_0[(_Li_3 + 1)] != '{'))) {
+goto continue_0;
+}
+_Lend_4 = ((uint32_t)((_Li_3 + 2)));
+while(((_Lend_4 < _Llen_1) && (_Ltext_0[_Lend_4] != '}'))) {
+_Lend_4++;
+continue_1:;
+}
+break_1:;
+if(_Lend_4 == _Llen_1) {
+goto break_0;
+}
+_Ld_5 = ((struct _Tengine_Tdefinition*)(_Tengine_Flookup_2(&_Ltext_0[(_Li_3 + 2)], (_Lend_4 - _Li_3) - 2)));
+if(_Ld_5 != NULL) {
+GP_TRY((void)0, gp_meta_append,&_Ltext_0[_Lstart_2], _Li_3 - _Lstart_2);
+GP_TRY((void)0, gp_meta_append,(*_Ld_5)._Mvalue, (*_Ld_5)._Msize);
+_Lstart_2 = (_Lend_4 + 1);
+_Li_3 = _Lend_4;
+}
+continue_0:;
+_Li_3++;
+}
+break_0:;
+GP_TRY((void)0, gp_meta_append,&_Ltext_0[_Lstart_2], _Llen_1 - _Lstart_2);
 }
 void cp1_meta_bind(uint16_t _Lindex_0, uint32_t _Lop_1) {
 if(((_Lindex_0 >= ((uint8_t)(_Tengine_Tbuiltin_Ccount))) || (_Lop_1 >= ((uint8_t)(_Tengine_Tbuiltin_Ccount))))) {
@@ -902,26 +964,26 @@ GP_RETURN((void)0, gp_fail,"Unknown CM1 host call");
 }
 _Lop_1 = ((_Tengine_Tbuiltin)(_Tengine_Gbindings[_Lindex_0]));
 if(_Lop_1 == _Tengine_Tbuiltin_Cline) {
-GP_TRY((void)0, _Tengine_Fappend_2,"\012", 1u);
+GP_TRY((void)0, gp_meta_append,"\012", 1u);
 } else {
 uint32_t _Llen_2;
 char* _Ltext_3;
 _Llen_2 = ((uint32_t)(gp_pop_size()));
 _Ltext_3 = ((char*)(gp_pop_text()));
 if(_Lop_1 == _Tengine_Tbuiltin_Coutput) {
-GP_TRY((void)0, _Tengine_Fappend_2,_Ltext_3, _Llen_2);
+GP_TRY((void)0, gp_meta_append,_Ltext_3, _Llen_2);
 } else if(_Lop_1 == _Tengine_Tbuiltin_Crender) {
-GP_TRY((void)0, _Tengine_Frender_2,_Ltext_3, _Llen_2);
+GP_TRY((void)0, gp_meta_render,_Ltext_3, _Llen_2);
 } else {
 uint32_t _Ln_4;
 char* _Lkey_5;
 _Ln_4 = ((uint32_t)(gp_pop_size()));
 _Lkey_5 = ((char*)(gp_pop_text()));
 if(_Lop_1 == _Tengine_Tbuiltin_Cmatches) {
-gp_push_result(_Tengine_Fmatches_4(_Lkey_5, _Ln_4, _Ltext_3, _Llen_2));
+gp_push_result(gp_meta_matches(_Lkey_5, _Ln_4, _Ltext_3, _Llen_2));
 return;
 }
-GP_TRY((void)0, _Tengine_Fdefine_4,_Lkey_5, _Ln_4, _Ltext_3, _Llen_2);
+GP_TRY((void)0, gp_meta_define,_Lkey_5, _Ln_4, _Ltext_3, _Llen_2);
 }
 }
 gp_push_result(false);
@@ -1225,41 +1287,45 @@ _Lresult_3[_Lsize_2] = 0;
 uint8_t* ret_77_7 = _Lresult_3;
 return ret_77_7;
 }
-void _Tengine_Frun_meta_3(char* _Lpath_0, char* _Ldata_1, uint32_t _Llen_2) {
-size_t _Lmark_3;
-struct _Tengine_Tjob* _Lchild_4;
-char* _Lpaths_5[1] = {0};
-bool _Lok_6;
-void* _Lcode_7;
+void _Tengine_Frun_meta_4(char* _Lpath_0, char* _Ldata_1, uint32_t _Llen_2, bool _Lcompiled_3) {
+size_t _Lmark_4;
+struct _Tengine_Tjob* _Lchild_5;
+char* _Lpaths_6[1] = {0};
+bool _Lok_7;
+void* _Lcode_8;
 if((_Tengine_Gdepth + 1) >= _Tengine_Cdepth_limit) {
 GP_RETURN((void)0, gp_fail,"Template expansion exceeds 16 levels. Check for recursive template calls");
 }
-_Lmark_3 = ((size_t)(_Tengine_Gused));
+_Lmark_4 = ((size_t)(_Tengine_Gused));
 _Tengine_Gdepth++;
-_Lchild_4 = ((struct _Tengine_Tjob*)((&_Tengine_Gjobs[_Tengine_Gdepth])));
-(*_Lchild_4)._Mimage._Mdata = NULL;
-(*_Lchild_4)._Mvirtual_path = NULL;
+_Lchild_5 = ((struct _Tengine_Tjob*)((&_Tengine_Gjobs[_Tengine_Gdepth])));
+(*_Lchild_5)._Mimage._Mdata = NULL;
+(*_Lchild_5)._Mvirtual_path = NULL;
 if(_Ldata_1 != NULL) {
-(*_Lchild_4)._Mvirtual_path = _Lpath_0;
+(*_Lchild_5)._Mvirtual_path = _Lpath_0;
 }
-(*_Lchild_4)._Msource._Mdata = _Ldata_1;
-(*_Lchild_4)._Msource._Mlen = _Llen_2;
-_Lpaths_5[0] = _Lpath_0;
-_Lok_6 = ((bool)(gp_backend(_Lpaths_5, 1, NULL, 0, false, false, NULL, NULL, NULL, true)));
+(*_Lchild_5)._Msource._Mdata = _Ldata_1;
+(*_Lchild_5)._Msource._Mlen = _Llen_2;
+_Lpaths_6[0] = _Lpath_0;
+_Lok_7 = ((bool)(gp_backend(_Lpaths_6, 1, NULL, 0, false, false, NULL, NULL, NULL, true)));
 _Tengine_Gdepth--;
-if(!_Lok_6) {
+if(!_Lok_7) {
 return;
 }
-_Lcode_7 = ((void*)(GP_VALUE((void)0, _Tengine_Fkeep_3,_Lmark_3, (*_Lchild_4)._Mgenerated._Mdata, (*_Lchild_4)._Mgenerated._Mlen)));
+_Lcode_8 = ((void*)(GP_VALUE((void)0, _Tengine_Fkeep_3,_Lmark_4, (*_Lchild_5)._Mgenerated._Mdata, (*_Lchild_5)._Mgenerated._Mlen)));
 if(_Ldata_1 != NULL) {
-struct _Tengine_Texpansion* _Lframe_8;
-_Lframe_8 = ((struct _Tengine_Texpansion*)((&_Tengine_Ghistory[(_Tengine_Ghistory_len - 1)])));
-(*_Lframe_8)._Mstage._Mdata = _Lcode_7;
-(*_Lframe_8)._Mstage._Mlen = (*_Lchild_4)._Mgenerated._Mlen;
-(*_Lframe_8)._Msuffix = ".c";
+struct _Tengine_Texpansion* _Lframe_9;
+_Lframe_9 = ((struct _Tengine_Texpansion*)((&_Tengine_Ghistory[(_Tengine_Ghistory_len - 1)])));
+(*_Lframe_9)._Mstage._Mdata = _Lcode_8;
+(*_Lframe_9)._Mstage._Mlen = (*_Lchild_5)._Mgenerated._Mlen;
+(*_Lframe_9)._Msuffix = ".c";
 }
-GP_TRY((void)0, _Tengine_Freset_vm_0,);
-GP_TRY((void)0, gp_expand_native,_Lpath_0, _Lcode_7, (*_Lchild_4)._Mgenerated._Mlen);
+GP_TRY((void)0, _Tengine_Freset_bindings_0,);
+if(_Lcompiled_3) {
+GP_TRY((void)0, gp_expand_compiled,_Lpath_0, _Lcode_8, (*_Lchild_5)._Mgenerated._Mlen);
+} else {
+GP_TRY((void)0, gp_expand_native,_Lpath_0, _Lcode_8, (*_Lchild_5)._Mgenerated._Mlen);
+}
 }
 bool _Tengine_Fwrite_all_3(_Tposix_Tfd _Lfd_0, uint8_t* _Ldata_1, size_t _Llen_2) {
 size_t _Lpos_3;
@@ -1504,66 +1570,20 @@ _Tengine_Ghistory[(_Tengine_Ghistory_len - 2)]._Mreusable = false;
 }
 _Tengine_Funtrace_0();
 }
-void _Tengine_Fappend_2(char* _Ltext_0, uint32_t _Llen_1) {
-if((_Tengine_Gresult_len + _Llen_1) >= _Tengine_Gresult_cap) {
-while((_Tengine_Gresult_len + _Llen_1) >= _Tengine_Gresult_cap) {
-_Tengine_Gresult_cap *= 2;
+struct _Tengine_Tdefinition* _Tengine_Flookup_2(char* _Lk_0, uint32_t _Ln_1) {
+struct _Tengine_Tdefinition* _Ld_2;
+_Ld_2 = ((struct _Tengine_Tdefinition*)(_Tengine_Gdefinitions));
+while(_Ld_2 != NULL) {
+if((((*_Ld_2)._Mkey_size == _Ln_1) && (memcmp((*_Ld_2)._Mkey, _Lk_0, _Ln_1) == 0))) {
+struct _Tengine_Tdefinition* ret_46_66 = _Ld_2;
+return ret_46_66;
+}
+_Ld_2 = (*_Ld_2)._Mnext;
 continue_0:;
 }
 break_0:;
-_Tengine_Gresult = GP_VALUE((void)0, gp_resize,_Tengine_Gresult, _Tengine_Gresult_cap);
-}
-memcpy(&_Tengine_Gresult[_Tengine_Gresult_len], _Ltext_0, _Llen_1);
-_Tengine_Gresult_len += _Llen_1;
-}
-void _Tengine_Frender_2(char* _Ltext_0, uint32_t _Llen_1) {
-uint32_t _Lstart_2;
-_Lstart_2 = ((uint32_t)(((uint32_t)(0))));
-uint32_t _Li_3;
-_Li_3 = ((uint32_t)(((uint32_t)(0))));
-while((_Li_3 + 1) < _Llen_1) {
-uint32_t _Lend_4;
-struct _Tengine_Tdefinition* _Ld_5;
-if(((_Ltext_0[_Li_3] != '$') || (_Ltext_0[(_Li_3 + 1)] != '{'))) {
-goto continue_0;
-}
-_Lend_4 = ((uint32_t)((_Li_3 + 2)));
-while(((_Lend_4 < _Llen_1) && (_Ltext_0[_Lend_4] != '}'))) {
-_Lend_4++;
-continue_1:;
-}
-break_1:;
-if(_Lend_4 == _Llen_1) {
-goto break_0;
-}
-_Ld_5 = ((struct _Tengine_Tdefinition*)(_Tengine_Flookup_2(&_Ltext_0[(_Li_3 + 2)], (_Lend_4 - _Li_3) - 2)));
-if(_Ld_5 != NULL) {
-GP_TRY((void)0, _Tengine_Fappend_2,&_Ltext_0[_Lstart_2], _Li_3 - _Lstart_2);
-GP_TRY((void)0, _Tengine_Fappend_2,(*_Ld_5)._Mvalue, (*_Ld_5)._Msize);
-_Lstart_2 = (_Lend_4 + 1);
-_Li_3 = _Lend_4;
-}
-continue_0:;
-_Li_3++;
-}
-break_0:;
-GP_TRY((void)0, _Tengine_Fappend_2,&_Ltext_0[_Lstart_2], _Llen_1 - _Lstart_2);
-}
-bool _Tengine_Fmatches_4(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3) {
-struct _Tengine_Tdefinition* _Ld_4;
-_Ld_4 = ((struct _Tengine_Tdefinition*)(_Tengine_Flookup_2(_Lk_0, _Ln_1)));
-bool ret_51_7 = ((_Ld_4 != NULL) && ((*_Ld_4)._Msize == _Llen_3) && (memcmp((*_Ld_4)._Mvalue, _Lv_2, _Llen_3) == 0));
-return ret_51_7;
-}
-void _Tengine_Fdefine_4(char* _Lk_0, uint32_t _Ln_1, char* _Lv_2, uint32_t _Llen_3) {
-struct _Tengine_Tdefinition* _Ld_4;
-_Ld_4 = ((struct _Tengine_Tdefinition*)(GP_VALUE((void)0, gp_alloc,sizeof(struct _Tengine_Tdefinition))));
-(*_Ld_4)._Mkey = memcpy(GP_VALUE((void)0, _Tengine_Freserve_1,_Ln_1), _Lk_0, _Ln_1);
-(*_Ld_4)._Mkey_size = _Ln_1;
-(*_Ld_4)._Mvalue = memcpy(GP_VALUE((void)0, _Tengine_Freserve_1,_Llen_3), _Lv_2, _Llen_3);
-(*_Ld_4)._Msize = _Llen_3;
-(*_Ld_4)._Mnext = _Tengine_Gdefinitions;
-_Tengine_Gdefinitions = _Ld_4;
+void* ret_49_7 = NULL;
+return ret_49_7;
 }
 int _Tengine_Freport_site_3(char* _Ldest_0, size_t _Lcap_1, char* _Lmsg_2) {
 int _Ln_3;
@@ -1630,7 +1650,7 @@ GP_TRY(0, _Tengine_Fio_error_2,"Cannot open input file", _Tengine_Ferror_code_0(
 uint8_t* ret_63_7 = GP_VALUE(0, _Tengine_Fread_input_2,_Lfd_2, _Llen_1);
 return ret_63_7;
 }
-void _Tengine_Freset_vm_0() {
+void _Tengine_Freset_bindings_0() {
 int32_t _Li_0;
 _Li_0 = ((int32_t)(0));
 for(int i = ((uint8_t)(_Tengine_Tbuiltin_Ccount)); i > 0; ) {
@@ -1651,21 +1671,6 @@ size_t _Lsize_1;
 _Lsize_1 = ((size_t)((strlen(_Ls_0) + 1)));
 void* ret_27_7 = memcpy(GP_VALUE(0, _Tengine_Freserve_1,_Lsize_1), _Ls_0, _Lsize_1);
 return ret_27_7;
-}
-struct _Tengine_Tdefinition* _Tengine_Flookup_2(char* _Lk_0, uint32_t _Ln_1) {
-struct _Tengine_Tdefinition* _Ld_2;
-_Ld_2 = ((struct _Tengine_Tdefinition*)(_Tengine_Gdefinitions));
-while(_Ld_2 != NULL) {
-if((((*_Ld_2)._Mkey_size == _Ln_1) && (memcmp((*_Ld_2)._Mkey, _Lk_0, _Ln_1) == 0))) {
-struct _Tengine_Tdefinition* ret_44_66 = _Ld_2;
-return ret_44_66;
-}
-_Ld_2 = (*_Ld_2)._Mnext;
-continue_0:;
-}
-break_0:;
-void* ret_47_7 = NULL;
-return ret_47_7;
 }
 size_t _Tengine_Fexcerpt_2(char* _Ldest_0, size_t _Lcap_1) {
 _Tposix_Tfd _Lfd_2;

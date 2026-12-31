@@ -28,6 +28,8 @@ execute 'syntax match cp1Function  /\.\?' . s:name . '\ze[({<]/'
 execute 'syntax match cp1Constant  /#'    . s:name . '/'
 execute "syntax match cp1Type      /'"    . s:name . '/'
 execute 'syntax match cp1Attribute /@'    . s:word . '/'
+" Match complete meta options, leaving longer hyphenated attributes intact.
+syntax match cp1MetaAttribute /@\%(compile\|no-cache\|js\|reflection\)\>/
 unlet s:name s:word
 
 syntax match cp1Number /\%(0\|[1-9]\d*u\?\|\d\+u64\)\>/
@@ -74,6 +76,7 @@ highlight default link cp1Name         Normal
 highlight default link cp1Function     Function
 highlight default link cp1Type         Type
 highlight default link cp1Attribute    PreProc
+highlight default link cp1MetaAttribute cp1Attribute
 highlight default link cp1Number       Number
 highlight default link cp1Float        Float
 highlight default link cp1Escape       SpecialChar

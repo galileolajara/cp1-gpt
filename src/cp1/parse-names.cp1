@@ -50,7 +50,7 @@ duplicate-template(duplicate'template-code-data, first'template-code-data) {
    update-position(duplicate.row, 1)
    'c1.stdout{"Duplicate template '" duplicate.name "'. First defined at line " first.row ''\n}
 }
-decl-template-code(name'id, row'u32, no-cache'bool, js'bool, with-reflection'bool) @process @real-name(cp1_act_decl_template_code) {
+decl-template-code(name'id, row'u32, no-cache'bool, backend'u8, with-reflection'bool) @process @real-name(cp1_act_decl_template_code) {
    at' = .decl-at
    i' = .template-count++
    if .template-capacity <= .template-count {
@@ -70,7 +70,7 @@ decl-template-code(name'id, row'u32, no-cache'bool, js'bool, with-reflection'boo
    definition.row = row
    definition.line-count = .template-line-count
    definition.no-cache = no-cache
-   definition.js = js
+   definition.backend = 'template-backend(backend)
    definition.with-reflection = with-reflection
    register-template(i)
 }

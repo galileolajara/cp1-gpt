@@ -78,7 +78,7 @@ write-template-code(writer'wtr, header'bool) @inline {
       writer.n(definition.row)
       writer.n(definition.line-count)
       writer.b(definition.no-cache)
-      writer.b(definition.js)
+      writer.n1('base(definition.backend))
       writer.b(definition.with-reflection)
       writer.n(definition.code-len)
       writer.n4(definition.code-crc32c)
