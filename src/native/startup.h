@@ -152,7 +152,7 @@ static unsigned runtime_library(const char *name) {
             return CRT_DLL;
         if (platform == LINUX && listed("__libc_start_main timerfd_create timerfd_settime sigemptyset __errno_location __assert_fail stdin stdout stderr __isoc99_sscanf __isoc99_scanf __ctype_b_loc __ctype_tolower_loc __ctype_toupper_loc __tls_get_addr malloc_usable_size", name))
             return CRT_DLL;
-        if (listed("open openat close read write lseek fchmod fstat fstatat stat lstat mkstemp mkdtemp rmdir unlink unlinkat symlink tcgetattr tcsetattr utimes writev getcwd getpid fchdir chdir chmod mkdir mkdirat renameat getenv setenv unsetenv sleep usleep clock_gettime gettimeofday nanosleep environ realpath _exit", name))
+        if (listed("open openat close read write lseek fchmod fstat fstatat stat lstat fgetxattr fsetxattr mkstemp mkdtemp rmdir unlink unlinkat symlink tcgetattr tcsetattr utimes writev getcwd getpid fchdir chdir chmod mkdir mkdirat renameat getenv setenv unsetenv sleep usleep clock_gettime gettimeofday nanosleep environ realpath _exit", name))
             return CRT_DLL;
         if (listed("opendir readdir closedir readlink dup dup2 pipe fork execve waitpid select ioctl kill getuid geteuid setuid setgid flock isatty sigaction signal popen pclose dlopen dlsym dlclose dlerror localtime_r gmtime_r getrusage sysconf mmap munmap mprotect ftruncate fsync access fcntl", name))
             return CRT_DLL;

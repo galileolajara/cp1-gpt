@@ -219,7 +219,7 @@ chmod +x "$target"
         results = set(tmp.glob('*/templates.cp1-*.cp1.cp1'))
         self.assertEqual(len(results), 3)
         self.assertEqual(sorted(p.name for p in tmp.rglob('*') if p.is_file() and p not in results),
-                         ['images.idx', 'templates.cp1-b', 'templates.cp1-h'])
+                         ['templates.cp1-b', 'templates.cp1-h'])
 
         source = self.work/'test-meta.cp1'
         source.write_text("meta #hello {\n   x\n}\n#hello{}\nmain()'cint {\n   return 0\n}\n")
@@ -691,7 +691,7 @@ int main(void) {
         self.execute('a.c')
         # Every template in this fixture explicitly opts out of result caching.
         self.assertEqual(sorted(p.name for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()),
-                         ['images.idx', 'many.cp1-b', 'many.cp1-h'])
+                         ['many.cp1-b', 'many.cp1-h'])
 
     def test_parser_cache(self):
         # A normal compile should emit exactly the standalone parser's two
@@ -707,11 +707,11 @@ int main(void) {
         self.invoke(BIN/'cp1-parse', 'lib/value.cp1', 'check.cp1-b')
         body, = (self.work/'cp1-tmp').glob('????????/value.cp1-b')
         header = body.with_suffix('.cp1-h')
-        index, = (self.work/'cp1-tmp').glob('*/images.idx')
-        self.assertFalse(list((self.work/'cp1-tmp').rglob('*.cache')))
+        self.assertEqual(sorted(p.name for p in body.parent.iterdir()),
+                         ['app.cp1-b', 'app.cp1-h', 'value.cp1-b', 'value.cp1-h'])
         for image in (body, header):
             self.assertEqual(image.read_bytes(), (self.work/('check' + image.suffix)).read_bytes())
-        outputs = [body, header, self.work/'out.c', self.work/'out.d', index]
+        outputs = [body, header, self.work/'out.c', self.work/'out.d']
         def stamps():
             return [(p.stat().st_ino, p.stat().st_mtime_ns) for p in outputs]
         original = stamps()
@@ -747,33 +747,45 @@ int main(void) {
         self.assertIn('Cannot open input', self.invoke(*command, status=1))
         self.assertFalse(list(self.work.rglob('*.tmp.*')))
 
-    def test_shared_index_recovery(self):
-        # Exercise directory eviction, independent compilations in one
-        # build directory and both truncated and corrupt metadata.
-        dirs = [self.work/f'd{i}' for i in range(24)]
-        for i, directory in enumerate(dirs):
-            directory.mkdir()
-            (directory/'lib.cp1').write_text(f"get{i}()'i32 {{ return {i} }}\n")
-        paths = [f'd{i}/lib.cp1' for i in range(len(dirs))]
+    def test_independent_parser_images(self):
+        # Evict directory descriptors and interleave independent compilations.
+        paths = [f'd{i}/lib.cp1' for i in range(24)]
+        for i, path in enumerate(paths):
+            source = self.work/path
+            source.parent.mkdir()
+            source.write_text(f"get{i}()'i32 {{ return {i} }}\n")
         command = (BIN/'cp1-compile', '-c', 'out.c', *paths)
         self.invoke(*command)
         self.invoke(BIN/'cp1-compile', '-c', 'second.c', 'functions.cp1')
-        index, = (self.work/'cp1-tmp').glob('*/images.idx')
-        good = index.read_bytes()
+        cache, = (self.work/'cp1-tmp').glob('????????')
+        images = [cache/(path+suffix) for path in [*paths, 'functions.cp1']
+                  for suffix in ('-b', '-h')]
+        self.assertEqual(set(images), {p for p in cache.rglob('*') if p.is_file()})
+
         def stamps():
-            return [(f.stat().st_ino, f.stat().st_mtime_ns) for f in
-                    [index, *(index.parent/(path+'-b') for path in paths)]]
+            return [(p.stat().st_ino, p.stat().st_mtime_ns) for p in images]
+
         before = stamps()
         self.invoke(*command)
         self.assertEqual(before, stamps())
-        for broken in [good[:-1], bytes(b ^ 1 for b in good)]:
-            index.write_bytes(broken)
+
+        # A truncated image or a raw image with no validation metadata
+        # should only cause the affected source to be parsed again.
+        body = images[0]
+        good = body.read_bytes()
+        for damaged in (good[:-1], good):
+            if damaged == good:
+                body.unlink()  # Recreate the raw file without its attribute.
+            body.write_bytes(damaged)
+            old_inode = body.stat().st_ino
             self.invoke(*command)
-            self.assertNotEqual(index.read_bytes(), broken)
+            self.assertNotEqual(body.stat().st_ino, old_inode)
+            self.assertEqual(body.read_bytes(), good)
             repaired = stamps()
+            self.assertEqual(repaired[2:], before[2:])
             self.invoke(*command)
             self.assertEqual(repaired, stamps())
-        self.assertFalse(list(index.parent.rglob('*.tmp.*')))
+        self.assertFalse(list(cache.rglob('*.tmp.*')))
 
     def test_cache_directory_symlink(self):
         outside = self.work/'outside'
@@ -797,7 +809,7 @@ int main(void) {
         def snapshot():
             return {p: p.stat().st_ino for p in (self.work/'cp1-tmp').rglob('*') if p.is_file()}
         files = snapshot()
-        self.assertEqual(len(files), 19)
+        self.assertEqual(len(files), 18)
         for command in commands:
             self.invoke(*command)
         self.assertEqual(snapshot(), files)

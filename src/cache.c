@@ -11,9 +11,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
+#if defined(__APPLE__) || defined(__linux__)
+#include <sys/xattr.h>
+#endif
 #include <unistd.h>
 
 extern uint32_t crc32c(uint32_t, uint8_t *, uint32_t);
@@ -162,101 +164,9 @@ static bool publish(int dir, const char *name, char *temp, int fd, bool ok) {
     return false;
 }
 
-static bool write_entry(int dir, const char *name, void *data, size_t size, bool compare) {
-    if (compare) {
-        size_t old_size;
-        int old = open_entry(dir, name, size, &old_size);
-        if (old >= 0) {
-            bool same = old_size == size && matches_bytes(old, data, size);
-            close(old);
-            if (same) return true;
-        }
-    }
-    char temp[64];
-    int fd = temporary(dir, temp);
-    if (fd < 0) return false;
-    return publish(dir, name, temp, fd, write(fd, data, size) == (ssize_t)size);
-}
-
-// Keep both images byte-identical to cp1-parse output. Only the dense
-// records go to disk. Hash chains and file descriptors live for one job.
-struct image_info { uint32_t size, checksum; };
-struct record {
-    uint64_t stamp[STAMP_WORDS];
-    struct image_info body, header;
-    uint32_t path_hash, check;
-};
-enum { BUCKETS = 4096, MAX_RECORDS = 65536 };
-static struct record records[MAX_RECORDS];
-static uint32_t heads[BUCKETS], links[MAX_RECORDS], record_count, index_build;
-static bool updated[MAX_RECORDS];
-static bool loaded, dirty;
-
-static uint32_t record_check(struct record *r) {
-    return gp_image_crc(index_build, r, offsetof(struct record, check));
-}
-
-static struct record *find_record(uint32_t hash) {
-    for (uint32_t id = heads[hash % BUCKETS]; id; id = links[id - 1])
-        if (records[id - 1].path_hash == hash) return &records[id - 1];
-    return NULL;
-}
-
-static void insert_record(struct record r, bool local) {
-    struct record *old = find_record(r.path_hash);
-    if (old) {
-        size_t i = old - records;
-        if (local || !updated[i]) *old = r;
-        updated[i] |= local;
-        return;
-    }
-    if (record_count == MAX_RECORDS) return;
-    unsigned bucket = r.path_hash % BUCKETS;
-    records[record_count] = r;
-    updated[record_count] = local;
-    links[record_count] = heads[bucket];
-    heads[bucket] = ++record_count;
-}
-
-static void read_index(int dir) {
-    size_t size;
-    int fd = open_entry(dir, "images.idx", sizeof records, &size);
-    if (fd < 0) return;
-    struct record batch[128];
-    while (size && size % sizeof *records == 0) {
-        size_t n = size < sizeof batch ? size : sizeof batch;
-        if (read(fd, batch, n) != (ssize_t)n) break;
-        for (size_t i = 0; i < n / sizeof *records; ++i) {
-            if (batch[i].check == record_check(&batch[i])) insert_record(batch[i], false);
-        }
-        size -= n;
-    }
-    close(fd);
-}
-
-static int index_dir(bool create) {
-    char path[32];
-    snprintf(path, sizeof path, "cp1-tmp/%08x", index_build);
-    return cache_dir(path, create);
-}
-
 void gp_cache_finish(void) {
-    // Lock the stable directory only for the merge and rename. Readers
-    // never block. Conflicting writes to the images themselves are safe
-    // because each hit must also match the recorded size and checksum.
-    if (dirty) {
-        int dir = index_dir(true);
-        if (dir >= 0) {
-            bool locked = !flock(dir, LOCK_EX);
-            read_index(dir);
-            write_entry(dir, "images.idx", records, record_count * sizeof *records, false);
-            if (locked) flock(dir, LOCK_UN);
-        }
-    }
     while (dir_count) close(directories[--dir_count].fd);
-    while (record_count) heads[records[--record_count].path_hash % BUCKETS] = 0;
     next_dir = 0;
-    dirty = loaded = false;
 }
 
 static bool source_stamp(const struct stat *st, uint64_t *stamp) {
@@ -284,8 +194,11 @@ size_t gp_header_cache(uint64_t key, void *data, size_t size, bool save) {
     if (dir < 0) return 0;
     char name[32];
     snprintf(name, sizeof name, "%016llx.bin", (unsigned long long)key);
-    if (save) return write_entry(dir,name,data,size,false) ? size : 0;
-    return read_entry(dir,name,data,size);
+    if (!save) return read_entry(dir,name,data,size);
+    char temp[64];
+    int fd = temporary(dir, temp);
+    if (fd < 0) return 0;
+    return publish(dir, name, temp, fd, write(fd, data, size) == (ssize_t)size) ? size : 0;
 }
 
 bool gp_header_stamp(int fd, const char *path, uint64_t *stamp) {
@@ -293,32 +206,69 @@ bool gp_header_stamp(int fd, const char *path, uint64_t *stamp) {
     return !(fd < 0 ? stat(path,&st) : fstat(fd,&st)) && source_stamp(&st,stamp);
 }
 
-// Probe candidates in exactly the normal include order. Only a verified
-// image can bypass open(). On misses stamp the actual descriptor to avoid
-// attributing bytes to an earlier file replaced between stat and open.
+// Each image is independently usable after its atomic rename. Keep the
+// validation tag on the same inode so the bytes still match cp1-parse.
+// Missing attributes (including caches from earlier builds) are misses.
+#define IMAGE_ATTR "user.cp1.image"
+struct image_tag { uint32_t source, checksum; };
+
+static bool read_tag(int fd, struct image_tag *tag) {
+#if defined(__APPLE__)
+    return fgetxattr(fd, IMAGE_ATTR, tag, sizeof *tag, 0, 0) == sizeof *tag;
+#elif defined(__linux__)
+    return fgetxattr(fd, IMAGE_ATTR, tag, sizeof *tag) == sizeof *tag;
+#else
+    return false;
+#endif
+}
+
+static bool write_tag(int fd, const struct image_tag *tag) {
+#if defined(__APPLE__)
+    return fsetxattr(fd, IMAGE_ATTR, tag, sizeof *tag, 0, 0) == 0;
+#elif defined(__linux__)
+    return fsetxattr(fd, IMAGE_ATTR, tag, sizeof *tag, 0) == 0;
+#else
+    return false;
+#endif
+}
+
+// All source lookups in a job share the compiler's build checksum.
+static uint32_t parser_build;
+
+static uint32_t source_key(char *path, uint64_t *stamp, bool body) {
+    uint32_t key = gp_image_crc(parser_build, path, strlen(path));
+    key = gp_image_crc(key, stamp, STAMP_WORDS * sizeof *stamp);
+    return gp_image_crc(key, &body, sizeof body);
+}
+
+// Resolve each candidate in include order. Only a verified image can
+// bypass opening the source. On a miss, stamp the actual file we parse.
 int gp_open_source(char *path, char *candidate, bool body, uint32_t build,
                    uint64_t *stamp, void *buffer, size_t capacity,
                    size_t *length, uint32_t *checksum) {
-    if (!loaded) {
-        loaded = true;
-        index_build = build;
-        int dir = index_dir(false);
-        if (dir >= 0) read_index(dir);
-    }
-    struct record *r = find_record(image_checksum(path, strlen(path)));
+    parser_build = build;
     struct stat st;
-    if (r && !stat(candidate, &st) && source_stamp(&st, stamp) &&
-        !memcmp(stamp, r->stamp, sizeof r->stamp)) {
-        struct image_info image = body ? r->body : r->header;
+    if (stat(candidate, &st) < 0) {
+        if (errno == ENOENT || errno == ENOTDIR) return -1;
+    } else if (source_stamp(&st, stamp)) {
         char name[PATH_CAP];
         int dir = cache_parent(name, path, build, false);
-        if (dir >= 0 && image.size && image.size <= capacity) {
+        if (dir >= 0) {
             strcat(name, body ? "-b" : "-h");
-            if (read_entry(dir, name, buffer, image.size) == image.size &&
-                image_checksum(buffer, image.size) == image.checksum) {
-                *length = image.size;
-                *checksum = image.checksum;
-                return -1;
+            size_t size;
+            int fd = open_entry(dir, name, capacity, &size);
+            if (fd >= 0) {
+                struct image_tag tag;
+                bool hit = size && size <= UINT32_MAX && read_tag(fd, &tag) &&
+                           tag.source == source_key(path, stamp, body) &&
+                           read(fd, buffer, size) == (ssize_t)size &&
+                           image_checksum(buffer, size) == tag.checksum;
+                close(fd);
+                if (hit) {
+                    *length = size;
+                    *checksum = tag.checksum;
+                    return -1;
+                }
             }
         }
     }
@@ -327,30 +277,29 @@ int gp_open_source(char *path, char *candidate, bool body, uint32_t build,
     return fd;
 }
 
+static uint32_t store_image(int dir, char *name, uint32_t key, void *data, size_t size) {
+    struct image_tag tag = {key, image_checksum(data, size)};
+    char temp[64];
+    int fd = temporary(dir, temp);
+    if (fd >= 0) {
+        bool ok = write_tag(fd, &tag) && write(fd, data, size) == (ssize_t)size;
+        publish(dir, name, temp, fd, ok);
+    }
+    return tag.checksum;
+}
+
 uint32_t gp_store_images(char *path, bool required, uint64_t *stamp, void *body,
                          size_t body_size, void *header, size_t header_size) {
     if (stamp[0] == UINT64_MAX || body_size > UINT32_MAX || header_size > UINT32_MAX) return 0;
-    uint32_t hash = image_checksum(path, strlen(path));
-    struct record *old = find_record(hash);
-    if (!old && record_count == MAX_RECORDS) return 0;
     char name[PATH_CAP];
-    int dir = cache_parent(name, path, index_build, true);
+    int dir = cache_parent(name, path, parser_build, true);
     if (dir < 0) return 0;
-    struct record r = {
-        .body = {body_size, image_checksum(body, body_size)},
-        .header = {header_size, image_checksum(header, header_size)},
-        .path_hash = hash,
-    };
     char *suffix = name + strlen(name);
     strcpy(suffix, "-b");
-    if (!write_entry(dir, name, body, body_size, old && old->body.checksum == r.body.checksum)) return 0;
+    uint32_t body_crc = store_image(dir, name, source_key(path, stamp, true), body, body_size);
     strcpy(suffix, "-h");
-    if (!write_entry(dir, name, header, header_size, old && old->header.checksum == r.header.checksum)) return 0;
-    memcpy(r.stamp, stamp, sizeof r.stamp);
-    r.check = record_check(&r);
-    insert_record(r, true);
-    dirty = true;
-    return required ? r.body.checksum : r.header.checksum;
+    uint32_t header_crc = store_image(dir, name, source_key(path, stamp, false), header, header_size);
+    return required ? body_crc : header_crc;
 }
 
 // A result remains valid CP1 text. Keep the selected parser image in a

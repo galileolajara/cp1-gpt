@@ -252,29 +252,29 @@ by earlier CP1 templates with either backend.
 ### Parser cache
 
 CP1 automatically uses `cp1-tmp/<build-checksum>/` in the working directory.
-No configuration is needed. Compiling `src/player.cp1` saves two parser
-images and updates an index shared by all source files in the build.
+No configuration is needed. Compiling `src/player.cp1` saves two files.
 
 | File | Purpose |
 | --- | --- |
 | `src/player.cp1-b` | Full body for explicit inputs and `require` |
 | `src/player.cp1-h` | Interface and inline bodies for `import` |
-| `images.idx` | Source identities, timestamps, image sizes and checksums |
 
-The two images match the output of `cp1-parse`. Each build resolves the
-input and its includes again, so `-I` search order and `-g` dependencies
-stay current. CP1 checks the source device, inode, size, modification time
-and change time. On a hit it reads and verifies just the requested image
-without opening the source. On a miss it opens the source and records the
-identity of the file it actually parsed. Each compilation reuses checked
-cache directory handles and publishes index changes once, by atomic rename.
-The index holds up to 65,536 source records. Additional sources still
-compile normally. A different compiler build gets a separate directory.
+Both files match the output of `cp1-parse` byte for byte. On macOS and
+Linux, each file carries an eight-byte extended attribute (`user.cp1.image`)
+with a source fingerprint and an image checksum. CP1 publishes each file
+and its attribute together by atomic rename.
 
-CP1 can compile without a writable cache. A missing or damaged entry is
-rebuilt on demand. Keep `cp1-tmp/` private to the project and out of version
-control. You can delete it between builds to force a fresh parse. Copy any
-[template diagnostics](#inspecting-failed-templates) you want to keep first.
+Each build resolves the source again so `-I` search order and `-g` dependencies
+stay current. The fingerprint covers the compiler build, logical path, image
+kind, source device, inode, size, modification time and change time. On a
+match, CP1 reads and verifies only the requested image. Missing attributes or
+damaged files trigger a fresh parse. Filesystems without extended attributes
+skip parser caching.
+
+CP1 can compile without a writable cache. Keep `cp1-tmp/` private to the
+project and out of version control. You can delete it between builds to
+force a fresh parse. Copy any [template diagnostics](#inspecting-failed-templates)
+you want to keep first.
 
 ### Template result cache
 
