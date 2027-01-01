@@ -1155,6 +1155,7 @@ static inline void _Tlibcp1_Tfmt_Tf_char_Ff_2(struct _Tlibcp1_Tfmt_Tf_char* _Lf_
 static inline char* _Tcp1_Tfile_Fpath_1(_Tcp1_Tfile _Lfile_id_0);
 static inline void _Tlibcp1_Tfmt_Ff_reserve_Tfile_1_2(_Tcp1_Tfile _Lid_0, struct _Tlibcp1_Tfmt* _Lfmt_1, struct _Tlibcp1_Tfmt_Tf_cstr* _Lformat_2);
 void gp_reject();
+void gp_server_prefetch(char* _Lpath_0, bool _Lbody_1, bool _Lfirst_2);
 void _Tcp1_Fread_4(char* _Lsource_path_0, uint16_t _Lpath_length_1, bool _Lcopy_path_2, bool _Lrequire_3);
 uint32_t _Tcp1_Fdefinition_slot_3(_Tcp1_Tat _Lscope_0, _Tcp1_Tid _Lname_1, uint32_t _Lhash_2);
 uint32_t _Tcp1_Fname_hash_2(_Tcp1_Tat _Lscope_0, _Tcp1_Tid _Lname_1);
@@ -2019,54 +2020,71 @@ return;
 _Tcp1_Gpending[_Tcp1_Gpending_count++] = _Lpath_0;
 }
 void _Tcp1_Fresolve_inputs_0() {
-uint32_t _Lnext_0;
-_Tcp1_Ttemplate_inst _Linst_1;
-_Lnext_0 = ((uint32_t)(((uint32_t)(0))));
-_Linst_1 = ((_Tcp1_Ttemplate_inst)(((_Tcp1_Ttemplate_inst)(0))));
+uint32_t _Lprefetched_0;
+uint32_t _Lnext_1;
+_Tcp1_Ttemplate_inst _Linst_2;
+_Lprefetched_0 = ((uint32_t)(((uint32_t)(0))));
+_Lnext_1 = ((uint32_t)(((uint32_t)(0))));
+_Linst_2 = ((_Tcp1_Ttemplate_inst)(((_Tcp1_Ttemplate_inst)(0))));
 while(1) {
-_Tcp1_Ttemplate_inst _Lstop_3;
-while(_Lnext_0 < _Tcp1_Gpending_count) {
-_Tcp1_Tinclude _Lpath_2;
-_Lpath_2 = ((_Tcp1_Tinclude)(_Tcp1_Gpending[_Lnext_0++]));
-GP_TRY((void)0, _Tcp1_Fread_4,_Tcp1_Tinclude_Fstr_1(_Lpath_2), _Tcp1_Tinclude_Flen_1(_Lpath_2), false, _Tcp1_Gdependencies[_Lpath_2]._Mrequired);
-continue_1:;
+_Tcp1_Ttemplate_inst _Lstop_6;
+while(_Lnext_1 < _Tcp1_Gpending_count) {
+_Tcp1_Tinclude _Lpath_5;
+if(((_Lnext_1 == _Lprefetched_0) && !_Tcp1_Gemit_cm1)) {
+uint32_t _Lstop_prefetch_3;
+_Lstop_prefetch_3 = ((uint32_t)(_Tcp1_Gpending_count));
+if((_Lstop_prefetch_3 - _Lnext_1) > 64) {
+_Lstop_prefetch_3 = (_Lnext_1 + 64);
 }
-break_1:;
-_Lstop_3 = ((_Tcp1_Ttemplate_inst)(_Tcp1_Ginstance_count));
-if(_Linst_1 == _Lstop_3) {
-goto break_0;
-}
-while(_Linst_1 < _Lstop_3) {
-struct _Tcp1_Ttemplate_inst_data* _Linstance_4;
-uint32_t _Lrow_5;
-_Linstance_4 = ((struct _Tcp1_Ttemplate_inst_data*)((&_Tcp1_Gtemplate_instances[_Linst_1++])));
-_Lrow_5 = ((uint32_t)(((uint32_t)(0))));
-if(_Tcp1_Gdefinitions._Mcount != 0) {
-uint32_t _Lpos_6;
-_Lpos_6 = ((uint32_t)(_Tcp1_Fdefinition_slot_3((*_Linstance_4)._Mat, (*_Linstance_4)._Mname, _Tcp1_Fname_hash_2((*_Linstance_4)._Mat, (*_Linstance_4)._Mname))));
-_Lrow_5 = _Tcp1_Gdefinitions._Mslots[_Lpos_6]._Mrow;
-}
-if(_Lrow_5 == 0) {
-struct _Tlibcp1_Tfmt_Tf_cstr _L_7 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_8 = {0};
-struct _Tlibcp1_Tfmt_Tf_cstr _L_9 = {0};
-struct _Tlibcp1_Tfmt _L_10 = {0};
-gp_location(_Tcp1_Tfile_Fpath_1((*_Linstance_4)._Mfile), (*_Linstance_4)._Mrow, (*_Linstance_4)._Mcol);
-_Tlibcp1_Fstdout_1(&_L_10);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_10, "Cannot find a definition for template '", 39u, &_L_7);
-_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Linstance_4)._Mname, &_L_10, &_L_8);
-_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_10, "'\012", 2u, &_L_9);
-GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_10);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_7, &_L_10);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_8, &_L_10);
-_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_9, &_L_10);
-_Tlibcp1_Tfmt_Ff_stdout_1(&_L_10);
-GP_RETURN((void)0, gp_reject,);
-}
-GP_TRY((void)0, _Tcp1_Fexpand_2,&_Tcp1_Gtemplates[(_Lrow_5 - 1)], _Linstance_4);
+while(_Lprefetched_0 < _Lstop_prefetch_3) {
+_Tcp1_Tinclude _Lpending_path_4;
+_Lpending_path_4 = ((_Tcp1_Tinclude)(_Tcp1_Gpending[_Lprefetched_0]));
+gp_server_prefetch(_Tcp1_Tinclude_Fstr_1(_Lpending_path_4), _Tcp1_Gdependencies[_Lpending_path_4]._Mrequired, _Lprefetched_0 == _Lnext_1);
+_Lprefetched_0++;
 continue_2:;
 }
 break_2:;
+}
+_Lpath_5 = ((_Tcp1_Tinclude)(_Tcp1_Gpending[_Lnext_1++]));
+GP_TRY((void)0, _Tcp1_Fread_4,_Tcp1_Tinclude_Fstr_1(_Lpath_5), _Tcp1_Tinclude_Flen_1(_Lpath_5), false, _Tcp1_Gdependencies[_Lpath_5]._Mrequired);
+continue_1:;
+}
+break_1:;
+_Lstop_6 = ((_Tcp1_Ttemplate_inst)(_Tcp1_Ginstance_count));
+if(_Linst_2 == _Lstop_6) {
+goto break_0;
+}
+while(_Linst_2 < _Lstop_6) {
+struct _Tcp1_Ttemplate_inst_data* _Linstance_7;
+uint32_t _Lrow_8;
+_Linstance_7 = ((struct _Tcp1_Ttemplate_inst_data*)((&_Tcp1_Gtemplate_instances[_Linst_2++])));
+_Lrow_8 = ((uint32_t)(((uint32_t)(0))));
+if(_Tcp1_Gdefinitions._Mcount != 0) {
+uint32_t _Lpos_9;
+_Lpos_9 = ((uint32_t)(_Tcp1_Fdefinition_slot_3((*_Linstance_7)._Mat, (*_Linstance_7)._Mname, _Tcp1_Fname_hash_2((*_Linstance_7)._Mat, (*_Linstance_7)._Mname))));
+_Lrow_8 = _Tcp1_Gdefinitions._Mslots[_Lpos_9]._Mrow;
+}
+if(_Lrow_8 == 0) {
+struct _Tlibcp1_Tfmt_Tf_cstr _L_10 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_11 = {0};
+struct _Tlibcp1_Tfmt_Tf_cstr _L_12 = {0};
+struct _Tlibcp1_Tfmt _L_13 = {0};
+gp_location(_Tcp1_Tfile_Fpath_1((*_Linstance_7)._Mfile), (*_Linstance_7)._Mrow, (*_Linstance_7)._Mcol);
+_Tlibcp1_Fstdout_1(&_L_13);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_13, "Cannot find a definition for template '", 39u, &_L_10);
+_Tlibcp1_Tfmt_Ff_reserve_Tid_1_2((*_Linstance_7)._Mname, &_L_13, &_L_11);
+_Tlibcp1_Tfmt_Ff_reserve_cstr_4(&_L_13, "'\012", 2u, &_L_12);
+GP_TRY((void)0, _Tlibcp1_Tfmt_Ff_reserve_stdout_1,&_L_13);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_10, &_L_13);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_11, &_L_13);
+_Tlibcp1_Tfmt_Tf_cstr_Ff_2(&_L_12, &_L_13);
+_Tlibcp1_Tfmt_Ff_stdout_1(&_L_13);
+GP_RETURN((void)0, gp_reject,);
+}
+GP_TRY((void)0, _Tcp1_Fexpand_2,&_Tcp1_Gtemplates[(_Lrow_8 - 1)], _Linstance_7);
+continue_3:;
+}
+break_3:;
 continue_0:;
 }
 break_0:;
@@ -4620,8 +4638,8 @@ _Tcp1_Greflection_key = gp_image_crc(_Tcp1_Greflection_key, (*_Lfile_1)._Mdata, 
 continue_0:;
 }
 break_0:;
-uint32_t ret_91_4 = _Tcp1_Greflection_key;
-return ret_91_4;
+uint32_t ret_104_4 = _Tcp1_Greflection_key;
+return ret_104_4;
 }
 void _Tcp1_Femit_lines_2(struct _Tcp1_Ttemplate_code_data* _Ltemplate_0, bool _Lpreamble_1) {
 uint8_t* _Lcode_2;
@@ -7090,13 +7108,13 @@ GP_TRY(0, _Tcp1_Tindex_Fensure_1,_Ltable_0);
 _Lhash_5 = ((uint32_t)(_Tcp1_Fname_hash_2(_Lscope_1, _Lname_2)));
 _Lslot_6 = ((uint32_t)(_Tcp1_Tindex_Fbinding_slot_5(_Ltable_0, _Lscope_1, _Lname_2, _Lhash_5, _Lglobal_4)));
 if((*_Ltable_0)._Mslots[_Lslot_6]._Mrow != 0) {
-int32_t ret_205_39 = ((int32_t)((*_Ltable_0)._Mslots[_Lslot_6]._Mrow - 1));
-return ret_205_39;
+int32_t ret_218_39 = ((int32_t)((*_Ltable_0)._Mslots[_Lslot_6]._Mrow - 1));
+return ret_218_39;
 }
 _Tcp1_Tindex_Finsert_4(_Ltable_0, _Lslot_6, _Lhash_5, _Lindex_3 + 1);
 (*_Ltable_0)._Mcount++;
-int32_t ret_208_7 = -1;
-return ret_208_7;
+int32_t ret_221_7 = -1;
+return ret_221_7;
 }
 void _Tcp1_Texpr_i_Frd_2(_Tcp1_Texpr_i* _Lindex_0, union _Tcp1_Trdr* _Lreader_1) {
 _Tcp1_Texpr_type _Ltype_4;
@@ -9628,8 +9646,8 @@ _Lslot_5 = ((_Lslot_5 + 1) & (*_Ltable_0)._Mmask);
 continue_0:;
 }
 break_0:;
-uint32_t ret_199_7 = _Lslot_5;
-return ret_199_7;
+uint32_t ret_212_7 = _Lslot_5;
+return ret_212_7;
 }
 static inline void _Tcp1_Texpr_type_Frd_2(_Tcp1_Texpr_type* _Lkind_0, union _Tcp1_Trdr* _Lreader_1) {
 (*_Lkind_0) = ((_Tcp1_Texpr_type)(_Tcp1_Trdr_Fn1_1(_Lreader_1)));
@@ -9924,17 +9942,17 @@ _Lpos_4 = ((_Lpos_4 + 1) & (*_Ltable_3)._Mmask);
 continue_0:;
 }
 break_0:;
-uint32_t ret_127_4 = _Lpos_4;
-return ret_127_4;
+uint32_t ret_140_4 = _Lpos_4;
+return ret_140_4;
 }
 bool _Tcp1_Fsame_signature_2(struct _Tcp1_Tdecl_func* _La_0, struct _Tcp1_Tdecl_func* _Lb_1) {
 if((((*_La_0)._Mparameter_count != (*_Lb_1)._Mparameter_count) || ((*_La_0)._Mgroup_count != (*_Lb_1)._Mgroup_count))) {
-bool ret_135_86 = false;
-return ret_135_86;
+bool ret_148_86 = false;
+return ret_148_86;
 }
 if(memcmp((*_La_0)._Mgroup_sizes, (*_Lb_1)._Mgroup_sizes, (*_La_0)._Mgroup_count) != 0) {
-bool ret_136_69 = false;
-return ret_136_69;
+bool ret_149_69 = false;
+return ret_149_69;
 }
 if(((*_La_0)._Mangle && (*_Lb_1)._Mangle)) {
 int32_t _Li_2;
@@ -9946,16 +9964,16 @@ struct _Tcp1_Tat_data* _Lright_4;
 _Lleft_3 = ((struct _Tcp1_Tat_data*)(_Tcp1_Tat_Fptr_1((*_La_0)._Mparameters[_Li_2]._Mdecl._Mtype)));
 _Lright_4 = ((struct _Tcp1_Tat_data*)(_Tcp1_Tat_Fptr_1((*_Lb_1)._Mparameters[_Li_2]._Mdecl._Mtype)));
 if((((*_Lleft_3)._Mtype != (*_Lright_4)._Mtype) || ((*_Lleft_3)._Mname._Mid != (*_Lright_4)._Mname._Mid))) {
-bool ret_142_76 = false;
-return ret_142_76;
+bool ret_155_76 = false;
+return ret_155_76;
 }
 continue_0:;
 _Li_2++;
 }
 break_0:;
 }
-bool ret_145_4 = true;
-return ret_145_4;
+bool ret_158_4 = true;
+return ret_158_4;
 }
 static inline void _Tcp1_Trdr_Fcopy_3(union _Tcp1_Trdr* _Lreader_0, void* _Ldata_1, int32_t _Lsize_2) {
 memcpy(_Ldata_1, (*_Lreader_0)._Mref, _Lsize_2);
@@ -12774,19 +12792,19 @@ return ret_355_7;
 }
 int32_t _Tcp1_Tindex_Flookup_5(struct _Tcp1_Tindex* _Ltable_0, _Tcp1_Tat _Lscope_1, _Tcp1_Tid _Lname_2, bool _Lglobal_3, bool _Lparents_4) {
 if((*_Ltable_0)._Mcount == 0) {
-int32_t ret_211_29 = -1;
-return ret_211_29;
+int32_t ret_224_29 = -1;
+return ret_224_29;
 }
 while(1) {
 uint32_t _Lslot_5;
 _Lslot_5 = ((uint32_t)(_Tcp1_Tindex_Fbinding_slot_5(_Ltable_0, _Lscope_1, _Lname_2, _Tcp1_Fname_hash_2(_Lscope_1, _Lname_2), _Lglobal_3)));
 if((*_Ltable_0)._Mslots[_Lslot_5]._Mrow != 0) {
-int32_t ret_214_42 = ((int32_t)((*_Ltable_0)._Mslots[_Lslot_5]._Mrow - 1));
-return ret_214_42;
+int32_t ret_227_42 = ((int32_t)((*_Ltable_0)._Mslots[_Lslot_5]._Mrow - 1));
+return ret_227_42;
 }
 if((!_Lparents_4 || (_Lscope_1 == _Tcp1_Tat_Croot))) {
-int32_t ret_215_44 = -1;
-return ret_215_44;
+int32_t ret_228_44 = -1;
+return ret_228_44;
 }
 _Lscope_1 = (*_Tcp1_Tat_Fptr_1(_Lscope_1))._Mparent;
 continue_0:;
@@ -13044,12 +13062,12 @@ return ret_77_4;
 _Tcp1_Tfunc _Tcp1_Ffirst_function_2(_Tcp1_Tat _Lscope_0, _Tcp1_Tid _Lname_1) {
 uint32_t _Lpos_2;
 if(_Tcp1_Gfunctions._Mcount == 0) {
-_Tcp1_Tfunc ret_130_31 = _Tcp1_Tfunc_Cnil;
-return ret_130_31;
+_Tcp1_Tfunc ret_143_31 = _Tcp1_Tfunc_Cnil;
+return ret_143_31;
 }
 _Lpos_2 = ((uint32_t)(_Tcp1_Ffunction_slot_3(_Lscope_0, _Lname_1, _Tcp1_Fname_hash_2(_Lscope_0, _Lname_1))));
-_Tcp1_Tfunc ret_132_4 = ((_Tcp1_Tfunc)(_Tcp1_Gfunctions._Mslots[_Lpos_2]._Mrow - 1));
-return ret_132_4;
+_Tcp1_Tfunc ret_145_4 = ((_Tcp1_Tfunc)(_Tcp1_Gfunctions._Mslots[_Lpos_2]._Mrow - 1));
+return ret_145_4;
 }
 bool _Tcp1_Fmatches_6(struct _Tcp1_Tdecl_func* _Ldeclaration_0, uint8_t _Lgroup_count_1, uint8_t* _Lgroups_2, bool _Langle_3, struct _Tcp1_Tat_data** _Ltypes_4, bool _Lmethod_5) {
 bool _Lvariadic_6;

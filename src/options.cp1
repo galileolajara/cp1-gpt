@@ -211,6 +211,7 @@ using 'engine {
       .deps = null
       'c.memset-arr(.jobs, #depth-limit)
    }
+   server-begin(build'u32, dirs'char[][], count'u8) @real-name(gp_server_begin)
    cp-command(n'cint, args'char[][]) @process @real-name(gp_compile_command) {
       begin-compilation()
       paths'char[][] = reserve(n * 'ref['usz])
@@ -225,6 +226,7 @@ using 'engine {
       comment'char[] = null
       keyword'char[] = null
       deps'char[] = null
+      local-only' = false
       watermark' = false
       all' = false
       loop i' = 0; i < n; {
@@ -232,6 +234,7 @@ using 'engine {
          if arg[0] != ''- {
             if 'c.strlen(arg) > 255 { fail("Input path exceeds 255 bytes") }
             paths[count++] = arg
+         } elif 'c.strcmp(arg, "--no-server") == 0 { local-only = true
          } elif 'c.strcmp(arg, "-w") == 0 { watermark = true
          } elif 'c.strcmp(arg, "-P") == 0 { all = true
          } elif 'c.strcmp(arg, "-target") == 0 {
@@ -315,6 +318,7 @@ using 'engine {
       if deps != null {
          loop i' = 0; object-count; i++ { dependency(objects[i]) }
       }
+      if !local-only { server-begin(build-crc32c(), .includes, .include-path-count) }
       if !compile(paths, count, defs, dc, watermark, all, debug, comment, keyword, false) { return }
       out' = .jobs[0].generated
       if native {

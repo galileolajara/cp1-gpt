@@ -9,6 +9,7 @@ int _Fcompiler_count_2(int _Lcount_0, char** _Largs_1);
 bool _Fhelp_requested_2(int _Lcount_0, char** _Largs_1);
 void _Fprint_execute_0();
 void _Fprint_targets_0();
+void gp_server_cli();
 int gp_finish_run(int _Lstatus_0);
 void gp_set_run_args(int _Lcount_0, char** _Largs_1);
 int main(int _Lcount_0, char** _Largs_1) {
@@ -24,7 +25,8 @@ printf("Usage: cp1-compile [options] [-c output.c] [-o output.o | -x program]\01
 "                   must match the target.\012");
 _Fprint_execute_0();
 _Fprint_targets_0();
-printf("  -I DIR           Search DIR for CP1 sources and, in native mode, C headers.\012"
+printf("  --no-server      Use local parsing and the cp1-tmp disk cache.\012"
+"  -I DIR           Search DIR for CP1 sources and, in native mode, C headers.\012"
 "  -Dname=value     Define a template value and, in native mode, a C macro.\012"
 "  -g FILE          Write Make dependencies for the requested outputs.\012"
 "  -P               Process all functions, including unused ones.\012"
@@ -42,11 +44,12 @@ printf("  -I DIR           Search DIR for CP1 sources and, in native mode, C hea
 "  cp1-compile -c main.c main.cp1\012"
 "  cp1-compile -o main.o -c main.c main.cp1\012"
 "  cp1-compile -target linux-x64 -o main.o main.cp1\012");
-int32_t ret_33_7 = 0;
-return ret_33_7;
+int32_t ret_35_7 = 0;
+return ret_35_7;
 }
-int ret_35_4 = gp_finish_run(cp1_compile(NULL, _Llimit_2 - 1, &_Largs_1[1]));
-return ret_35_4;
+gp_server_cli();
+int ret_38_4 = gp_finish_run(cp1_compile(NULL, _Llimit_2 - 1, &_Largs_1[1]));
+return ret_38_4;
 }
 int _Fcompiler_count_2(int _Lcount_0, char** _Largs_1) {
 int32_t _Li_2;

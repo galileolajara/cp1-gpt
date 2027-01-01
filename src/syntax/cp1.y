@@ -38,7 +38,9 @@
 %token SPACE_AT_COMPILE.
 %include {
 #include "diagnostic.h"
+#ifndef CP1_SERVER_PARSER
 extern uint8_t meta_is_js;
+#endif
 }
 %left PLUS MINUS.
 %stack_overflow {

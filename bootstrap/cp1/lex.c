@@ -2,10 +2,12 @@
 #define YYMAXFILL 19
 
 
+#ifndef CP1_SERVER_PARSER
 uint8_t meta_is_js;
 char* _Tcp1_Gstring_buf;
 int32_t _Tcp1_Gstring_len;
 const char* lex_part_1;
+#endif
 
 int cp1_lexer_scan(struct _Tcp1_Tlexer* l) {
    const char *yyt1;

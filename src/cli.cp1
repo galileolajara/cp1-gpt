@@ -1,5 +1,6 @@
 require "src/cli-help.cp1"
 
+server-cli() @real-name(gp_server_cli)
 main(count'cint, args'char[][])'cint {
    limit' = compiler-count(count, args)
    if (||, count == 1, limit > 1) && help-requested(limit, args) {
@@ -12,7 +13,8 @@ main(count'cint, args'char[][])'cint {
                    "                   must match the target.\n")
       print-execute()
       print-targets()
-      'libc.printf("  -I DIR           Search DIR for CP1 sources and, in native mode, C headers.\n"
+      'libc.printf("  --no-server      Use local parsing and the cp1-tmp disk cache.\n"
+                   "  -I DIR           Search DIR for CP1 sources and, in native mode, C headers.\n"
                    "  -Dname=value     Define a template value and, in native mode, a C macro.\n"
                    "  -g FILE          Write Make dependencies for the requested outputs.\n"
                    "  -P               Process all functions, including unused ones.\n"
@@ -32,5 +34,6 @@ main(count'cint, args'char[][])'cint {
                    "  cp1-compile -target linux-x64 -o main.o main.cp1\n")
       return 0
    }
+   server-cli()
    return finish-run(cp1-compile(null, limit - 1, &args[1]))
 }

@@ -32,8 +32,8 @@ one [embeddable library](#embedding).
   or use JavaScript with QuickJS. With [reflection](tests/cases/reflection.cp1),
   a JavaScript template can inspect declared types before generating code.
   CP1 reuses [template results](#template-result-cache) across builds.
-* **Incremental compilation.** Reuse [cached parser images](#parser-cache)
-  for unchanged source files on subsequent builds.
+* **Parallel parsing.** The [parser server](#parser-server) parses independent
+  files concurrently and shares cached images across builds and projects.
 * **Standalone parsing.** Use `cp1-parse` to produce both `.cp1-b` and `.cp1-h`
   images without compiling the program to C.
 
@@ -76,11 +76,10 @@ The first build compiles the generated C in [bootstrap/](bootstrap/) into a
 temporary compiler. [prepare.py](prepare.py) runs the bundled Lemon generator
 and the installed re2c, then runs that compiler on the local CP1 sources. The
 resulting executables and library come from the newly generated code.
-Build products go under `build/`, `bin/` and `lib/`. The compiler keeps
-its parser cache under `cp1-tmp/`.
-Each tool has its own entry point and links separately against
-`lib/libcp1.a`. The linker discards unused code. For example, `cp1-parse`
-and `cm1` omit QuickJS. Each tool keeps its behavior if renamed.
+Build products go under `build/`, `bin/` and `lib/`. Each tool has its own
+entry point. The compiler tools link against `lib/libcp1.a` and discard unused
+code. The standalone `cp1-server` links a thread-local copy of the parser
+and its own small runtime. It has no CM1 or QuickJS dependency.
 
 During a rebuild, the linker writes each executable to a temporary file
 such as `bin/cp1-compile.tmp`. A successful link renames it to the final
@@ -117,6 +116,7 @@ Run any tool with no arguments, `-h` or `--help` to see its options and examples
 bin/cp1-compile --help
 bin/cm1 --help
 bin/cp1-parse --help
+bin/cp1-server --help
 bin/cp1-reuse --help
 bin/cp1-meta --help
 ```
@@ -249,10 +249,55 @@ Use `@js` for QuickJS templates. Only those templates accept `@reflection`,
 and they cannot also use `@compile`. Reflection includes declarations emitted
 by earlier CP1 templates with either backend.
 
+### Parser server
+
+On macOS and Linux, `cp1-compile` and its `cp1` alias automatically start the
+adjacent `cp1-server` on first use. Projects share one background process per
+user and compiler build. The socket name, startup lock and handshake use
+`GP_BUILD_CRC32C` as the sole version identifier. The checksum includes the
+[message layout](src/server/protocol.h). The default socket directory is
+`/tmp/cp1-<uid>`. Set `CP1_SERVER_DIR` to an absolute private directory
+(mode 0700) to isolate a test run.
+
+```sh
+bin/cp1-server status
+bin/cp1-server restart -j 4 --cache-mb 128 --idle 900
+bin/cp1-server clear .       # forget files under the current directory
+bin/cp1-server clear         # forget all cached parser images
+bin/cp1-server stop
+bin/cp1-server start         # optional, the next compile also starts it
+bin/cp1-compile --no-server -c build/example.c tests/cases/methods.cp1
+```
+
+The default pool uses one worker per logical CPU, up to 64 workers. Each
+worker has a `_Thread_local ParserState` and a reusable 64 MiB workspace.
+The compiler resolves each batch of up to 64 paths using its working directory
+and `-I` order. Workers parse independent files concurrently. Requests for
+the same path and file stamp share one parse, including when one compiler
+needs the body and another needs the header. The compiler reads ready results
+in dependency order while workers finish the rest of the batch.
+
+The server keeps both images in a bounded shared mapping (256 MiB by default).
+Clients receive read-only access, copy the requested images into their own
+workspace and check each checksum. Active batches keep their images pinned.
+The server evicts the least recently used unpinned images as space runs out.
+File notifications and periodic checks trigger background reparsing. Each
+request still checks the source file identity, size, modification time and
+change time. The server exits after 30 idle minutes by default.
+
+Use `--no-server` for one command or `CP1_SERVER=0` for a whole build.
+These settings select the [disk cache](#parser-cache). The compiler also
+falls back locally if the server is unavailable, the connection breaks,
+or a worker cannot parse a file. Local parsing supplies the usual diagnostics.
+The embedded API and `cp1-parse` remain local. Template expansion, reflection,
+`@no-cache` and the [template result cache](#template-result-cache) stay
+in the compiler process.
+
 ### Parser cache
 
-CP1 automatically uses `cp1-tmp/<build-checksum>/` in the working directory.
-No configuration is needed. Compiling `src/player.cp1` saves two files.
+Local compilation uses `cp1-tmp/<build-checksum>/` in the working directory.
+A server hit skips these disk files. Compiling `src/player.cp1` locally saves
+two files.
 
 | File | Purpose |
 | --- | --- |
@@ -272,8 +317,8 @@ damaged files trigger a fresh parse. Filesystems without extended attributes
 skip parser caching.
 
 CP1 can compile without a writable cache. Keep `cp1-tmp/` private to the
-project and out of version control. You can delete it between builds to
-force a fresh parse. Copy any [template diagnostics](#inspecting-failed-templates)
+project and out of version control. To force a fresh parse, clear the server
+cache and delete `cp1-tmp/` between builds. Copy any [template diagnostics](#inspecting-failed-templates)
 you want to keep first.
 
 ### Template result cache
@@ -621,6 +666,25 @@ under `build/` when it finishes. The normal build continues to install
 the optimized tools in `bin/`.
 
 ### Native and integration tests
+
+`make server-test` runs the [server checks](tests/server.py) in a private
+socket directory. They cover concurrent startup, both parser image formats,
+worker isolation, cache eviction, background refresh, restart and local
+fallback. `make test` runs these checks and exercises the disk cache separately.
+
+To compare Spirit Casters builds with and without the server, run
+
+```sh
+python3 tests/benchmark_server.py --servers /path/to/spirit-casters/servers --rounds 7
+```
+
+The benchmark uses a temporary copy with `.fast-compile` enabled. It alternates
+modes and times fresh and repeated builds with the same outputs removed.
+Cold runs clear the server cache and `cp1-tmp/`. Repeated runs keep both.
+The server is already running and the Go build cache is primed. A separate
+measurement includes automatic server startup. The native subset excludes
+the Go OTP service. The default Ninja build includes it. The script compares
+the generated C and linked programs after each build.
 
 `make native-test` compares objects and executables byte for byte across
 the direct CP1 and standalone CM1 paths on all six targets. It runs the

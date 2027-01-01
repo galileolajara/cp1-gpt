@@ -226,8 +226,9 @@ def generate(compiler):
     checked_returns(passes)
     # Hash the generated passes before embedding their checksum in the host.
     parsers = [BUILD/lang/name for lang in ('cp1', 'cm1') for name in (lang+'.c', 'lex.c')]
-    build_id = build_crc32c(passes + parsers)
+    build_id = build_crc32c(passes + parsers + [Path('src/server/protocol.h')])
     host = BUILD/'host.c'
+    write(BUILD/'server-build.h', f'#define GP_BUILD_CRC32C 0x{build_id:08x}u\n')
     write(host, f'#define GP_BUILD_CRC32C 0x{build_id:08x}u\n' + host.read_text())
     for name in ('cli', 'parse-cli', 'meta-cli', 'cm1-cli', 'reuse'):
         compile_cp1(name+'.c', 'src/'+name+'.cp1', 'src/api.cp1')

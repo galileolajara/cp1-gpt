@@ -28,7 +28,8 @@ execute 'syntax match cp1Function  /\.\?' . s:name . '\ze[({<]/'
 execute 'syntax match cp1Constant  /#'    . s:name . '/'
 execute "syntax match cp1Type      /'"    . s:name . '/'
 execute 'syntax match cp1Attribute /@'    . s:word . '/'
-" Match complete meta options, leaving longer hyphenated attributes intact.
+" The parser tracks @js per template. Match only complete backend and cache
+" attributes, leaving names such as @js-helper and @compile-test intact.
 syntax match cp1MetaAttribute /@\%(compile\|no-cache\|js\|reflection\)\>/
 unlet s:name s:word
 

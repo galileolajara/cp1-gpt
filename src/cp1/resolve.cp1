@@ -42,13 +42,26 @@ duplicate-template(duplicate'template-code-data, first'template-code-data) {
    location(duplicate.file.path(), duplicate.row, 1)
    'c1.stdout{"Duplicate template '" duplicate.name "'. First defined at " first.file '': first.row ''\n}
 }
+// Send known siblings together, then consume them strictly in discovery
+// order. Only the compiler can enqueue dependencies from new templates.
+prefetch(path'char[], body'bool, first'bool) @real-name(gp_server_prefetch)
 resolve-inputs() {
+   prefetched' = 'u32(0)
    next' = 'u32(0)
    inst' = 'template-inst(0)
    loop {
       // Load declarations before expanding each batch. Expansion can enqueue
       // both additional files and new template instances.
       loop next < .pending-count {
+         if (next == prefetched) && !.emit-cm1 {
+            stop-prefetch' = .pending-count
+            if (stop-prefetch - next) > 64 { stop-prefetch = next + 64 }
+            loop prefetched < stop-prefetch {
+               pending-path' = .pending[prefetched]
+               prefetch(pending-path.str(), .dependencies[pending-path].required, prefetched == next)
+               prefetched++
+            }
+         }
          path' = .pending[next++]
          read(path.str(), path.len(), false, .dependencies[path].required)
       }

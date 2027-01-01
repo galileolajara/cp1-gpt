@@ -80,7 +80,8 @@ class Programs(DiagnosticCases, unittest.TestCase):
     def test_command_help(self):
         tools = {
             'cm1': ('-target', '-c', '-o', '-x', '-- [ARGS ...]', 'executable', '.obj', '-I', '-D', 'config.cfg', 'output.cm1'),
-            'cp1-compile': ('-target', '-c', '-o', '-x', '-- [ARGS ...]', 'executable', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
+            'cp1-server': ('start', 'stop', 'status', 'clear', '-j'),
+            'cp1-compile': ('--no-server', '-target', '-c', '-o', '-x', '-- [ARGS ...]', 'executable', '-I', '-D', '-g', '-P', '-w', '-d', '-F', '-G'),
             'cp1-parse': ('.cp1-b', '.cp1-h'),
             'cp1-reuse': ('output.c', '255'),
             'cp1-meta': ('output-prefix', 'stdout', 'generated.cp1'),
@@ -1482,4 +1483,6 @@ int twice(int x) {
 
 
 if __name__ == '__main__':
+    # Several checks inspect the local parser image files.
+    os.environ.setdefault('CP1_SERVER', '0')
     unittest.main(verbosity=2)

@@ -27,7 +27,9 @@
 */
 /************ Begin %include sections from the grammar ************************/
 #include "diagnostic.h"
+#ifndef CP1_SERVER_PARSER
 extern uint8_t meta_is_js;
+#endif
 /**************** End of %include directives **********************************/
 /* These constants specify the various numeric values for terminal symbols.
 ***************** Begin token definitions *************************************/

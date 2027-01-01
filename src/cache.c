@@ -164,7 +164,15 @@ static bool publish(int dir, const char *name, char *temp, int fd, bool ok) {
     return false;
 }
 
+#ifndef CP1_LOCAL_ONLY
+extern void gp_server_end(void);
+extern bool gp_server_image(const char *, bool, const uint64_t *, void *, size_t, size_t *, uint32_t *);
+#endif
+
 void gp_cache_finish(void) {
+#ifndef CP1_LOCAL_ONLY
+    gp_server_end();
+#endif
     while (dir_count) close(directories[--dir_count].fd);
     next_dir = 0;
 }
@@ -251,6 +259,9 @@ int gp_open_source(char *path, char *candidate, bool body, uint32_t build,
     if (stat(candidate, &st) < 0) {
         if (errno == ENOENT || errno == ENOTDIR) return -1;
     } else if (source_stamp(&st, stamp)) {
+#ifndef CP1_LOCAL_ONLY
+        if (gp_server_image(path, body, stamp, buffer, capacity, length, checksum)) return -1;
+#endif
         char name[PATH_CAP];
         int dir = cache_parent(name, path, build, false);
         if (dir >= 0) {

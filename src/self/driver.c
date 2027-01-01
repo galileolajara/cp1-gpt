@@ -14,6 +14,10 @@ void gp_begin(void *base, size_t size);
 void gp_reset_location(void);
 void gp_compile_command(int n, char **args);
 void gp_cache_finish(void);
+// Bootstrap generations intentionally exercise the complete local path.
+void gp_server_cli(void) {}
+void gp_server_begin(uint32_t build, char **dirs, uint8_t count) {}
+void gp_server_prefetch(char *path, bool body, bool first) {}
 void init_cp1_parser(void);
 void init_cp1_lexer(void);
 #else

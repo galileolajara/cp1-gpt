@@ -19,11 +19,11 @@ JS = -D_GNU_SOURCE -DCP1_EMBED -DCONFIG_VERSION=\"2024-04-26\" -Ivendor/quickjs
 JSOBJ = $(addprefix build/,js.o quickjs.o quickjs-libc.o dtoa.o libregexp.o libunicode.o cutils.o)
 COMMON = $(addprefix build/,runtime.o cache.o vm.o $(notdir $(JSOBJ)))
 UNITS = host.o compiler.o parser.o lexer.o cm1.o cm1parse.o
-OBJECTS = $(COMMON) $(addprefix build/,$(UNITS))
+OBJECTS = $(COMMON) build/server-client.o build/server-ipc.o $(addprefix build/,$(UNITS))
 SEED = $(addprefix build/seed-,$(UNITS) cli.o)
 TOOLS = bin/cp1-compile bin/cp1-parse bin/cp1-meta bin/cm1 bin/cp1-reuse
 DRIVERS = build/parse-cli.o build/meta-cli.o build/cm1-cli.o build/reuse.o
-INPUTS = $(wildcard src/*.cp1 src/cp1/*.cp1 src/cm1/*.cp1 src/syntax/*.y src/syntax/*.re include/*/*.cp1)
+INPUTS = src/server/protocol.h $(wildcard src/*.cp1 src/cp1/*.cp1 src/cm1/*.cp1 src/syntax/*.y src/syntax/*.re include/*/*.cp1)
 HEADERS = src/returns.h src/bridge.h src/syntax/diagnostic.h src/syntax/cm1_types.h cp1.h
 SNAPSHOT = compiler.inc parser.inc host.c cli.c cm1/frontend.inc \
            cp1/export.h cp1/parser.h cp1/cp1.c cp1/lex.c cm1/export.h cm1/cm1.c cm1/lex.c
@@ -34,8 +34,8 @@ CM1_SNAPSHOT ?= bootstrap
 SELF_RUNTIME = $(patsubst build/%,build/self-runtime/%,$(filter-out build/runtime.o,$(COMMON)))
 SELF_FLAGS = -O1 $(BASE) -fPIC -fno-jump-tables -fno-asynchronous-unwind-tables
 
-.PHONY: all cp1-meta test native-test cm1-self-test cp1-self-test self-test update-bootstrap check-bootstrap isolated-test
-all: $(TOOLS) bin/cp1
+.PHONY: all cp1-meta test server-test native-test cm1-self-test cp1-self-test self-test update-bootstrap check-bootstrap isolated-test
+all: $(TOOLS) bin/cp1 bin/cp1-server
 cp1-meta: bin/cp1-meta
 build lib bin:
 	mkdir -p $@
@@ -69,13 +69,25 @@ endef
 $(eval $(call generation,seed-,bootstrap,$(addprefix bootstrap/,$(SNAPSHOT))))
 $(eval $(call generation,,build,build/stamp))
 
-build/seed: $(SEED) $(COMMON)
+build/seed: $(SEED) $(COMMON) build/server-client.o build/server-ipc.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $^ -pthread -lm -ldl -o $@
 build/stamp: prepare.py src/returns.py build/lemon vendor/lemon/lempar.c $(INPUTS) $(BOOTSTRAP)
-	python3 prepare.py --compiler "$(BOOTSTRAP)"
+	CP1_SERVER=0 python3 prepare.py --compiler "$(BOOTSTRAP)"
 	touch $@
 $(DRIVERS): build/%.o: build/stamp cp1.h
 	$(CC) $(FLAGS) -I. -c build/$*.c -o $@
+# The server has its own parser state and runtime, with no CM1 or QuickJS.
+build/server.inc: build/stamp src/server/generate.py
+	python3 src/server/generate.py
+build/server-worker.o: build/server.inc $(HEADERS)
+build/server-main.o build/server-pool.o: build/stamp
+build/server-%.o: src/server/%.c $(wildcard src/server/*.h) build/config | build
+	$(CC) $(FLAGS) $(INC) -Ibuild -c $< -o $@
+build/server-cache.o: src/cache.c build/config | build
+	$(CC) $(FLAGS) $(INC) -DCP1_LOCAL_ONLY -c $< -o $@
+bin/cp1-server: build/server-main.o build/server-pool.o build/server-worker.o build/server-ipc.o build/server-cache.o | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STRIP_UNUSED) $^ -pthread -lm -o $@.tmp
+	mv -f $@.tmp $@
 lib/libcp1.a: $(OBJECTS) | lib
 	$(AR) rcs $@.new $(OBJECTS)
 	mv $@.new $@
@@ -98,7 +110,11 @@ build/config: FORCE | build
 	@cmp -s $@.new $@ || mv $@.new $@
 $(OBJECTS) $(SEED) build/cli.o $(DRIVERS) build/lemon: build/config
 
-test: all
+# Keep disk-cache and bootstrap checks independent of any user daemon.
+test native-test cp1-self-test self-test: export CP1_SERVER = 0
+server-test: all
+	python3 tests/server.py
+test: server-test
 	python3 tests/test.py
 	$(MAKE) native-test
 	$(MAKE) cp1-self-test
@@ -116,7 +132,7 @@ build/self-runtime/%.o: vendor/quickjs/%.c $(wildcard vendor/quickjs/*.h) build/
 build/self-runtime/js.o: src/js.c cp1.h vendor/quickjs/quickjs.h build/config | build/self-runtime
 	$(CC) $(SELF_FLAGS) $(JS) -c $< -o $@
 build/self-runtime/cache.o build/self-runtime/vm.o: build/self-runtime/%.o: src/%.c $(HEADERS) runtime/cm1.h runtime/cm1.c build/config | build/self-runtime
-	$(CC) $(SELF_FLAGS) $(INC) -c $< -o $@
+	$(CC) $(SELF_FLAGS) $(INC) -DCP1_LOCAL_ONLY -c $< -o $@
 cp1-self-test: $(SELF_RUNTIME)
 	python3 tests/cp1_self.py --cm1 "$(CM1_SEED)" --runtime $(SELF_RUNTIME)
 self-test: all

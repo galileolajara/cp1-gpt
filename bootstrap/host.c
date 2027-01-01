@@ -1,4 +1,4 @@
-#define GP_BUILD_CRC32C 0xca4a7161u
+#define GP_BUILD_CRC32C 0xa6429297u
 #include "src/returns.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -177,6 +177,8 @@ void gp_cm1_build(char* _Lpath_0, bool _Lbytecode_1, char** _Lnames_2, uint32_t 
 void _Tengine_Fpublish_7(char* _Lpath_0, void* _Ldata_1, size_t _Lsize_2, void* _Lextra_3, size_t _Lextra_size_4, bool _Lcompare_5, bool _Lexecutable_6);
 void _Tengine_Fbegin_compilation_0();
 void _Tengine_Fdependency_1(char* _Lpath_0);
+void gp_server_begin(uint32_t _Lbuild_0, char** _Ldirs_1, uint8_t _Lcount_2);
+#define _Tengine_Fbuild_crc32c_0() GP_BUILD_CRC32C
 bool gp_backend(char** _Lpaths_0, uint16_t _Lcount_1, char** _Ldefines_2, uint16_t _Ldefs_3, bool _Lwatermark_4, bool _Lall_5, char* _Ldebug_6, char* _Lcomment_7, char* _Lkeyword_8, bool _Lnative_9);
 void* _Tengine_Fkeep_3(size_t _Lmark_0, void* _Ldata_1, size_t _Lsize_2);
 void _Tengine_Frun_meta_4(char* _Lpath_0, char* _Ldata_1, uint32_t _Llen_2, bool _Lcompiled_3);
@@ -191,7 +193,6 @@ _Tposix_Tfd _Tengine_Ffind_source_6(char* _Lpath_0, bool _Lbody_1, uint64_t* _Ls
 uint8_t* _Tengine_Fread_input_2(_Tposix_Tfd _Lfd_0, size_t* _Llen_1);
 uint32_t gp_store_images(char* _Lpath_0, bool _Lbody_required_1, uint64_t* _Lstamp_2, void* _Lbody_3, size_t _Lbody_size_4, void* _Lheader_5, size_t _Lheader_size_6);
 void _Tengine_Ftrace_5(char* _Lpath_0, uint32_t _Lrow_1, char* _Lvirtual_2, char* _Lname_3, uint32_t _Larg_4);
-#define _Tengine_Fbuild_crc32c_0() GP_BUILD_CRC32C
 size_t gp_read_result(char* _Lpath_0, uint32_t _Lkey_1, uint32_t _Lcontext_2, bool _Lbody_3, void* _Lbuffer_4, size_t _Lcapacity_5);
 void _Tcp1_Fread_4(char* _Lpath_0, uint16_t _Llen_1, bool _Lcopy_2, bool _Lrequire_3);
 void _Tengine_Funtrace_0();
@@ -439,15 +440,16 @@ char* _Ldebug_10;
 char* _Lcomment_11;
 char* _Lkeyword_12;
 char* _Ldeps_13;
-bool _Lwatermark_14;
-bool _Lall_15;
-char* _Ldestination_20;
-char** _Lprogram_21;
-bool _Lnative_22;
-char** _Lobjects_23;
-uint16_t _Lobject_count_24;
-size_t _Lmark_29;
-struct _Tengine_Tspan* _Lout_31;
+bool _Llocal_only_14;
+bool _Lwatermark_15;
+bool _Lall_16;
+char* _Ldestination_21;
+char** _Lprogram_22;
+bool _Lnative_23;
+char** _Lobjects_24;
+uint16_t _Lobject_count_25;
+size_t _Lmark_30;
+struct _Tengine_Tspan* _Lout_32;
 _Tengine_Fbegin_compilation_0();
 _Lpaths_2 = ((char**)(GP_VALUE((void)0, _Tengine_Freserve_1,_Ln_0 * sizeof(void*))));
 _Ldefs_3 = ((char**)(GP_VALUE((void)0, _Tengine_Freserve_1,_Ln_0 * sizeof(void*))));
@@ -461,107 +463,110 @@ _Ldebug_10 = ((char*)(NULL));
 _Lcomment_11 = ((char*)(NULL));
 _Lkeyword_12 = ((char*)(NULL));
 _Ldeps_13 = ((char*)(NULL));
-_Lwatermark_14 = ((bool)(false));
-_Lall_15 = ((bool)(false));
-int32_t _Li_16;
-_Li_16 = ((int32_t)(0));
-while(_Li_16 < _Ln_0) {
-char* _Larg_17;
-_Larg_17 = ((char*)(_Largs_1[_Li_16++]));
-if(_Larg_17[0] != '-') {
-if(strlen(_Larg_17) > 255) {
+_Llocal_only_14 = ((bool)(false));
+_Lwatermark_15 = ((bool)(false));
+_Lall_16 = ((bool)(false));
+int32_t _Li_17;
+_Li_17 = ((int32_t)(0));
+while(_Li_17 < _Ln_0) {
+char* _Larg_18;
+_Larg_18 = ((char*)(_Largs_1[_Li_17++]));
+if(_Larg_18[0] != '-') {
+if(strlen(_Larg_18) > 255) {
 GP_RETURN((void)0, gp_fail,"Input path exceeds 255 bytes");
 }
-_Lpaths_2[_Lcount_4++] = _Larg_17;
-} else if(strcmp(_Larg_17, "-w") == 0) {
-_Lwatermark_14 = true;
-} else if(strcmp(_Larg_17, "-P") == 0) {
-_Lall_15 = true;
-} else if(strcmp(_Larg_17, "-target") == 0) {
-_Ltarget_9 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_17, _Ltarget_9, _Ln_0, _Largs_1, &_Li_16);
-} else if(((_Larg_17[1] == 'L') || (_Larg_17[1] == 'l'))) {
-GP_TRY((void)0, _Tengine_Flibrary_option_4,_Larg_17, _Ln_0, _Largs_1, &_Li_16);
-} else if(_Larg_17[1] == 'c') {
-_Lc_output_6 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_17, _Lc_output_6, _Ln_0, _Largs_1, &_Li_16);
-} else if(_Larg_17[1] == 'o') {
-_Lobject_7 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_17, _Lobject_7, _Ln_0, _Largs_1, &_Li_16);
-} else if(_Larg_17[1] == 'x') {
-_Lexecutable_8 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_17, _Lexecutable_8, _Ln_0, _Largs_1, &_Li_16);
+_Lpaths_2[_Lcount_4++] = _Larg_18;
+} else if(strcmp(_Larg_18, "--no-server") == 0) {
+_Llocal_only_14 = true;
+} else if(strcmp(_Larg_18, "-w") == 0) {
+_Lwatermark_15 = true;
+} else if(strcmp(_Larg_18, "-P") == 0) {
+_Lall_16 = true;
+} else if(strcmp(_Larg_18, "-target") == 0) {
+_Ltarget_9 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_18, _Ltarget_9, _Ln_0, _Largs_1, &_Li_17);
+} else if(((_Larg_18[1] == 'L') || (_Larg_18[1] == 'l'))) {
+GP_TRY((void)0, _Tengine_Flibrary_option_4,_Larg_18, _Ln_0, _Largs_1, &_Li_17);
+} else if(_Larg_18[1] == 'c') {
+_Lc_output_6 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_18, _Lc_output_6, _Ln_0, _Largs_1, &_Li_17);
+} else if(_Larg_18[1] == 'o') {
+_Lobject_7 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_18, _Lobject_7, _Ln_0, _Largs_1, &_Li_17);
+} else if(_Larg_18[1] == 'x') {
+_Lexecutable_8 = GP_VALUE((void)0, _Tengine_Foutput_option_5,_Larg_18, _Lexecutable_8, _Ln_0, _Largs_1, &_Li_17);
 } else {
-char _Lopt_18;
-char* _Lvalue_19;
-_Lopt_18 = ((char)(_Larg_17[1]));
-if(((_Lopt_18 != 'I') && (_Lopt_18 != 'D') && (_Lopt_18 != 'g') && (_Lopt_18 != 'd') && (_Lopt_18 != 'F') && (_Lopt_18 != 'G'))) {
-GP_TRY((void)0, _Tengine_Foption_error_2,_Larg_17, "Unknown compiler option");
+char _Lopt_19;
+char* _Lvalue_20;
+_Lopt_19 = ((char)(_Larg_18[1]));
+if(((_Lopt_19 != 'I') && (_Lopt_19 != 'D') && (_Lopt_19 != 'g') && (_Lopt_19 != 'd') && (_Lopt_19 != 'F') && (_Lopt_19 != 'G'))) {
+GP_TRY((void)0, _Tengine_Foption_error_2,_Larg_18, "Unknown compiler option");
 }
-_Lvalue_19 = ((char*)((void*)(&_Larg_17[2])));
-if(_Lvalue_19[0] == '\000') {
-if(_Li_16 == _Ln_0) {
-GP_TRY((void)0, _Tengine_Foption_error_2,_Larg_17, "Missing value for option");
+_Lvalue_20 = ((char*)((void*)(&_Larg_18[2])));
+if(_Lvalue_20[0] == '\000') {
+if(_Li_17 == _Ln_0) {
+GP_TRY((void)0, _Tengine_Foption_error_2,_Larg_18, "Missing value for option");
 }
-_Lvalue_19 = _Largs_1[_Li_16++];
+_Lvalue_20 = _Largs_1[_Li_17++];
 }
-if(_Lopt_18 == 'I') {
-GP_TRY((void)0, _Tengine_Fadd_include_1,_Lvalue_19);
-} else if(_Lopt_18 == 'D') {
-if(strlen(_Lvalue_19) > 255) {
+if(_Lopt_19 == 'I') {
+GP_TRY((void)0, _Tengine_Fadd_include_1,_Lvalue_20);
+} else if(_Lopt_19 == 'D') {
+if(strlen(_Lvalue_20) > 255) {
 GP_RETURN((void)0, gp_fail,"Definition exceeds 255 bytes");
 }
-_Tengine_Gtemplate_key = crc32c(_Tengine_Gtemplate_key, _Lvalue_19, strlen(_Lvalue_19));
-_Ldefs_3[_Ldc_5++] = _Lvalue_19;
-} else if(_Lopt_18 == 'g') {
-_Ldeps_13 = _Lvalue_19;
-} else if(_Lopt_18 == 'd') {
-if(strlen(_Lvalue_19) > 255) {
+_Tengine_Gtemplate_key = crc32c(_Tengine_Gtemplate_key, _Lvalue_20, strlen(_Lvalue_20));
+_Ldefs_3[_Ldc_5++] = _Lvalue_20;
+} else if(_Lopt_19 == 'g') {
+_Ldeps_13 = _Lvalue_20;
+} else if(_Lopt_19 == 'd') {
+if(strlen(_Lvalue_20) > 255) {
 GP_RETURN((void)0, gp_fail,"Debug prefix exceeds 255 bytes");
 }
-_Ldebug_10 = _Lvalue_19;
-} else if(_Lopt_18 == 'F') {
-_Lcomment_11 = _Lvalue_19;
+_Ldebug_10 = _Lvalue_20;
+} else if(_Lopt_19 == 'F') {
+_Lcomment_11 = _Lvalue_20;
 } else {
-_Lkeyword_12 = _Lvalue_19;
+_Lkeyword_12 = _Lvalue_20;
 }
 }
 continue_0:;
 }
 break_0:;
-_Ldestination_20 = ((char*)(GP_VALUE((void)0, _Tengine_Fnative_destination_2,_Lobject_7, _Lexecutable_8)));
-_Lprogram_21 = ((char**)(gp_run_args()));
-_Lnative_22 = ((bool)(((_Ldestination_20 != NULL) || (_Lprogram_21 != NULL))));
-_Lobjects_23 = ((char**)(NULL));
-_Lobject_count_24 = ((uint16_t)(((uint16_t)(0))));
-if(((_Lexecutable_8 != NULL) || (_Lprogram_21 != NULL))) {
-uint16_t _Ltotal_25;
-_Lobjects_23 = GP_VALUE((void)0, _Tengine_Freserve_1,_Lcount_4 * sizeof(void*));
-_Ltotal_25 = ((uint16_t)(_Lcount_4));
+_Ldestination_21 = ((char*)(GP_VALUE((void)0, _Tengine_Fnative_destination_2,_Lobject_7, _Lexecutable_8)));
+_Lprogram_22 = ((char**)(gp_run_args()));
+_Lnative_23 = ((bool)(((_Ldestination_21 != NULL) || (_Lprogram_22 != NULL))));
+_Lobjects_24 = ((char**)(NULL));
+_Lobject_count_25 = ((uint16_t)(((uint16_t)(0))));
+if(((_Lexecutable_8 != NULL) || (_Lprogram_22 != NULL))) {
+uint16_t _Ltotal_26;
+_Lobjects_24 = GP_VALUE((void)0, _Tengine_Freserve_1,_Lcount_4 * sizeof(void*));
+_Ltotal_26 = ((uint16_t)(_Lcount_4));
 _Lcount_4 = 0;
-int32_t _Li_26;
-_Li_26 = ((int32_t)(0));
-for(int i = _Ltotal_25; i > 0; ) {
+int32_t _Li_27;
+_Li_27 = ((int32_t)(0));
+for(int i = _Ltotal_26; i > 0; ) {
 i --;
-char* _Lpath_27;
-_Lpath_27 = ((char*)(_Lpaths_2[_Li_26]));
-if(_Tengine_Fis_object_1(_Lpath_27)) {
-if((_Tengine_Fsame_path_2(_Lpath_27, _Ldestination_20) || _Tengine_Fsame_path_2(_Lpath_27, _Lc_output_6) || _Tengine_Fsame_path_2(_Lpath_27, _Ldeps_13))) {
+char* _Lpath_28;
+_Lpath_28 = ((char*)(_Lpaths_2[_Li_27]));
+if(_Tengine_Fis_object_1(_Lpath_28)) {
+if((_Tengine_Fsame_path_2(_Lpath_28, _Ldestination_21) || _Tengine_Fsame_path_2(_Lpath_28, _Lc_output_6) || _Tengine_Fsame_path_2(_Lpath_28, _Ldeps_13))) {
 GP_RETURN((void)0, gp_fail,"Input and output paths must differ");
 }
-_Lobjects_23[_Lobject_count_24++] = _Lpath_27;
+_Lobjects_24[_Lobject_count_25++] = _Lpath_28;
 } else {
-_Lpaths_2[_Lcount_4++] = _Lpath_27;
+_Lpaths_2[_Lcount_4++] = _Lpath_28;
 }
 continue_1:;
-_Li_26++;
+_Li_27++;
 }
 break_1:;
 }
-if(((_Lcount_4 == 0) || ((_Lc_output_6 == NULL) && !_Lnative_22))) {
+if(((_Lcount_4 == 0) || ((_Lc_output_6 == NULL) && !_Lnative_23))) {
 GP_RETURN((void)0, gp_fail,"Usage: cp1-compile [-c output.c] [-o output.o | -x program] [-target os-arch] input.cp1 ... [-I dir] [-Dkey=value] [-g deps] [-w] [-P] [-- args ...]");
 }
-if(((_Ltarget_9 != NULL) && !_Lnative_22)) {
+if(((_Ltarget_9 != NULL) && !_Lnative_23)) {
 GP_RETURN((void)0, gp_fail,"-target requires -o or -x or --");
 }
-if(_Lprogram_21 != NULL) {
-_Lprogram_21[0] = _Lpaths_2[0];
+if(_Lprogram_22 != NULL) {
+_Lprogram_22[0] = _Lpaths_2[0];
 }
 if(_Tengine_Fsame_path_2(_Lc_output_6, _Lobject_7)) {
 GP_RETURN((void)0, gp_fail,"-c and -o require distinct output paths");
@@ -569,61 +574,64 @@ GP_RETURN((void)0, gp_fail,"-c and -o require distinct output paths");
 if(_Tengine_Fsame_path_2(_Lc_output_6, _Lexecutable_8)) {
 GP_RETURN((void)0, gp_fail,"-c and -x require distinct output paths");
 }
-if((_Tengine_Fsame_path_2(_Ldeps_13, _Lc_output_6) || _Tengine_Fsame_path_2(_Ldeps_13, _Ldestination_20))) {
+if((_Tengine_Fsame_path_2(_Ldeps_13, _Lc_output_6) || _Tengine_Fsame_path_2(_Ldeps_13, _Ldestination_21))) {
 GP_RETURN((void)0, gp_fail,"-g requires a distinct output path");
 }
-int32_t _Li_28;
-_Li_28 = ((int32_t)(0));
+int32_t _Li_29;
+_Li_29 = ((int32_t)(0));
 for(int i = _Lcount_4; i > 0; ) {
 i --;
-if((_Tengine_Fsame_path_2(_Lpaths_2[_Li_28], _Ldestination_20) || _Tengine_Fsame_path_2(_Lpaths_2[_Li_28], _Lc_output_6) || _Tengine_Fsame_path_2(_Lpaths_2[_Li_28], _Ldeps_13))) {
+if((_Tengine_Fsame_path_2(_Lpaths_2[_Li_29], _Ldestination_21) || _Tengine_Fsame_path_2(_Lpaths_2[_Li_29], _Lc_output_6) || _Tengine_Fsame_path_2(_Lpaths_2[_Li_29], _Ldeps_13))) {
 GP_RETURN((void)0, gp_fail,"Input and output paths must differ");
 }
 continue_2:;
-_Li_28++;
+_Li_29++;
 }
 break_2:;
 GP_TRY((void)0, _Tengine_Fadd_include_1,gp_directory(false));
 if(_Ldeps_13 != NULL) {
 _Tengine_Gdeps_cap = (256 * 1024);
 _Tengine_Gdeps = GP_VALUE((void)0, _Tengine_Freserve_1,_Tengine_Gdeps_cap);
-if(((_Ldestination_20 == NULL) && (_Lc_output_6 == NULL))) {
+if(((_Ldestination_21 == NULL) && (_Lc_output_6 == NULL))) {
 _Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s:", _Ldeps_13);
-} else if(_Ldestination_20 == NULL) {
+} else if(_Ldestination_21 == NULL) {
 _Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s:", _Lc_output_6);
 } else if(_Lc_output_6 == NULL) {
-_Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s:", _Ldestination_20);
+_Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s:", _Ldestination_21);
 } else {
-_Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s %s:", _Ldestination_20, _Lc_output_6);
+_Tengine_Gdeps_len = snprintf(_Tengine_Gdeps, _Tengine_Gdeps_cap, "%s %s:", _Ldestination_21, _Lc_output_6);
 }
 }
-_Lmark_29 = ((size_t)(_Tengine_Gused));
+_Lmark_30 = ((size_t)(_Tengine_Gused));
 if(_Ldeps_13 != NULL) {
-int32_t _Li_30;
-_Li_30 = ((int32_t)(0));
-for(int i = _Lobject_count_24; i > 0; ) {
+int32_t _Li_31;
+_Li_31 = ((int32_t)(0));
+for(int i = _Lobject_count_25; i > 0; ) {
 i --;
-GP_TRY((void)0, _Tengine_Fdependency_1,_Lobjects_23[_Li_30]);
+GP_TRY((void)0, _Tengine_Fdependency_1,_Lobjects_24[_Li_31]);
 continue_3:;
-_Li_30++;
+_Li_31++;
 }
 break_3:;
 }
-if(!gp_backend(_Lpaths_2, _Lcount_4, _Ldefs_3, _Ldc_5, _Lwatermark_14, _Lall_15, _Ldebug_10, _Lcomment_11, _Lkeyword_12, false)) {
+if(!_Llocal_only_14) {
+gp_server_begin(_Tengine_Fbuild_crc32c_0(), _Tengine_Gincludes, _Tengine_Ginclude_path_count);
+}
+if(!gp_backend(_Lpaths_2, _Lcount_4, _Ldefs_3, _Ldc_5, _Lwatermark_15, _Lall_16, _Ldebug_10, _Lcomment_11, _Lkeyword_12, false)) {
 return;
 }
-_Lout_31 = ((struct _Tengine_Tspan*)((&_Tengine_Gjobs[0]._Mgenerated)));
-if(_Lnative_22) {
-(*_Lout_31)._Mdata = GP_VALUE((void)0, _Tengine_Fkeep_3,_Lmark_29, (*_Lout_31)._Mdata, (*_Lout_31)._Mlen);
+_Lout_32 = ((struct _Tengine_Tspan*)((&_Tengine_Gjobs[0]._Mgenerated)));
+if(_Lnative_23) {
+(*_Lout_32)._Mdata = GP_VALUE((void)0, _Tengine_Fkeep_3,_Lmark_30, (*_Lout_32)._Mdata, (*_Lout_32)._Mlen);
 _Tengine_Gincludes[(_Tengine_Ginclude_path_count - 1)] = gp_directory(true);
-if(((_Lexecutable_8 != NULL) || (_Lprogram_21 != NULL))) {
-GP_TRY((void)0, _Tengine_Flink_program_9,"<generated C>", _Ltarget_9, (*_Lout_31)._Mdata, (*_Lout_31)._Mlen, _Ldefs_3, _Ldc_5, _Lobjects_23, _Lobject_count_24, _Lexecutable_8);
+if(((_Lexecutable_8 != NULL) || (_Lprogram_22 != NULL))) {
+GP_TRY((void)0, _Tengine_Flink_program_9,"<generated C>", _Ltarget_9, (*_Lout_32)._Mdata, (*_Lout_32)._Mlen, _Ldefs_3, _Ldc_5, _Lobjects_24, _Lobject_count_25, _Lexecutable_8);
 } else {
-GP_TRY((void)0, gp_native_build,"<generated C>", _Ltarget_9, (*_Lout_31)._Mdata, (*_Lout_31)._Mlen, _Tengine_Gincludes, _Tengine_Ginclude_path_count, _Ldefs_3, _Ldc_5);
+GP_TRY((void)0, gp_native_build,"<generated C>", _Ltarget_9, (*_Lout_32)._Mdata, (*_Lout_32)._Mlen, _Tengine_Gincludes, _Tengine_Ginclude_path_count, _Ldefs_3, _Ldc_5);
 }
 }
 if(_Lc_output_6 != NULL) {
-GP_TRY((void)0, _Tengine_Fpublish_7,_Lc_output_6, (*_Lout_31)._Mdata, (*_Lout_31)._Mlen, NULL, 0, _Ldestination_20 == NULL, false);
+GP_TRY((void)0, _Tengine_Fpublish_7,_Lc_output_6, (*_Lout_32)._Mdata, (*_Lout_32)._Mlen, NULL, 0, _Ldestination_21 == NULL, false);
 }
 if(_Lexecutable_8 != NULL) {
 GP_TRY((void)0, _Tengine_Fsave_program_1,_Lexecutable_8);
