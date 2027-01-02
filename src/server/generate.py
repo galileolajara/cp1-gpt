@@ -1,8 +1,13 @@
 """Build a separate, thread-local instance of the ordinary checked CP1 parser."""
 from pathlib import Path
+import argparse
 import re
 
-build = Path('build')
+cli = argparse.ArgumentParser(description=__doc__)
+cli.add_argument('--source', type=Path, default=Path('build'))
+cli.add_argument('--output', type=Path, default=Path('build/server.inc'))
+args = cli.parse_args()
+build = args.source
 unit = (build/'parser.inc').read_text()
 first = unit.index('_Tcp1_Tinclude _Tcp1_Gdecl_include;')
 last = unit.index('int cp1_parse_file(', first)
@@ -23,7 +28,7 @@ if len(set(names)) != len(names) or not required.issubset(names) or 'input_path'
 # Match Lemon's opaque first argument and reuse its normal token labels.
 code = unit[last:].replace('void cp1Parse(struct _Tcp1_Tparser* ', 'void cp1Parse(void* ')
 labels = (build/'cp1/export.h').read_text().split('static char *const token_names[]', 1)[1]
-(build/'server.inc').write_text(
+args.output.write_text(
     unit[:first] + 'typedef struct {\n' + fields +
     '    WorkerArena arena;\n    bool failed;\n} ParserState;\n'
     'static _Thread_local ParserState state;\n'

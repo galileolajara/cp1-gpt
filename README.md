@@ -251,11 +251,13 @@ by earlier CP1 templates with either backend.
 
 ### Parser server
 
+The parser server runs on macOS, Linux and [Windows](#windows-parser-server).
+Projects share one background process per user and compiler build. The
+endpoint name, startup lock and handshake use `GP_BUILD_CRC32C` as the sole
+version identifier. The checksum includes the [message layout](src/server/protocol.h).
+
 On macOS and Linux, `cp1-compile` and its `cp1` alias automatically start the
-adjacent `cp1-server` on first use. Projects share one background process per
-user and compiler build. The socket name, startup lock and handshake use
-`GP_BUILD_CRC32C` as the sole version identifier. The checksum includes the
-[message layout](src/server/protocol.h). The default socket directory is
+adjacent `cp1-server` on first use. The default socket directory is
 `/tmp/cp1-<uid>`. Set `CP1_SERVER_DIR` to an absolute private directory
 (mode 0700) to isolate a test run.
 
@@ -292,6 +294,38 @@ or a worker cannot parse a file. Local parsing supplies the usual diagnostics.
 The embedded API and `cp1-parse` remain local. Template expansion, reflection,
 `@no-cache` and the [template result cache](#template-result-cache) stay
 in the compiler process.
+
+#### Windows parser server
+
+The native Windows executable includes the background parser and a client
+for requesting source images. The full `cp1-compile` host still requires a
+POSIX system. Building the Windows parser alone requires Python 3 and Zig.
+From the repository root, use the checked-in bootstrap snapshot with either
+`--arch arm64` or `--arch x64`.
+
+```powershell
+python src/server/build_windows.py --arch arm64
+.\bin\cp1-server.exe parse tests\cases\integers.cp1 integers.cp1-b
+.\bin\cp1-server.exe status
+.\bin\cp1-server.exe stop
+```
+
+The first `parse` starts the server automatically. It writes both
+`integers.cp1-b` and `integers.cp1-h`. Pass up to 32 source and destination
+pairs per invocation. Use local drive paths and an existing output directory.
+The command accepts Unicode paths, reads sources in binary mode, and exits
+with an error if it cannot get a valid image pair. The management commands
+and pool settings above also work on Windows.
+
+To cross-build from the current generated sources on macOS or Linux, use
+`make windows-server WINDOWS_ARCH=x64` or `make windows-server WINDOWS_ARCH=arm64`.
+Set `ZIG=/path/to/zig` if needed. Each command writes `bin/cp1-server.exe`.
+
+Windows uses a per-user named pipe restricted to local clients, a named
+mutex for startup, and a read-only handle to the shared cache for each client.
+`ReadDirectoryChangesW` monitors source directories. The worker arenas reserve
+address space and commit pages on demand. On Windows an absolute
+`CP1_SERVER_DIR` selects an isolated pipe and mutex namespace.
 
 ### Parser cache
 
@@ -671,6 +705,11 @@ the optimized tools in `bin/`.
 socket directory. They cover concurrent startup, both parser image formats,
 worker isolation, cache eviction, background refresh, restart and local
 fallback. `make test` runs these checks and exercises the disk cache separately.
+
+On Windows, build the executable and run `.\tests\server_windows.ps1` in
+PowerShell. This suite checks the 22 reference images, concurrent clients,
+Unicode paths, file replacement and refresh, batches larger than the cache,
+parse failures, restart and idle shutdown in a private namespace.
 
 To compare Spirit Casters builds with and without the server, run
 

@@ -17,6 +17,17 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / 'bin'
 
 
+def receive(client, size):
+    # A timed socket can return a short read even with MSG_WAITALL. The
+    # server streams complete prefixes while later workers are still busy.
+    data = bytearray()
+    while len(data) < size:
+        part = client.recv(size - len(data))
+        assert part, 'server closed before the whole reply arrived'
+        data.extend(part)
+    return data
+
+
 def check_images(work, build, clear):
     """Read both slices from the same parse, including after cache invalidation."""
     references = [line.split() for line in (ROOT/'tests/images.sha256').read_text().splitlines()]
@@ -34,11 +45,12 @@ def check_images(work, build, clear):
         client.connect(str(work/f'{build:08x}.sock'))
         client.sendall(struct.pack('=III', 1, build, 0))
         welcome, handles, _, _ = client.recvmsg(8, socket.CMSG_SPACE(4))
+        welcome += receive(client, 8 - len(welcome))
         assert struct.unpack('=II', welcome)[0] == build
         fd, = struct.unpack('=i', handles[0][2])
         with os.fdopen(fd, 'rb'), mmap.mmap(fd, 0, access=mmap.ACCESS_READ) as cache:
             client.sendall(struct.pack('=II', len(references), len(packet)) + packet)
-            replies = client.recv(12 * len(references), socket.MSG_WAITALL)
+            replies = receive(client, 12 * len(references))
             clear()
             for i, (digest, name) in enumerate(references):
                 offset, size, _ = struct.unpack_from('=III', replies, i * 12)

@@ -5,11 +5,14 @@
 #include "ipc.h"
 #include <errno.h>
 #include <fcntl.h>
-#include <pthread.h>
+#include "threads.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/resource.h>
 #include <string.h>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <sys/resource.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -18,6 +21,7 @@
 #elif defined(__linux__)
 #include <sys/inotify.h>
 #include <poll.h>
+#endif
 #endif
 #include "server-build.h"
 
@@ -36,12 +40,14 @@ struct Entry {
     struct Answer result[2];
 };
 
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t available = PTHREAD_COND_INITIALIZER, complete = PTHREAD_COND_INITIALIZER;
+static Condition available = CONDITION_INIT, complete = CONDITION_INIT;
 static Entry entries[ENTRIES], *buckets[BUCKETS], *unused, *head, *tail;
 static unsigned char busy[MAX_MB * 1024 * 1024 / PAGE];
 static unsigned capacity, next_page, used_pages, items, threads, active, peak;
-static int reader, events = -1;
+static SharedMap reader;
+#ifndef _WIN32
+static int events = -1;
+#endif
 #ifdef __APPLE__
 static int watch_limit;
 #endif
@@ -50,6 +56,10 @@ static uint64_t tick, requests, hits, joined, parses, refreshes, evictions, erro
 
 // Kernel events are hints. Comparing the complete file stamp on every
 // request also handles dropped notifications, symlink changes and replace.
+#ifdef _WIN32
+#define watch_path win_watch
+#define unwatch win_unwatch
+#else
 static int watch_path(const char *path) {
     if (events < 0) return -1;
 #ifdef __APPLE__
@@ -75,6 +85,8 @@ static void unwatch(int id) {
     inotify_rm_watch(events, id);
 #endif
 }
+
+#endif
 
 static void reclaim(Entry *e) {
     if (e->refs || e->state == PARSING || e->state == QUEUED) return;
@@ -178,36 +190,36 @@ static Entry *request(const char *path, const uint64_t *stamp, bool background) 
     if (tail) tail->next = e;
     else head = e;
     tail = e;
-    pthread_cond_signal(&available);
+    signal_one(&available);
     return e;
 }
 
-static void *worker(void *workspace) {
+static THREAD_RESULT worker(void *workspace) {
     for (;;) {
-        pthread_mutex_lock(&lock);
-        while (!head) pthread_cond_wait(&available, &lock);
+        enter();
+        while (!head) wait_for(&available);
         Entry *e = head;
         head = e->next;
         if (!head) tail = NULL;
         e->state = PARSING;
         if (++active > peak) peak = active;
         parses++;
-        pthread_mutex_unlock(&lock);
+        leave();
 
         Images images = {0};
         bool ok = parse_source(workspace, e->path, e->stamp, &images);
         int watch = ok ? watch_path(e->path) : -1;
-        pthread_mutex_lock(&lock);
+        enter();
         ok = ok && !e->retired && reserve_pages(e, images.size[0] + images.size[1]);
         if (ok) {
-            pthread_mutex_unlock(&lock);
+            leave();
             unsigned offset = e->page * PAGE;
             for (int i = 0; i < 2; ++i) {
                 memcpy(memory + offset, images.data[i], images.size[i]);
                 e->result[i] = (struct Answer){offset, images.size[i], images.crc[i]};
                 offset += images.size[i];
             }
-            pthread_mutex_lock(&lock);
+            enter();
         }
         active--;
         if (ok && !e->retired) {
@@ -219,15 +231,20 @@ static void *worker(void *workspace) {
             if (e->retired) reclaim(e);
             else { errors++; retire(e); }
         }
-        pthread_cond_broadcast(&complete);
-        pthread_mutex_unlock(&lock);
+        signal_all(&complete);
+        leave();
     }
 }
 
-static void *monitor(void *arg) {
+static THREAD_RESULT monitor(void *arg) {
+    (void)arg;
     // Coalesce editor bursts. Periodic checks cover missing watches and
     // changes between the read and installation of a watch.
     for (;;) {
+#ifdef _WIN32
+        win_wait_changes();
+        Sleep(20);
+#else
         if (events < 0) usleep(250000);
 #ifdef __APPLE__
         else {
@@ -245,7 +262,8 @@ static void *monitor(void *arg) {
         }
 #endif
         usleep(20000);
-        pthread_mutex_lock(&lock);
+#endif
+        enter();
         for (unsigned i = 0; i < ENTRIES; ++i) {
             Entry *e = entries + i;
             char path[PATH_BYTES];
@@ -253,21 +271,29 @@ static void *monitor(void *arg) {
             if (e->state != READY || e->retired) continue;
             e->refs++;
             strcpy(path, e->path);
-            pthread_mutex_unlock(&lock);
+            leave();
             bool ok = gp_header_stamp(-1, path, stamp);
-            pthread_mutex_lock(&lock);
+            enter();
             if (!e->retired) {
                 if (ok && memcmp(stamp, e->stamp, sizeof stamp)) request(path, stamp, true);
                 else if (!ok) retire(e);
             }
             release(e);
         }
-        pthread_mutex_unlock(&lock);
+        leave();
     }
 }
 
 bool pool_start(char *temporary, unsigned mb, unsigned workers) {
     capacity = mb * 1024u * 1024u;
+    parser_init();
+#ifdef _WIN32
+    (void)temporary;
+    reader = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, capacity, NULL);
+    if (!reader) return false;
+    memory = MapViewOfFile(reader, FILE_MAP_WRITE, 0, 0, capacity);
+    if (!memory) return false;
+#else
     int file = mkstemp(temporary);
     if (file < 0) return false;
     reader = open(temporary, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -276,6 +302,7 @@ bool pool_start(char *temporary, unsigned mb, unsigned workers) {
     memory = mmap(NULL, capacity, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
     close(file);
     if (memory == MAP_FAILED) return false;
+#endif
     for (unsigned i = 0; i < ENTRIES; ++i) { entries[i].next = unused; unused = entries + i; }
 #ifdef __APPLE__
     // Leave descriptors available for clients and workers on macOS.
@@ -286,6 +313,17 @@ bool pool_start(char *temporary, unsigned mb, unsigned workers) {
 #elif defined(__linux__)
     events = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 #endif
+#ifdef _WIN32
+    for (; threads < workers; ++threads) {
+        void *space = VirtualAlloc(NULL, WORKSPACE, MEM_RESERVE, PAGE_READWRITE);
+        if (!space) break;
+        if (!win_start_thread(worker, space, 8 * 1024 * 1024)) {
+            VirtualFree(space, 0, MEM_RELEASE);
+            break;
+        }
+    }
+    return threads && win_start_thread(monitor, NULL, 1024 * 1024);
+#else
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 8 * 1024 * 1024);
@@ -299,9 +337,10 @@ bool pool_start(char *temporary, unsigned mb, unsigned workers) {
     if (!threads || pthread_create(&t, NULL, monitor, NULL)) return false;
     pthread_detach(t);
     return true;
+#endif
 }
 
-void pool_serve(int fd) {
+void pool_serve(Channel fd) {
     struct Welcome welcome = {GP_BUILD_CRC32C, capacity};
     if (!send_map(fd, reader, &welcome)) return;
     Entry *pinned[BATCH];
@@ -314,7 +353,7 @@ void pool_serve(int fd) {
         struct Answer results[BATCH] = {0};
         unsigned kind[BATCH];
         size_t pos = 0;
-        pthread_mutex_lock(&lock);
+        enter();
         while (leases) release(pinned[--leases]);
         for (; leases < frame.count; ++leases) {
             struct Query query;
@@ -322,11 +361,17 @@ void pool_serve(int fd) {
             memcpy(&query, packet + pos, sizeof query);
             pos += sizeof query;
             if (query.header > 1 || !query.length || query.length >= PATH_BYTES ||
-                query.length > frame.bytes - pos || packet[pos] != '/' ||
+                query.length > frame.bytes - pos ||
                 memchr(packet + pos, 0, query.length)) break;
             char path[PATH_BYTES];
             memcpy(path, packet + pos, query.length);
             path[query.length] = 0;
+#ifdef _WIN32
+            char absolute[PATH_BYTES];
+            if (!win_path(path, absolute) || strcmp(path, absolute)) break;
+#else
+            if (path[0] != '/') break;
+#endif
             pos += query.length;
             kind[leases] = query.header;
             pinned[leases] = request(path, query.stamp, false);
@@ -344,35 +389,35 @@ void pool_serve(int fd) {
                 end++;
             }
             if (end == sent) {
-                pthread_cond_wait(&complete, &lock);
+                wait_for(&complete);
                 continue;
             }
-            pthread_mutex_unlock(&lock);
+            leave();
             ok = send_bytes(fd, results + sent, (end - sent) * sizeof *results);
-            pthread_mutex_lock(&lock);
+            enter();
             sent = end;
         }
-        pthread_mutex_unlock(&lock);
+        leave();
         if (!ok) break;
     }
-    pthread_mutex_lock(&lock);
+    enter();
     while (leases) release(pinned[--leases]);
-    pthread_mutex_unlock(&lock);
+    leave();
 }
 
 void pool_clear(const char *prefix) {
     size_t len = strlen(prefix);
-    pthread_mutex_lock(&lock);
+    enter();
     for (unsigned i = 0; i < ENTRIES; ++i) {
         Entry *e = entries + i;
         if (e->state != EMPTY && !e->retired && !strncmp(e->path, prefix, len) &&
             (!len || !e->path[len] || e->path[len] == '/' || prefix[len-1] == '/')) retire(e);
     }
-    pthread_mutex_unlock(&lock);
+    leave();
 }
 
 void pool_stats(char *out, size_t size) {
-    pthread_mutex_lock(&lock);
+    enter();
     snprintf(out, size, "PID %ld\nBuild %08x\nWorkers %u\nActive %u\nPeak %u\n"
              "Files %u\nCache bytes %u\nLimit bytes %u\nRequests %llu\nHits %llu\n"
              "Coalesced %llu\nParses %llu\nRefreshes %llu\nEvictions %llu\nFallbacks %llu\n",
@@ -380,5 +425,5 @@ void pool_stats(char *out, size_t size) {
              (unsigned long long)requests, (unsigned long long)hits, (unsigned long long)joined,
              (unsigned long long)parses, (unsigned long long)refreshes,
              (unsigned long long)evictions, (unsigned long long)errors);
-    pthread_mutex_unlock(&lock);
+    leave();
 }

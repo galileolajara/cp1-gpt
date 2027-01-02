@@ -1,11 +1,13 @@
 // The CLI opts in for one compilation. The library, bootstrap, and all
 // template runtimes retain their normal local path.
 #include "ipc.h"
+#include "client.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <spawn.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
@@ -17,18 +19,25 @@
 #endif
 
 extern char **environ;
+#endif
 extern bool gp_header_stamp(int, const char *, uint64_t *);
 extern uint32_t gp_image_crc(uint32_t, void *, uint32_t);
 
 static bool cli, submitted;
-static int connection = -1;
+static Channel connection = NO_CHANNEL;
 static const uint8_t *mapping;
 static size_t capacity;
+#ifndef _WIN32
 static char cwd[PATH_BYTES];
+#endif
 static char **includes;
 static unsigned dir_count, count;
 static struct Pending {
+#ifdef _WIN32
+    char name[PATH_BYTES];
+#else
     char name[256];
+#endif
     struct Query query;
     char path[PATH_BYTES];
 } pending[BATCH];
@@ -39,13 +48,18 @@ void gp_server_cli(void) { cli = true; }
 
 void gp_server_end(void) {
     cli = false;
-    if (connection < 0) return;
+    if (connection == NO_CHANNEL) return;
+#ifdef _WIN32
+    UnmapViewOfFile(mapping);
+#else
     munmap((void *)mapping, capacity);
-    close(connection);
-    connection = -1;
+#endif
+    close_channel(connection);
+    connection = NO_CHANNEL;
     count = 0;
 }
 
+#ifndef _WIN32
 static bool launch(uint32_t build) {
     // Resolve the sibling of the running binary, never a tool on PATH.
     char exe[PATH_BYTES], path[PATH_BYTES], id[16];
@@ -72,18 +86,42 @@ static bool launch(uint32_t build) {
     return WIFEXITED(status) && !WEXITSTATUS(status);
 }
 
+#endif
+
 void gp_server_begin(uint32_t build, char **dirs, uint8_t n) {
     const char *mode = getenv("CP1_SERVER");
     if (!cli || (mode && !strcmp(mode, "0"))) return;
     Endpoint ep;
-    if (!endpoint(&ep, build) || !getcwd(cwd, sizeof cwd)) return;
+    if (!endpoint(&ep, build)) return;
+#ifdef _WIN32
+    Channel fd = dial(&ep);
+    if (fd == NO_CHANNEL) {
+        if (!win_running(&ep) && !win_launch(build, 0, 0, 0)) return;
+        for (unsigned i = 0; i < 200 && fd == NO_CHANNEL; i++) {
+            Sleep(10);
+            fd = dial(&ep);
+        }
+    }
+    if (fd == NO_CHANNEL) return;
+#else
+    if (!getcwd(cwd, sizeof cwd)) return;
     int fd = dial(&ep);
     if (fd < 0 && (errno == ENOENT || errno == ECONNREFUSED) && launch(build))
         fd = dial(&ep);
     if (fd < 0) return;
+#endif
     struct Hello hello = {CONNECT, build, 0};
     struct Welcome reply;
-    int file = send_bytes(fd, &hello, sizeof hello) ? receive_map(fd, &reply) : -1;
+    if (!send_bytes(fd, &hello, sizeof hello)) { close_channel(fd); return; }
+    SharedMap file = receive_map(fd, &reply);
+#ifdef _WIN32
+    if (!file) { CloseHandle(fd); return; }
+    mapping = NULL;
+    if (reply.build == build && reply.capacity && reply.capacity <= MAX_MB * 1024u * 1024u)
+        mapping = MapViewOfFile(file, FILE_MAP_READ, 0, 0, reply.capacity);
+    CloseHandle(file);
+    if (!mapping) { CloseHandle(fd); return; }
+#else
     if (file < 0) { close(fd); return; }
     struct stat st;
     mapping = MAP_FAILED;
@@ -92,6 +130,7 @@ void gp_server_begin(uint32_t build, char **dirs, uint8_t n) {
         mapping = mmap(NULL, reply.capacity, PROT_READ, MAP_SHARED, file, 0);
     close(file);
     if (mapping == MAP_FAILED) { close(fd); return; }
+#endif
     capacity = reply.capacity;
     includes = dirs;
     dir_count = n;
@@ -102,6 +141,13 @@ void gp_server_begin(uint32_t build, char **dirs, uint8_t n) {
 // Read ahead on a cache hit, but let the compiler consume a ready prefix
 // as soon as it arrives while workers finish slower siblings.
 static bool receive_through(unsigned end) {
+#ifdef _WIN32
+    size_t target = end * sizeof *answers;
+    if (target > received) {
+        if (!receive_bytes(connection, (char *)answers + received, target - received)) return false;
+        received = target;
+    }
+#else
     while (received < end * sizeof *answers) {
         ssize_t n = recv(connection, (char *)answers + received,
                          count * sizeof *answers - received, 0);
@@ -109,13 +155,14 @@ static bool receive_through(unsigned end) {
         if (n <= 0) return false;
         received += n;
     }
+#endif
     return true;
 }
 
 // Resolve in the client's own working directory and include order. A
 // speculative miss cannot produce a diagnostic or change a dependency.
 void gp_server_prefetch(char *path, bool body, bool first) {
-    if (connection < 0) return;
+    if (connection == NO_CHANNEL) return;
     if (first) {
         // A changed source may have taken the local path mid-batch.
         if (submitted && !receive_through(count)) { gp_server_end(); return; }
@@ -127,10 +174,16 @@ void gp_server_prefetch(char *path, bool body, bool first) {
     struct Pending *p = pending + count;
     for (unsigned i = 0; i <= dir_count; i++) {
         const char *dir = i ? includes[i-1] : "";
+#ifdef _WIN32
+        int len = snprintf(p->path, sizeof p->path, "%s%s%s", dir, *dir ? "/" : "", path);
+        if (len < 0 || (size_t)len >= sizeof p->path || !win_path(p->path, p->path)) return;
+        len = strlen(p->path);
+#else
         const char *base = (*dir == '/' || (!i && *path == '/')) ? "" : cwd;
         int len = snprintf(p->path, sizeof p->path, "%s%s%s%s%s", base, *base ? "/" : "",
                            dir, *dir && dir[strlen(dir)-1] != '/' ? "/" : "", path);
-        if (len < 0 || len >= sizeof p->path) return;
+        if (len < 0 || (size_t)len >= sizeof p->path) return;
+#endif
         if (gp_header_stamp(-1, p->path, p->query.stamp)) {
             p->query.header = !body;
             p->query.length = len;
@@ -159,7 +212,7 @@ static bool submit(void) {
 
 bool gp_server_image(const char *path, bool body, const uint64_t *stamp,
                      void *buffer, size_t space, size_t *size, uint32_t *crc) {
-    if (connection < 0 || !count) return false;
+    if (connection == NO_CHANNEL || !count) return false;
     if (!submitted && !submit()) { gp_server_end(); return false; }
     for (unsigned i = 0; i < count; i++) {
         struct Pending *p = pending + i;

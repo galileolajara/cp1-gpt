@@ -150,3 +150,11 @@ isolated-test:
 .PHONY: coverage
 coverage:
 	python3 tools/coverage.py
+
+# Use the same freshly generated parser and build checksum as the POSIX tools.
+# On Windows, build_windows.py can also consume bootstrap/ directly.
+ZIG ?= zig
+WINDOWS_ARCH ?= x64
+.PHONY: windows-server
+windows-server: build/stamp
+	python3 src/server/build_windows.py --cc "$(ZIG)" --arch "$(WINDOWS_ARCH)" --source build

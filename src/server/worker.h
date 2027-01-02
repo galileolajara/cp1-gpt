@@ -12,5 +12,6 @@ typedef struct {
 } Images;
 
 enum { WORKSPACE = 64 * 1024 * 1024 };
+void parser_init(void);
 bool parse_source(void *workspace, char *path, const uint64_t stamp[7], Images *images);
 #endif
